@@ -9,6 +9,9 @@ chooses one product per step (or their own) and the routine is built from those 
    min_severity is reached and whose skin_type is empty or the user's.
 2. A SEVERE concern adds no steps: the user keeps the gentle base routine and is referred to a
    dermatologist (see_dermatologist). The app never treats severe cases with cosmetics.
+   Severe acne also holds back the whiteheads and pustules treatments (the same skin, the same kind
+   of products), and a changing spot reported in the quiz holds back the dark spots treatment: a
+   spot that should be seen by a dermatologist is never treated as a dark spot (2026-11-29).
 3. "both" rules become a morning and an evening step.
 4. cleanse / moisturize / protect: one step per time of day. The product lists of all the rules
    for that slot are merged, highest priority first, the base products last (so when no concern
@@ -30,9 +33,11 @@ from sqlalchemy.orm import Session
 from app.models import ConcernRecommendationMapping, Product, User
 from app.models.choices import SEVERITIES, STEP_CATEGORIES, STEP_TIMES_OF_DAY
 from app.repositories import ingredient_repository, product_repository
+from app.services import skin_quiz_service
 
 SEVERITY_LEVEL = {severity: level for level, severity in enumerate(SEVERITIES)}
 FRAGRANCE = "Fragrance (Parfum)"
+SEVERE_ACNE_HOLDS = ("whiteheads", "pustules")
 ESSENTIAL_OILS = "Essential Oils"  # scent too: avoided with a fragrance allergy
 
 
@@ -86,16 +91,23 @@ class Proposal:
     steps: list[ProposedStep]
     skipped: list[SkippedStep]
     see_dermatologist: list[str]  # the severe concerns
+    held: list[str]  # concerns left untreated because of a severe one or a changing spot
+    changing_spot: bool  # reported in the quiz: refer to a dermatologist whatever else
 
 
 def propose(db: Session, user: User, concerns: Mapping[str, str]) -> Proposal:
     """concerns: concern name -> severity (mild | moderate | severe)."""
     profile = user.profile
     skin_type = profile.skin_type if profile else None
+    changing_spot = bool(
+        profile and skin_quiz_service.changing_spot_from_saved(profile.skin_quiz_answers)
+    )
+    held = _held(concerns, changing_spot)
+    treated = {name: s for name, s in concerns.items() if name not in held}
     rules = [
         (rule, concern)
         for rule, concern in product_repository.list_active_rules(db)
-        if _applies(rule, concern, concerns, skin_type)
+        if _applies(rule, concern, treated, skin_type)
     ]
     products = product_repository.products_of_rules(db, [rule.id for rule, _ in rules])
     steps = _merge(
@@ -127,7 +139,23 @@ def propose(db: Session, user: User, concerns: Mapping[str, str]) -> Proposal:
             kept.append(step)
 
     severe = sorted(name for name, severity in concerns.items() if severity == "severe")
-    return Proposal(steps=kept, skipped=skipped, see_dermatologist=severe)
+    return Proposal(
+        steps=kept,
+        skipped=skipped,
+        see_dermatologist=severe,
+        held=held,
+        changing_spot=changing_spot,
+    )
+
+
+def _held(concerns: Mapping[str, str], changing_spot: bool) -> list[str]:
+    """Concerns that get no treatment although they are not severe themselves (rule 2)."""
+    held = set()
+    if concerns.get("acne") == "severe":
+        held.update(SEVERE_ACNE_HOLDS)
+    if changing_spot:
+        held.add("dark_spots")
+    return sorted(n for n in held if n in concerns and concerns[n] != "severe")
 
 
 def _applies(

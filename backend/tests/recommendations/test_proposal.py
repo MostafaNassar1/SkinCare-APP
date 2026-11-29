@@ -145,6 +145,34 @@ def test_a_severe_concern_keeps_the_base_routine_and_refers(db: Session, app_use
     assert "Anti-Aging Treatment" in [s.title for s in proposal.steps]
 
 
+def test_severe_acne_holds_back_whiteheads_and_pustules(db: Session, app_user):
+    concerns = {"acne": "severe", "whiteheads": "moderate", "pustules": "mild", "wrinkles": "mild"}
+
+    proposal = propose(db, app_user, concerns)
+
+    assert proposal.held == ["pustules", "whiteheads"]
+    served = {c for s in proposal.steps for c in s.concerns}
+    assert served == {"wrinkles"}  # other concerns keep their steps
+
+
+def test_whiteheads_are_treated_when_acne_is_not_severe(db: Session, app_user):
+    proposal = propose(db, app_user, {"acne": "moderate", "whiteheads": "moderate"})
+
+    assert proposal.held == []
+    assert {"acne", "whiteheads"} <= {c for s in proposal.steps for c in s.concerns}
+
+
+def test_a_changing_spot_holds_back_dark_spots_only(db: Session, app_user):
+    app_user.profile.skin_quiz_answers = {"version": 3, "answers": {"changing_spot": "yes"}}
+
+    proposal = propose(db, app_user, {"dark_spots": "moderate", "wrinkles": "mild"})
+
+    assert proposal.changing_spot is True and proposal.held == ["dark_spots"]
+    assert proposal.see_dermatologist == []  # not a severe concern: its own warning
+    served = {c for s in proposal.steps for c in s.concerns}
+    assert "wrinkles" in served and "dark_spots" not in served
+
+
 # ---------- the user's situation ----------
 
 

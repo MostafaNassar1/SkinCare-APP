@@ -109,6 +109,46 @@ def test_severe_redness_from_the_quiz_refers_to_a_dermatologist(db: Session, app
     assert all("redness" not in s.concerns for s in result.steps)
 
 
+def quiz_answers(user, **answers: str) -> None:
+    user.profile.skin_quiz_answers = {"version": 3, "answers": answers}
+
+
+def test_dark_spots_come_from_the_quiz(db: Session, app_user):
+    quiz_answers(app_user, dark_patches="clear")
+
+    assert concern_service.current_concerns(db, app_user).concerns == {"dark_spots": "moderate"}
+    assert any("dark_spots" in s.concerns for s in proposal(db, app_user).steps)
+
+
+def test_severe_dark_patches_refer_without_treatment(db: Session, app_user):
+    quiz_answers(app_user, dark_patches="large")
+
+    result = proposal(db, app_user)
+
+    assert result.see_dermatologist == ["dark_spots"]
+    assert all("dark_spots" not in s.concerns for s in result.steps)
+
+
+def test_severe_acne_from_the_quiz_wins_over_a_milder_scan(db: Session, app_user):
+    scan(db, app_user, acne="mild", whiteheads="moderate", pustules="mild")
+    quiz_answers(app_user, severe_acne="yes")
+
+    result = proposal(db, app_user)
+
+    assert concern_service.current_concerns(db, app_user).concerns["acne"] == "severe"
+    assert result.see_dermatologist == ["acne"]
+    assert result.held == ["pustules", "whiteheads"]
+    # gentle basics only: no treatment for the same skin under another name
+    assert [s.step_category for s in result.steps if s.step_category == "treat"] == []
+
+
+def test_a_no_does_not_lower_the_scan(db: Session, app_user):
+    scan(db, app_user, acne="severe")
+    quiz_answers(app_user, severe_acne="no", dark_patches="none")
+
+    assert concern_service.current_concerns(db, app_user).concerns == {"acne": "severe"}
+
+
 # ---------- saving the choices ----------
 
 

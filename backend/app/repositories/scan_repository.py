@@ -11,24 +11,6 @@ def count_for_user(db: Session, user_id: int) -> int:
     )
 
 
-def latest_concern_ids(db: Session, user_id: int) -> set[int]:
-    """The concerns found in the user's most recent scan (empty before the first scan)."""
-    latest = (
-        select(ScanResult.id)
-        .where(ScanResult.user_id == user_id)
-        .order_by(ScanResult.scanned_at.desc(), ScanResult.id.desc())
-        .limit(1)
-        .scalar_subquery()
-    )
-    return set(
-        db.scalars(
-            select(ScanResultConcern.skin_concern_id).where(
-                ScanResultConcern.scan_result_id == latest
-            )
-        )
-    )
-
-
 def latest_scan_concerns(db: Session, user_id: int) -> tuple[int | None, dict[str, str]]:
     """(id of the user's most recent scan, concern name -> severity); (None, {}) before any."""
     scan_id = db.scalar(

@@ -1,7 +1,7 @@
 """The onboarding skin quiz: its questions and how the answers become a skin type.
 
-The quiz is the ONLY source of oiliness and dryness (and of redness from quiz v2): no reliable
-licensed photo data exists for them (Phase 3 decision, migration 0010). Questions are original
+The quiz is the ONLY source of oiliness and dryness (and of redness from quiz v2, dark spots from
+quiz v3): no reliable licensed photo data exists for them (migrations 0010 and 0013). Questions are original
 (not copied from a copyrighted questionnaire) and are defined only here, so the app shows
 whatever this file contains.
 
@@ -18,11 +18,18 @@ Scoring:
   -> severe, which refers the user to a dermatologist instead of treating it). It asks about
   redness the face has on its own; reactions to products are the "reactions" question
   (sensitive skin). Answers of v1 have no redness answer: no redness until the quiz is retaken.
+- Quiz v3 (2026-11-29), three questions; older answers give none of them until it is retaken:
+  - dark patches -> the dark_spots concern (the photo model was rejected: it had learned the
+    clinic, not the patch, see ml/DATASETS.md);
+  - severe acne signs (painful deep lumps, or spots over most of the face) -> severe acne: the
+    photo under-grades severe acne on selfies, so the referral must not depend on it alone;
+  - a changing spot -> a dermatologist referral, separate from dark patches (one person can have
+    both, and one answer must not hide the other). The app never judges the spot.
 """
 
 from dataclasses import dataclass
 
-QUIZ_VERSION = 2  # stored with the answers, so the quiz can change without breaking old results
+QUIZ_VERSION = 3  # stored with the answers, so the quiz can change without breaking old results
 
 
 @dataclass(frozen=True)
@@ -33,6 +40,7 @@ class Option:
     dry: int = 0
     t_zone: bool = False
     redness: str | None = None  # the redness concern's severity (quiz v2)
+    dark_spots: str | None = None  # the dark_spots concern's severity (quiz v3)
 
 
 @dataclass(frozen=True)
@@ -110,6 +118,29 @@ QUESTIONS: tuple[Question, ...] = (
         ),
     ),
     Question(
+        "dark_patches",
+        "Do you have brown or dark patches or marks on your face (for example sun spots, marks "
+        "left by pimples, or patches on the cheeks or forehead)?",
+        (
+            Option("none", "No"),
+            Option("few", "A few small or light marks", dark_spots="mild"),
+            Option("clear", "Clear patches in one or two areas", dark_spots="moderate"),
+            Option("large", "Large patches, or many of them", dark_spots="severe"),
+        ),
+    ),
+    Question(
+        "changing_spot",
+        "Do you have a spot or mole on your face that is new and unusual, that is changing in size, "
+        "shape or colour, or that bleeds or does not heal?",
+        (Option("no", "No"), Option("yes", "Yes")),
+    ),
+    Question(
+        "severe_acne",
+        "Do you have painful, deep lumps under the skin of your face, or pimples covering most of "
+        "it?",
+        (Option("no", "No"), Option("yes", "Yes")),
+    ),
+    Question(
         "sun",
         "What happens when you spend time in the sun without sunscreen?",
         (
@@ -141,6 +172,9 @@ class QuizResult:
     fitzpatrick_scale: int
     is_pregnant_or_breastfeeding: bool | None  # None = "prefer not to say": leave the flag as is
     redness: str | None  # severity of the redness concern, None = no redness
+    dark_spots: str | None  # severity of the dark spots concern, None = none
+    severe_acne: bool
+    changing_spot: bool
     oil_score: int
     dry_score: int
 
@@ -187,14 +221,41 @@ def score(answers: dict[str, str]) -> QuizResult:
         fitzpatrick_scale=int(answers["sun"].removeprefix("type_")),
         is_pregnant_or_breastfeeding=pregnancy,
         redness=QUESTIONS_BY_ID["redness"].option(answers["redness"]).redness,
+        dark_spots=QUESTIONS_BY_ID["dark_patches"].option(answers["dark_patches"]).dark_spots,
+        severe_acne=answers["severe_acne"] == "yes",
+        changing_spot=answers["changing_spot"] == "yes",
         oil_score=oil,
         dry_score=dry,
     )
 
 
+def _saved_option(saved: dict | None, question_id: str) -> Option | None:
+    """The option chosen in the saved answers ({"version", "answers"}); None for no quiz yet or a
+    quiz taken before the question existed."""
+    answer = ((saved or {}).get("answers") or {}).get(question_id)
+    return QUESTIONS_BY_ID[question_id].option(answer) if answer else None
+
+
 def redness_from_saved(saved: dict | None) -> str | None:
-    """The redness severity of the saved quiz answers ({"version", "answers"}); None for no
-    redness, no quiz yet, or a v1 quiz (taken before the redness question existed)."""
-    answer = ((saved or {}).get("answers") or {}).get("redness")
-    option = QUESTIONS_BY_ID["redness"].option(answer) if answer else None
+    option = _saved_option(saved, "redness")
     return option.redness if option else None
+
+
+def dark_spots_from_saved(saved: dict | None) -> str | None:
+    option = _saved_option(saved, "dark_patches")
+    return option.dark_spots if option else None
+
+
+def severe_acne_from_saved(saved: dict | None) -> bool:
+    option = _saved_option(saved, "severe_acne")
+    return option is not None and option.id == "yes"
+
+
+def changing_spot_from_saved(saved: dict | None) -> bool:
+    option = _saved_option(saved, "changing_spot")
+    return option is not None and option.id == "yes"
+
+
+def is_up_to_date(saved: dict | None) -> bool:
+    """False = no quiz yet or an older version: the app asks to (re)take it."""
+    return (saved or {}).get("version") == QUIZ_VERSION

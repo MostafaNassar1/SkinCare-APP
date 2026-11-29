@@ -10,7 +10,7 @@ from app.repositories import user_repository
 from app.schemas.location import LocationOut, LocationUpdate
 from app.schemas.profile import DeleteAccountRequest, ProfileOut, ProfileUpdate, SkinProfileOut
 from app.schemas.reminders import RemindersOut, RemindersUpdate
-from app.services import email_service, google_auth_service
+from app.services import email_service, google_auth_service, skin_quiz_service
 from app.services.email_templates import account_deleted_email
 
 # fields of ProfileUpdate stored in user_profiles; the others are columns of users
@@ -36,6 +36,7 @@ def get_profile(db: Session, user: User) -> ProfileOut:
             skin_type=profile.skin_type,
             fitzpatrick_scale=profile.fitzpatrick_scale,
             skin_quiz_completed_at=profile.skin_quiz_completed_at,
+            skin_quiz_up_to_date=skin_quiz_service.is_up_to_date(profile.skin_quiz_answers),
             is_pregnant_or_breastfeeding=profile.is_pregnant_or_breastfeeding,
             skin_notes=profile.skin_notes,
         ),

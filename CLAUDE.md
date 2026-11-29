@@ -149,7 +149,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   products.suitable_for_sensitive/image_url/image_source_url, routine_steps.custom_product_name,
   routine_step_ingredients, product_suggestions. `0012` = the catalogue from
   `alembic/versions/data/0012_catalogue.json` (32 products, 86 ingredient links, 44 rule links).
-  Dev DB is at `0012` with the 1,332 imported places.
+  `0013` = dark_spots detection_method questionnaire. Dev DB is at `0013` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -232,6 +232,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   view-only. Reminders at 08:00 / 21:00 local by default (user-editable), sent by the Step 11
   scheduler. Badges: streak badges awarded on the LONGEST streak, progress shows the current one;
   earned badges are kept forever; each award saves an "achievement" notification row.
+- **Skin quiz v3 (Phase 3 Step 5.1, 2026-11-29):** + `dark_patches` (dark_spots none / mild / moderate /
+  severe), `changing_spot` (yes = dermatologist warning, dark spots not treated, nothing else changes)
+  and `severe_acne` (yes = acne severe: referral; also holds back whiteheads / pustules treatments, as
+  any severe acne does). Separate questions so one answer never hides another. Saved answers older
+  than v3 give none of them; `GET /me/profile` → `skin.skin_quiz_up_to_date`. `GET /me/recommendations`
+  → `changing_spot_warning` (text or null; show first). The forecast uses scan + quiz concerns
+  (`concern_service.current_concern_ids`). Known gap: a routine saved before such an answer keeps its
+  steps until it is saved again (handle in Step 5.5).
 - **Skin quiz v2 (Phase 3 Step 2, 2026-10-29):** + the "redness" question (after "reactions"),
   `QUIZ_VERSION = 2`; the result shows `redness`; v1 answers give no redness until retaken.
 - **Skin quiz v1 (Step 7):** 7 original questions defined only in
@@ -413,7 +421,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   from the skin quiz (new question, e.g. painful / deep / widespread spots), not only the photo.
   Future work (not done, user's decision 2026-11-21): YOLO11m, a consented real-selfie test set.
   PR #17 squash-merged, tag `phase3-step3`.
-- **Phase 3 Step 4** (U-Net for wrinkles and dark spots) on branch
+- Phase 3 Step 4 (U-Net for wrinkles and dark spots) on branch
   `mostafa/feature/phase3-step4-segmentation`. Part 4.1 done 2026-11-22 (details in `ml/DATASETS.md`):
   `skincare_ml/segmentation_data.py` (loading, U-Net crop 20% sides/below + 50% above, MEMI ignore
   zones from YuNet landmarks), `scripts/inspect_segmentation.py`, `scripts/check_masks.py` (student's
@@ -429,8 +437,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   marks / 80% of lines within 3 px, same level as experts 71% (phone-like 63%), never two off.
   Part 4.4 done 2026-11-29: `models/unet_wrinkles_final.onnx` (wrinkle output only, identical to
   PyTorch, ~0.5 s per scan on the laptop CPU; the server must copy `wrinkles.app_input` exactly).
-  Step 4 finished, 168 ml tests, PR opened (merge pending).
+  Step 4 finished, 168 ml tests, PR #18 squash-merged, tag `phase3-step4`.
   **Carried into Step 5:** show wrinkle trends, never "got worse" from one level (17% of faces change level
   between original and phone-like copies; smiling inflates the amount); quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
   or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
   detection_method photo → questionnaire; concern_service reads it from the quiz.
+- **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
+  (done 2026-11-29, 835 backend tests) · 5.2 models on the server (type model to ONNX, time and memory of
+  all models) · 5.3 photo checks · 5.4 scan endpoints · 5.5 recommendations, badges, trends.

@@ -46,6 +46,7 @@ def test_new_profile_has_sensible_defaults(client: TestClient, user_headers, app
         "skin_type": None,
         "fitzpatrick_scale": None,
         "skin_quiz_completed_at": None,
+        "skin_quiz_up_to_date": False,
         "is_pregnant_or_breastfeeding": False,
         "skin_notes": None,
     }

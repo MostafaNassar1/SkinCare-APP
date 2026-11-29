@@ -39,7 +39,8 @@ def test_advice_grows_with_severity(concern):
 
 def test_no_user_facing_text_breaks_the_wording_rules(db: Session):
     texts = [DISCLAIMER, *SKIP_MESSAGES.values(), explanations.MODERATE_ADVICE,
-             explanations.SEVERE_FOCUS, explanations.SEVERE_ADVICE]  # fmt: skip
+             explanations.SEVERE_FOCUS, explanations.SEVERE_ADVICE,
+             explanations.HELD_FOCUS, explanations.CHANGING_SPOT_WARNING]  # fmt: skip
     texts += [text for pair in explanations.FOCUS_AND_EXPECT.values() for text in pair]
     texts += [q.text for q in QUESTIONS] + [o.label for q in QUESTIONS for o in q.options]
     texts += [d for d in db.scalars(select(SkinConcern.description)) if d]
@@ -64,3 +65,37 @@ def test_recommendations_explain_each_concern(
     assert concerns["wrinkles"]["routine_focus"] == explanations.SEVERE_FOCUS
     assert concerns["wrinkles"]["expect"] is None
     assert body["see_dermatologist"] == ["wrinkles"]
+
+
+def test_a_changing_spot_is_warned_about_even_without_dark_spots(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    app_user.profile.skin_quiz_answers = {"version": 3, "answers": {"changing_spot": "yes"}}
+    db.flush()
+
+    body = client.get("/me/recommendations", headers=user_headers).json()
+
+    assert body["changing_spot_warning"] == explanations.CHANGING_SPOT_WARNING
+    assert "dermatologist" in body["changing_spot_warning"]
+    assert body["concerns"] == [] and body["steps"]  # the base routine stays
+
+
+def test_a_held_concern_promises_no_result(client: TestClient, db: Session, app_user, user_headers):
+    app_user.profile.skin_quiz_answers = {
+        "version": 3,
+        "answers": {"changing_spot": "yes", "dark_patches": "clear"},
+    }
+    db.flush()
+
+    body = client.get("/me/recommendations", headers=user_headers).json()
+
+    (dark_spots,) = body["concerns"]
+    assert dark_spots["severity"] == "moderate"
+    assert dark_spots["routine_focus"] == explanations.HELD_FOCUS
+    assert dark_spots["expect"] is None and dark_spots["advice"] is None
+
+
+def test_no_warning_without_a_changing_spot(client: TestClient, app_user, user_headers):
+    body = client.get("/me/recommendations", headers=user_headers).json()
+
+    assert body["changing_spot_warning"] is None
