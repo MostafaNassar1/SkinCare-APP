@@ -443,5 +443,13 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
   detection_method photo → questionnaire; concern_service reads it from the quiz.
 - **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
-  (done 2026-11-29, 835 backend tests) · 5.2 models on the server (type model to ONNX, time and memory of
-  all models) · 5.3 photo checks · 5.4 scan endpoints · 5.5 recommendations, badges, trends.
+  (done 2026-11-29, 835 backend tests) · 5.2 models on the server (done 2026-11-29, 876 backend
+  tests) · 5.3 photo checks · 5.4 scan endpoints · 5.5 recommendations, badges, trends.
+  **5.2:** `ml/scripts/build_server_models.py` -> `C:\SkinCareData\server_models\` (4 ONNX + models.json: SHA-256,
+  frozen settings, version); setting `SCAN_MODELS_DIR` (empty in tests), `SCAN_THREADS`. Package
+  `backend/app/services/skin_ai/` (`analyzer.get_analyzer()`, one photo at a time, `ModelsUnavailable`);
+  no PyTorch; Pillow resize for close-ups. Same as ml/ on 40 validation photos
+  (`ml/scripts/write_server_reference.py` then `python -m app.scripts.check_models`). Laptop CPU: ~1.3 s for
+  a 1,280 px selfie, ~0.65 s per 1,024 px tile (20-tile 12 MP close-up = 13 s); memory ~500 MB (server
+  126 MB + models): does not fit a 512 MB host. How found spots become concerns (acne / whiteheads /
+  pustules levels, 0 spots = no acne) is decided in 5.4: `grade()` alone says "mild" for 0 spots.

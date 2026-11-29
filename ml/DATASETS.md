@@ -511,3 +511,13 @@ against the stored training crops (JPEG copies): median 0.02 points of the face 
 one face changes level (close to a limit). Development laptop CPU, 4 threads: median 0.47 s per scan
 (largest 0.9 s; model and measuring, face detection not included), 260 MB of memory in a process
 with onnxruntime only.
+
+## Models on the server (Phase 3 Step 5, Part 5.2, 2026-11-29)
+
+Lesion-type model exported (`scripts/export_type_onnx.py` -> `lesion_type_final.onnx`, SHA-256 `c5847673...`):
+identical types on the 374 validation close-ups (largest probability difference 0.000006). The backend
+(onnxruntime + OpenCV + Pillow, no PyTorch) repeats face -> tiles -> spots -> types -> wrinkles; on 40
+validation photos (20 ACNE04, 20 FFHQ; 3 without a face) it gives the same faces, spots, types, wrinkle
+amounts and levels as the PyTorch / Ultralytics code. Laptop CPU, 4 threads, median: 1.3 s (1 tile),
+10.8 s (15 tiles), 13.1 s (20 tiles, 12 MP clinical close-ups); almost all of it is the pimple finder
+(~0.65 s per tile). Memory of the whole server: 126 MB without models, ~500 MB peak with them.

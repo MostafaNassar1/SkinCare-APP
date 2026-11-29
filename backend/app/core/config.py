@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     cloudinary_api_key: str = ""
     cloudinary_api_secret: SecretStr = SecretStr("")
 
+    # Folder with models.json and the ONNX files of the photo scan, made by
+    # ml/scripts/build_server_models.py (never committed). Empty = scans answer 503.
+    scan_models_dir: str = ""
+    scan_threads: int = Field(default=4, ge=1, le=64)  # CPU threads used by one scan
+
     @field_validator("smtp_password", mode="before")
     @classmethod
     def remove_spaces(cls, value: object) -> object:
