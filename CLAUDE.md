@@ -423,8 +423,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   but learned "clinic photo" instead of "dark patch" (82% of the ignored MEMI areas painted, 0% of
   added patches found). **Decision: dark patches are NOT detected from the photo; they move to the skin
   quiz** (still 8 concerns; MEMI stays in the report as a rejected experiment). Wrinkles: v2
-  (`models/unet_v2_state.pt`, validation Dice 0.618), dark output ignored. **Next: Part 4.3** (wrinkle
-  cutoff + severity limits on validation, freeze, one final test), 4.4 ONNX.
+  (`models/unet_v2_state.pt`, validation Dice 0.618), dark output ignored. Part 4.3 done 2026-11-29: frozen
+  `models/wrinkle_settings.json` (cutoff 0.60, specks < 30 px dropped, amount = % of YuNet's face box:
+  mild from 1.0, moderate from 2.5, NO severe level for wrinkles); final test ONCE: Dice 0.604, 87% of
+  marks / 80% of lines within 3 px, same level as experts 71% (phone-like 63%), never two off.
+  **Next: Part 4.4** (ONNX export + check, then the Step 4 PR).
   **Carried into Step 5:** quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
   or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
   detection_method photo → questionnaire; concern_service reads it from the quiz.

@@ -472,3 +472,31 @@ tested and rejected experiment; the app does not use it.
 **Wrinkles: v2 is kept** (the dark output is ignored). The gain over v1 is small (no confidence
 range computed): "not worse". Known weaknesses: false marks (4 marked pixels in 10), e.g. under the
 eyes on the student's selfie (eyelash shadow / small creases), and expression lines.
+
+## Wrinkles: settings, freeze and one-time final test (Part 4.3, 2026-11-29)
+
+**Settings, chosen with the student on validation, frozen before the test**
+(`C:\SkinCareData\models\wrinkle_settings.json`): cutoff 0.60 (the Dice is flat from 0.3 to 0.8, so the
+cutoff was chosen for an almost unbiased amount of wrinkles), specks under 30 px dropped. Amount =
+marked area as % of YuNet's face box. Levels: none < 1.0% ≤ mild < 2.5% ≤ moderate (35 / 45 / 20% of
+the 850 train + validation faces by their expert masks; examples in
+`prepared/reports/wrinkle_levels/`). **No "severe" level:** severe means "no treatment, dermatologist"
+in the rules engine; wrinkles are not dangerous and smiling photos reach the highest amounts. The
+limits are our own choice (FFHQ-Wrinkle has no grades).
+
+| 150 photos each | validation | **test (once)** | validation, phone-like | **test, phone-like** |
+|---|---|---|---|---|
+| Dice (95% range) | 0.619 (0.605-0.631) | **0.604** (0.586-0.620) | 0.572 | **0.558** (0.540-0.573) |
+| precision / recall, exact pixel | 0.61 / 0.63 | 0.57 / 0.64 | 0.58 / 0.56 | 0.54 / 0.57 |
+| precision / recall, 3 px shift accepted | 0.90 / 0.79 | **0.87 / 0.80** | 0.90 / 0.71 | **0.86 / 0.74** |
+| amount: rank correlation / bias | 0.91 / +0.06 | 0.84 / +0.18 | 0.87 / -0.06 | 0.81 / +0.09 |
+| same level as the expert mask (95% range) | 79% (73-86) | **71%** (63-78) | 77% | **63%** (56-71) |
+| two levels off | 0 | 0 | 0 | 0 |
+| same level on the original and phone-like photo | 91% | 83% | | |
+
+The test is lower than validation, as expected for limits and a best epoch chosen on validation. On
+original test photos: 15 of 55 faces without a concern are called mild, 9 of 68 mild faces are
+missed, 15 are called moderate; 5 of 27 moderate faces are called mild (phone-like: 12 of 27). The
+3 px score is generous by design (lines ~3 px wide, faces ~275 px): always quoted with the exact
+one. These scores replace "4 marked pixels in 10 are false" above: most are lines shifted by a pixel
+or two. Result: `prepared/unet_evaluations/final_test_wrinkles_20261129_161324.json`.
