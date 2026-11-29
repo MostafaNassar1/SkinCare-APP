@@ -8,8 +8,24 @@ in the rules engine, and wrinkles are not dangerous. FFHQ-Wrinkle has no grades:
 import cv2
 import numpy as np
 
+from skincare_ml.segmentation_data import unet_crop_box
+from skincare_ml.unet_data import SIZE, STORED_SIDE, place, placement, shrink
+
 LEVELS = ("none", "mild", "moderate")
 SHIFT = 3  # a line drawn up to 3 px beside the expert line counts as right (about 1% of the face)
+
+
+def app_input(photo: np.ndarray, face) -> tuple[np.ndarray, float]:
+    """What the app sends to the model for one photo (BGR): the U-Net face crop shrunk like the
+    training data and put on a black 512 px square, and the face box's area in that square."""
+    height, width = photo.shape[:2]
+    left, top, right, bottom = unet_crop_box(face, width, height)
+    crop = photo[top:bottom, left:right]
+    crop, _ = shrink(crop, np.zeros_like(crop), STORED_SIDE)
+    matrix = placement(crop.shape[1], crop.shape[0], SIZE)
+    picture, _ = place(crop, np.zeros_like(crop), matrix, SIZE)
+    scale = crop.shape[1] / (right - left) * float(np.hypot(matrix[0, 0], matrix[0, 1]))
+    return picture, face.width * face.height * scale * scale
 
 
 def clean_marks(probability: np.ndarray, cutoff: float, min_pixels: int) -> np.ndarray:

@@ -427,7 +427,10 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `models/wrinkle_settings.json` (cutoff 0.60, specks < 30 px dropped, amount = % of YuNet's face box:
   mild from 1.0, moderate from 2.5, NO severe level for wrinkles); final test ONCE: Dice 0.604, 87% of
   marks / 80% of lines within 3 px, same level as experts 71% (phone-like 63%), never two off.
-  **Next: Part 4.4** (ONNX export + check, then the Step 4 PR).
-  **Carried into Step 5:** quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
+  Part 4.4 done 2026-11-29: `models/unet_wrinkles_final.onnx` (wrinkle output only, identical to
+  PyTorch, ~0.5 s per scan on the laptop CPU; the server must copy `wrinkles.app_input` exactly).
+  Step 4 finished, 168 ml tests, PR opened (merge pending).
+  **Carried into Step 5:** show wrinkle trends, never "got worse" from one level (17% of faces change level
+  between original and phone-like copies; smiling inflates the amount); quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
   or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
   detection_method photo → questionnaire; concern_service reads it from the quiz.

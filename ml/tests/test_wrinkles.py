@@ -7,7 +7,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from skincare_ml.faces import Face
 from skincare_ml.wrinkles import (
+    app_input,
     clean_marks,
     count_photo,
     level,
@@ -26,6 +28,16 @@ def _line(row: int, size: int = 60) -> np.ndarray:
 
 
 # ---------- marks, amount, level ----------
+
+
+@pytest.mark.parametrize("zoom", [1, 2, 4])
+def test_app_input_gives_a_512_square_and_the_same_face_share_at_any_photo_size(zoom):
+    face = Face(x=100 * zoom, y=150 * zoom, width=200 * zoom, height=250 * zoom, score=0.9)
+    photo = np.full((500 * zoom, 400 * zoom, 3), 128, np.uint8)
+    picture, area = app_input(photo, face)
+    assert picture.shape == (512, 512, 3)
+    # crop: 280 x 425 of the face units, 425 -> 512 px
+    assert area == pytest.approx(200 * 250 * (512 / 425) ** 2, rel=0.01)
 
 
 def test_cutoff_and_specks():
@@ -89,7 +101,7 @@ def test_summary_of_perfect_and_of_missed_marks():
 def _load(name, monkeypatch, tmp_path):
     monkeypatch.setenv("SKINCARE_DATA_DIR", str(tmp_path))
     monkeypatch.syspath_prepend(str(SCRIPTS))
-    for module in ("freeze_wrinkle_settings", "final_test_wrinkles"):
+    for module in ("freeze_wrinkle_settings", "final_test_wrinkles", "export_wrinkle_onnx"):
         sys.modules.pop(module, None)
     return importlib.import_module(name)
 
@@ -146,3 +158,26 @@ def test_same_level_on_both_photo_qualities(monkeypatch, tmp_path):
     first = [{"percent": 0.5}, {"percent": 2.0}]
     second = [{"percent": 0.9}, {"percent": 2.6}]
     assert freeze.same_level_in_both(first, second, (1.0, 2.5)) == 0.5
+
+
+# ---------- ONNX ----------
+
+
+def test_exported_model_has_only_the_wrinkle_output_and_matches_pytorch(monkeypatch, tmp_path):
+    import torch
+
+    from skincare_ml.unet import UNet
+
+    exporter = _load("export_wrinkle_onnx", monkeypatch, tmp_path)
+    unet = UNet(pretrained=False).eval()
+    model = exporter.WrinklesOnly(unet).eval()
+    target = tmp_path / "small.onnx"
+    exporter.export(model, target, size=64)
+    session = exporter.load_onnx(target, threads=1)
+
+    assert [o.name for o in session.get_outputs()] == ["wrinkles"]
+    assert session.get_outputs()[0].shape == [1, 1, 64, 64]
+    photo = torch.rand(3, 64, 64)
+    with torch.inference_mode():
+        expected = torch.sigmoid(unet(photo.unsqueeze(0))[:, 0])[0].numpy()
+    assert np.abs(exporter.run_onnx(session, photo) - expected).max() < 1e-4

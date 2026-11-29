@@ -500,3 +500,14 @@ missed, 15 are called moderate; 5 of 27 moderate faces are called mild (phone-li
 3 px score is generous by design (lines ~3 px wide, faces ~275 px): always quoted with the exact
 one. These scores replace "4 marked pixels in 10 are false" above: most are lines shifted by a pixel
 or two. Result: `prepared/unet_evaluations/final_test_wrinkles_20261129_161324.json`.
+
+## Wrinkles: ONNX for the server (Part 4.4, 2026-11-29)
+
+`scripts/export_wrinkle_onnx.py` -> `models/unet_wrinkles_final.onnx` (93 MB, SHA-256 `8c0703e3…`, input
+1 x 3 x 512 x 512 RGB 0-1, output = wrinkle probability only; the rejected dark-patch output is not
+exported). On the 150 validation faces, the app's way (`wrinkles.app_input`): ONNX = PyTorch (largest
+probability difference 0.00004, every amount and level identical). The app's path (original photo)
+against the stored training crops (JPEG copies): median 0.02 points of the face box, largest 0.16,
+one face changes level (close to a limit). Development laptop CPU, 4 threads: median 0.47 s per scan
+(largest 0.9 s; model and measuring, face detection not included), 260 MB of memory in a process
+with onnxruntime only.
