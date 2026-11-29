@@ -521,3 +521,46 @@ validation photos (20 ACNE04, 20 FFHQ; 3 without a face) it gives the same faces
 amounts and levels as the PyTorch / Ultralytics code. Laptop CPU, 4 threads, median: 1.3 s (1 tile),
 10.8 s (15 tiles), 13.1 s (20 tiles, 12 MP clinical close-ups); almost all of it is the pimple finder
 (~0.65 s per tile). Memory of the whole server: 126 MB without models, ~500 MB peak with them.
+
+## Photo checks and face size (Phase 3 Step 5, Part 5.3, 2026-11-29)
+
+Limits in `backend/app/services/skin_ai/photo_checks.py`, measured on VALIDATION photos only with
+`python -m app.scripts.measure_photo_checks` (results: `prepared/server_check/photo_checks.json`).
+JPEG / PNG, 15 MB, 50 megapixels; exactly one face; face >= 700 px wide (700-1,000 px: "low detail"
+note); larger faces are shrunk to 1,000 px, so standing closer does not look like more pimples;
+|yaw| <= 0.45; blur: detail left after blurring again <= 0.35 (face 600 px wide) and <= 0.40 (256 px);
+mean grey >= 35; pure white <= 15% (provisional: no real overexposed face yet).
+
+Acne level against the experts' grade, 152 faces (mild 62, moderate 78, severe 12):
+
+| face width | same level | severe found | moderate called mild | mild called moderate |
+|---|---|---|---|---|
+| 700 px | 70.4% | 1 | 30 | 4 |
+| **1,000 px** | **73.7%** | 5 | 18 | 15 |
+| 1,400 px | 74.3% | 5 | 14 | 18 |
+| full size (about 1,900 px) | 73.7% | 6 | 12 | 22 |
+
+Blur on 26 acne faces at 1,000 px (share of the face width; portraits = 50 FFHQ faces):
+
+| blur | pimples found | acne faces refused | portraits refused |
+|---|---|---|---|
+| none | 49% | 0 of 26 | 4 of 50 |
+| gaussian 0.1% | 47% | 0 | 7 |
+| gaussian 0.2% | 38% | 0 | 43 |
+| gaussian 0.3% | 28% | 26 | 50 |
+| gaussian 0.4% / 0.6% | 22% / 14% | 26 | 50 |
+| motion 1% | 31% | 0 | 34 |
+| motion 2% | 18% | **1** | 46 |
+| motion 4% | 8% | **6** | 49 |
+
+Portraits have fewer pixels and start softer, so they are refused earlier. **Movement blur on a sharp,
+large photo is mostly NOT refused** (limitation: the app must ask the user to look at the photo before
+sending it). Of 150 unblurred portraits: blurry 7, turned 2, two faces 1. Lesion types (326 validation
+spots): balanced accuracy 0.703 on the original photo, 0.680 at 1,000 px (92% same type), 0.648 at
+700 px. Whole scan of 14 acne photos, checks included (laptop CPU): median 3.5 s, largest 4.7 s.
+
+Phone photos: one person (the student), iPhone front camera 2,320 x 3,088; a face at arm's length is
+1,050-1,150 px. WhatsApp gallery copies are too small. Wrong marks on those photos: ear (drawn), nostril
+and hair (counted only). Large boxes: circles wider than 12% of the face width are 7 of 8,991 (train
+sample + val); of the model's spots on a third of val (1,239) wider than 8% 9 of 11 are right, wider
+than 6% 32 of 35 -> ignoring spots wider than 13% is planned for Part 5.4, checked again there.

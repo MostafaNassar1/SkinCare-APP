@@ -8,7 +8,7 @@ from functools import lru_cache
 import numpy as np
 
 from app.core.config import get_settings
-from app.services.skin_ai import faces, lesion_types, pimples, wrinkles
+from app.services.skin_ai import faces, lesion_types, photo_checks, pimples, wrinkles
 from app.services.skin_ai.faces import Face
 from app.services.skin_ai.model_files import load_manifest, open_session
 
@@ -51,8 +51,14 @@ class Analyzer:
     def find_faces(self, photo: np.ndarray) -> list[Face]:
         return faces.find_faces(photo, self._face_model, self.settings["face"])
 
+    def check_photo(self, data: bytes) -> photo_checks.CheckedPhoto:
+        """The uploaded file, opened and checked (PhotoRefused when it cannot be scanned)."""
+        with self._lock:  # a large photo takes a lot of memory while it is open
+            photo = photo_checks.decode(data)
+            return photo_checks.check(photo, self.find_faces(photo))
+
     def analyze(self, photo: np.ndarray, face: Face) -> Analysis:
-        """`photo`: BGR, full resolution, already accepted by the photo checks."""
+        """`photo`, `face`: from `check_photo` (BGR, the face at most 1,000 px wide)."""
         with self._lock:
             return self._analyze(photo, face)
 

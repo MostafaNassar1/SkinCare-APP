@@ -444,7 +444,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   detection_method photo → questionnaire; concern_service reads it from the quiz.
 - **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
   (done 2026-11-29, 835 backend tests) · 5.2 models on the server (done 2026-11-29, 876 backend
-  tests) · 5.3 photo checks · 5.4 scan endpoints · 5.5 recommendations, badges, trends.
+  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints · 5.5 recommendations, badges, trends.
   **5.2:** `ml/scripts/build_server_models.py` -> `C:\SkinCareData\server_models\` (4 ONNX + models.json: SHA-256,
   frozen settings, version); setting `SCAN_MODELS_DIR` (empty in tests), `SCAN_THREADS`. Package
   `backend/app/services/skin_ai/` (`analyzer.get_analyzer()`, one photo at a time, `ModelsUnavailable`);
@@ -453,3 +453,13 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   a 1,280 px selfie, ~0.65 s per 1,024 px tile (20-tile 12 MP close-up = 13 s); memory ~500 MB (server
   126 MB + models): does not fit a 512 MB host. How found spots become concerns (acne / whiteheads /
   pustules levels, 0 spots = no acne) is decided in 5.4: `grade()` alone says "mild" for 0 spots.
+  **5.3:** `skin_ai/photo_checks.py` (`Analyzer.check_photo(bytes)` -> `CheckedPhoto` or `PhotoRefused` with every
+  problem: `photo_too_large`, `unsupported_photo`, `unreadable_photo`, `no_face`, `several_faces`,
+  `face_turned`, `face_too_small`, `photo_too_dark`, `photo_too_bright`, `photo_blurry`). JPEG/PNG, 15 MB, 50 MP,
+  EXIF-turned; one face >= 700 px (`low_detail` below 1,000), shrunk to 1,000 px (same level as experts
+  73.7%, as full size; median 3.5 s per scan). Limits measured on validation
+  (`python -m app.scripts.measure_photo_checks`, tables in `ml/DATASETS.md`). Known: movement blur on a sharp
+  large photo is mostly not refused (app: "Is it sharp?" before sending); too-bright limit provisional.
+  **Decided for 5.4:** ignore spots wider than 13% of the face width (recheck the levels on the 152 val faces,
+  drop the rule if worse); "no acne" must not be just 0 spots (1-2 faint, undrawn marks are not acne; measure).
+  **Before 5.5:** the user sends 3 daylight photos in a row (as documents) to measure scan-to-scan noise.
