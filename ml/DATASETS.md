@@ -357,6 +357,157 @@ moderate (12 / 14)**: the dermatologist referral must not rely on the photo alon
 skin quiz adds a referral question; capture rules keep photos sharp). The student's selfie with C
 (face crop, frozen settings): one dot, on the real pimple (0.34), no false dot, grade mild.
 
-**ONNX** (`scripts/export_onnx.py`, 2026-11-22): `C:\SkinCareData\models\yolo_pimples_final.onnx`
+**ONNX (pimple finder)** (`scripts/export_onnx.py`, 2026-11-22): `C:\SkinCareData\models\yolo_pimples_final.onnx`
 (1 x 3 x 1,024 x 1,024 = one tile, opset 17); on 20 validation faces ONNX and PyTorch counted the
 same 286 pimples (confidence difference < 0.0001).
+
+## U-Net data: inspection and mask check (Phase 3 Step 4, Part 4.1, 2026-11-22)
+
+`scripts/inspect_segmentation.py` (report `prepared/reports/segmentation_inspection.json`):
+
+| | FFHQ-Wrinkle (1,000) | MEMI-DS (131) |
+|---|---|---|
+| YuNet face | 1,000 (21 with people behind: the best face used) | 126 (5 without a face left out) |
+| face width | ~550 px | ~3,000 px (5,184 x 3,456 clinical photos) |
+| share of the face covered (5th / median / 95th) | 0.4% / 1.3% / 4.4% | 1.1% / 9.7% / 20.7% (only the regions of the view) |
+| marked pixels kept with the crop shrunk to 512 / 768 px | 90% / 91% (lines ~5 px wide) | 99% / 99% |
+
+- **Input size 512 px** (768 keeps only 1 point more; no tiles: wrinkle lines are ~5 px wide on
+  ~550 px faces, while half the pimples were under 16 px).
+- **U-Net face crop = 20% margin on the sides and below, 50% above** (`segmentation_data.CROP_MARGINS`):
+  YuNet's box starts near the eyebrows and MEMI melasma reaches half a face-height above it; with
+  20% above, 43 of 59 front views lost part of the forehead (some 60-80% of their melasma); with 50%
+  every front view keeps 100%. YOLO keeps its own 20% crop.
+- **MEMI unknown regions ignored automatically** (the student's choice: automatic zones checked by
+  eye, rather than drawn by hand), `segmentation_data.known_dark_spots`, from YuNet's eyes, nose
+  tip and mouth corners. Front views: both cheeks ignored (from 0.22 face widths beside the nose tip,
+  eye level to just above the mouth). Side views: only the shown cheek (from 0.10 beside the nose
+  tip, eye level to 0.15 below the mouth) and the background are learned; the rest of the face is
+  ignored. A marked pixel is always learned. Coverage (`mask_check/zone_coverage.json`): 100% of every
+  marked side-view cheek inside its zone; 99.8-100% of the marked front-view forehead / nose / chin
+  outside the ignored cheeks. The first front-view zones (same numbers as the side views) hid marked
+  nose wings and the "chin" patches beside the mouth: seen on the check pictures and corrected.
+- **Student's check** (`scripts/check_masks.py`, local page, every MEMI photo with its zones + 50
+  random FFHQ masks): zones correct on all front and side views; no missing-wrinkle gaps reported, so
+  no mask is corrected (rule 6). Two observations, both kept as they are:
+  - some FFHQ photos are smiling and their **expression lines** (laugh folds beside the nose and the
+    eyes) are drawn as wrinkles. Redrawing 1,000 masks is not justified; the app asks for a relaxed,
+    neutral face (Step 5 capture rule) so expression lines do not inflate the wrinkle score.
+  - MEMI marks **melasma patches only**: small freckles next to them are unmarked, so the model
+    learns "freckles are not melasma". The dark-spot channel therefore finds large patches and may
+    miss small spots (freckles, small sun spots, post-acne marks): limitation; the app says "visible
+    dark patches", never a diagnosis.
+
+## U-Net v1: training, review and the dark-patch problem (Part 4.2, 2026-11-26 → 2026-11-28)
+
+**Training (friend's GPU laptop, RTX 5070 Laptop 8 GB, 2026-11-26):** run "v1" from ImageNet with
+`train_unet.py` defaults (batch 8, lr 3e-4, MEMI x4, 512 px) on `unet_data` (index `b0f9c0b1…`):
+41 epochs of ~49 s (~34 min), best epoch 26, stopped by patience 15. **RAM peak 2.2 GB = 14%**
+(limit 60%: the guard was never triggered). Validation (171 photos, cutoff 0.5): **wrinkles Dice
+0.604** (precision 0.62, recall 0.59; per-photo median 0.60, 10th-90th percentile 0.46-0.69),
+**dark spots Dice 0.740** (precision 0.71, recall 0.77, only 21 MEMI photos, epoch-to-epoch swings
+0.64-0.74). The GPU laptop's assistant delivered a repackaged folder
+(`Final Year Project\SkinCare_UNet_v1_Deliverable`: weights as a CPU state dict `unet_v1_state.pt`
+SHA-256 `408349c4…`, a CPU notebook, its own copy of our code with one import changed, reports)
+instead of the requested best.pt / last.pt / TRAINING_REPORT.md; the weights were verified here by
+recomputing the same validation Dice with our own code (0.6717, identical).
+
+**Independent review (2026-11-28, validation photos only): the dark-patch channel fails outside
+MEMI.** On the 150 normal FFHQ validation faces it painted a median **49%** of the crop as dark
+patches (every face above 5%, up to 68%), including walls, beards and the black letterbox border;
+on the student's selfie 50%. On the 21 MEMI faces it was right (21% predicted vs 20% true). Cause:
+the dark channel was trained only on MEMI photos (FFHQ dark labels and the padding were "unknown"),
+so it never saw a "no" outside clinical melasma photos: the shortcut risk noted at the start of
+Step 4. The validation Dice could not show it (measured on MEMI photos only). The wrinkle channel
+was fine on the selfie (0.2% of the crop) but also marked the black border and ~8% of MEMI faces.
+**v1 is not used.**
+
+**v2 (decided with the student 2026-11-28):** label rules v2 (`export_unet_data.py --labels v2`
+→ `prepared/unet_data_v2/`): the letterbox padding is "no" for both channels, and **FFHQ faces are
+"no dark patches"** (assumption: FFHQ-Wrinkle faces rarely show melasma-like patches; a few real
+small spots may be taught as "no": limitation). A third idea ("MEMI background = no wrinkles") was
+dropped: the U-Net crop holds almost no background and turned cheeks reach beyond YuNet's box.
+Every epoch now reports `val_dark_on_normal_pct` (share of the normal validation pictures painted
+as dark patches) and, since FFHQ dark labels are known, false patches lower the dark Dice, so an
+epoch that paints normal faces cannot be chosen. Training continues FROM v1 on the development
+laptop's CPU (~53 min per epoch measured; from scratch would take 23-37 h): `--init
+unet_v1_state.pt --epochs 10 --patience 4 --lr 1e-4`, the v1 weights scored first as "epoch 0".
+Acceptance check before use: dark patches on normal faces near 0%, MEMI faces still ~20%, MEMI
+faces made selfie-like still detected, the selfie nearly clear.
+
+## U-Net v2: result, and why dark patches leave the photo scan (Part 4.2, 2026-11-29)
+
+**Training:** 10 of 10 epochs on the development laptop's CPU (~36 min each, 01:47 → 07:47, RAM peak
+9% of 60%), best epoch 10, weights `models/unet_v2_state.pt` (SHA-256 `b739676b…`). Compared with v1
+on the **same validation pixels** (padding excluded, cutoff 0.5; 150 FFHQ + 21 MEMI photos;
+`prepared/reports/unet_v2_check/`, script `compare_unet.py`; test split never opened). The epoch-0
+score in the training log (wrinkles 0.128) also counts v1's marks on the black border, so it is not
+comparable with 0.604.
+
+| | v1 | v2 |
+|---|---|---|
+| wrinkles Dice (precision / recall) | 0.604 (0.62 / 0.59) | **0.618** (0.59 / 0.65) |
+| wrinkles Dice, phone-like copies | 0.555 | 0.573 |
+| dark patches Dice on MEMI | 0.740 | 0.721 |
+| dark patches Dice on MEMI, phone-like / FFHQ colours | 0.698 / 0.712 | 0.691 / 0.671 |
+| normal faces painted as dark patches (median / max) | 48.8% / 67.5% | 0.04% / 0.31% |
+| **unknown (ignored) area of the MEMI photos painted (median)** | 28.7% | **81.7%** |
+| artificial brown patches on 30 normal faces (median found) | 95% (paints about half of every face) | **0%** |
+| the student's selfie painted as dark patches | 49.9% | 0% |
+
+**The dark-patch channel learned "is this a clinic photo?", not "is this a dark patch?".** All
+positive pixels came from one clinic setup and every "no" face from ordinary photos, so the setting
+was the easiest clue; v2's new "no" labels made that clue stronger. On MEMI photos it fills the
+ignored zones, the background and the clinic device; on ordinary photos it marks almost nothing.
+The Dice (0.72) hid it because ignored areas are not scored, and the phone-like / colour versions
+did not reveal it either. Limits of this evidence: the added brown patches are artificial (faint on
+some faces), and there are no ordinary photos of people with melasma to measure directly.
+
+**Decision (student, 2026-11-29): dark patches are not detected from the photo; they come from the
+skin quiz** (like redness). More training cannot fix it: it needs dark patches marked on ordinary
+photos, no suitable licensed set was found in Step 1, and labelling them without a dermatologist is
+not defensible. All 8 concerns stay; only the source changes. MEMI-DS remains in the report as a
+tested and rejected experiment; the app does not use it.
+
+**Wrinkles: v2 is kept** (the dark output is ignored). The gain over v1 is small (no confidence
+range computed): "not worse". Known weaknesses: false marks (4 marked pixels in 10), e.g. under the
+eyes on the student's selfie (eyelash shadow / small creases), and expression lines.
+
+## Wrinkles: settings, freeze and one-time final test (Part 4.3, 2026-11-29)
+
+**Settings, chosen with the student on validation, frozen before the test**
+(`C:\SkinCareData\models\wrinkle_settings.json`): cutoff 0.60 (the Dice is flat from 0.3 to 0.8, so the
+cutoff was chosen for an almost unbiased amount of wrinkles), specks under 30 px dropped. Amount =
+marked area as % of YuNet's face box. Levels: none < 1.0% ≤ mild < 2.5% ≤ moderate (35 / 45 / 20% of
+the 850 train + validation faces by their expert masks; examples in
+`prepared/reports/wrinkle_levels/`). **No "severe" level:** severe means "no treatment, dermatologist"
+in the rules engine; wrinkles are not dangerous and smiling photos reach the highest amounts. The
+limits are our own choice (FFHQ-Wrinkle has no grades).
+
+| 150 photos each | validation | **test (once)** | validation, phone-like | **test, phone-like** |
+|---|---|---|---|---|
+| Dice (95% range) | 0.619 (0.605-0.631) | **0.604** (0.586-0.620) | 0.572 | **0.558** (0.540-0.573) |
+| precision / recall, exact pixel | 0.61 / 0.63 | 0.57 / 0.64 | 0.58 / 0.56 | 0.54 / 0.57 |
+| precision / recall, 3 px shift accepted | 0.90 / 0.79 | **0.87 / 0.80** | 0.90 / 0.71 | **0.86 / 0.74** |
+| amount: rank correlation / bias | 0.91 / +0.06 | 0.84 / +0.18 | 0.87 / -0.06 | 0.81 / +0.09 |
+| same level as the expert mask (95% range) | 79% (73-86) | **71%** (63-78) | 77% | **63%** (56-71) |
+| two levels off | 0 | 0 | 0 | 0 |
+| same level on the original and phone-like photo | 91% | 83% | | |
+
+The test is lower than validation, as expected for limits and a best epoch chosen on validation. On
+original test photos: 15 of 55 faces without a concern are called mild, 9 of 68 mild faces are
+missed, 15 are called moderate; 5 of 27 moderate faces are called mild (phone-like: 12 of 27). The
+3 px score is generous by design (lines ~3 px wide, faces ~275 px): always quoted with the exact
+one. These scores replace "4 marked pixels in 10 are false" above: most are lines shifted by a pixel
+or two. Result: `prepared/unet_evaluations/final_test_wrinkles_20261129_161324.json`.
+
+## Wrinkles: ONNX for the server (Part 4.4, 2026-11-29)
+
+`scripts/export_wrinkle_onnx.py` -> `models/unet_wrinkles_final.onnx` (93 MB, SHA-256 `8c0703e3…`, input
+1 x 3 x 512 x 512 RGB 0-1, output = wrinkle probability only; the rejected dark-patch output is not
+exported). On the 150 validation faces, the app's way (`wrinkles.app_input`): ONNX = PyTorch (largest
+probability difference 0.00004, every amount and level identical). The app's path (original photo)
+against the stored training crops (JPEG copies): median 0.02 points of the face box, largest 0.16,
+one face changes level (close to a limit). Development laptop CPU, 4 threads: median 0.47 s per scan
+(largest 0.9 s; model and measuring, face detection not included), 260 MB of memory in a process
+with onnxruntime only.

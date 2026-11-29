@@ -166,7 +166,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   - 8 concerns. From the PHOTO: acne, whiteheads, pustules (YOLO pimple detector → circles; acne
     severity = lesion count → Hayashi grade, checked against ACNE04 expert grades), wrinkles and
     dark spots (U-Net segmentation, 2 channels, masked loss → lines / patches; severity = % of the
-    face). From the SKIN QUIZ: oiliness + dryness (skin type, already built) and redness (new
+    face; **changed 2026-11-29: dark spots moved to the quiz, see Phase 3 Step 4**). From the SKIN QUIZ: oiliness + dryness (skin type, already built) and redness (new
     question, quiz v2) — no reliable licensed photo data for them (replaces the earlier
     "oiliness/dryness hybrid" idea). Out of scope: blackheads, pores, dark circles (possible extra
     later), cysts/nodules (only as severe acne → clinic), diseases.
@@ -406,9 +406,31 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   Everything in `ml/DATASETS.md`; the plain-language selection report is
   `Final Year Project\Documentation\Pimple Model Selection.pdf`.
   **Carried into Step 5:** run C on TILES of the YuNet face crop (whole-photo C is much worse);
-  send the full-resolution photo; capture rules (close, sharp, well lit; refuse blurry / small
-  faces: C is weak on blurry selfies); wording "visible spots detected", never "all pimples";
+  send the full-resolution photo; capture rules (close, sharp, well lit, relaxed neutral face:
+  no smile, as expression lines are drawn as wrinkles in FFHQ; refuse blurry / small faces: C is
+  weak on blurry selfies); wording "visible spots detected", never "all pimples";
   severe acne is under-graded on selfie-quality photos → the dermatologist referral must ALSO come
   from the skin quiz (new question, e.g. painful / deep / widespread spots), not only the photo.
   Future work (not done, user's decision 2026-11-21): YOLO11m, a consented real-selfie test set.
-- **NEXT: Phase 3 Step 4** (U-Net for wrinkles and dark spots).
+  PR #17 squash-merged, tag `phase3-step3`.
+- **Phase 3 Step 4** (U-Net for wrinkles and dark spots) on branch
+  `mostafa/feature/phase3-step4-segmentation`. Part 4.1 done 2026-11-22 (details in `ml/DATASETS.md`):
+  `skincare_ml/segmentation_data.py` (loading, U-Net crop 20% sides/below + 50% above, MEMI ignore
+  zones from YuNet landmarks), `scripts/inspect_segmentation.py`, `scripts/check_masks.py` (student's
+  visual check: zones OK, no mask corrected); input size 512 px. The authors' 50k automatic wrinkle
+  masks are not used and not mentioned in the report (user's decision). Part 4.2 done 2026-11-29: U-Net v1 (friend's
+  GPU) painted ~49% of every normal face as dark patches; v2 (label rules v2, CPU, from v1) fixed that
+  but learned "clinic photo" instead of "dark patch" (82% of the ignored MEMI areas painted, 0% of
+  added patches found). **Decision: dark patches are NOT detected from the photo; they move to the skin
+  quiz** (still 8 concerns; MEMI stays in the report as a rejected experiment). Wrinkles: v2
+  (`models/unet_v2_state.pt`, validation Dice 0.618), dark output ignored. Part 4.3 done 2026-11-29: frozen
+  `models/wrinkle_settings.json` (cutoff 0.60, specks < 30 px dropped, amount = % of YuNet's face box:
+  mild from 1.0, moderate from 2.5, NO severe level for wrinkles); final test ONCE: Dice 0.604, 87% of
+  marks / 80% of lines within 3 px, same level as experts 71% (phone-like 63%), never two off.
+  Part 4.4 done 2026-11-29: `models/unet_wrinkles_final.onnx` (wrinkle output only, identical to
+  PyTorch, ~0.5 s per scan on the laptop CPU; the server must copy `wrinkles.app_input` exactly).
+  Step 4 finished, 168 ml tests, PR opened (merge pending).
+  **Carried into Step 5:** show wrinkle trends, never "got worse" from one level (17% of faces change level
+  between original and phone-like copies; smiling inflates the amount); quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
+  or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
+  detection_method photo → questionnaire; concern_service reads it from the quiz.
