@@ -434,3 +434,41 @@ laptop's CPU (~53 min per epoch measured; from scratch would take 23-37 h): `--i
 unet_v1_state.pt --epochs 10 --patience 4 --lr 1e-4`, the v1 weights scored first as "epoch 0".
 Acceptance check before use: dark patches on normal faces near 0%, MEMI faces still ~20%, MEMI
 faces made selfie-like still detected, the selfie nearly clear.
+
+## U-Net v2: result, and why dark patches leave the photo scan (Part 4.2, 2026-11-29)
+
+**Training:** 10 of 10 epochs on the development laptop's CPU (~36 min each, 01:47 → 07:47, RAM peak
+9% of 60%), best epoch 10, weights `models/unet_v2_state.pt` (SHA-256 `b739676b…`). Compared with v1
+on the **same validation pixels** (padding excluded, cutoff 0.5; 150 FFHQ + 21 MEMI photos;
+`prepared/reports/unet_v2_check/`, script `compare_unet.py`; test split never opened). The epoch-0
+score in the training log (wrinkles 0.128) also counts v1's marks on the black border, so it is not
+comparable with 0.604.
+
+| | v1 | v2 |
+|---|---|---|
+| wrinkles Dice (precision / recall) | 0.604 (0.62 / 0.59) | **0.618** (0.59 / 0.65) |
+| wrinkles Dice, phone-like copies | 0.555 | 0.573 |
+| dark patches Dice on MEMI | 0.740 | 0.721 |
+| dark patches Dice on MEMI, phone-like / FFHQ colours | 0.698 / 0.712 | 0.691 / 0.671 |
+| normal faces painted as dark patches (median / max) | 48.8% / 67.5% | 0.04% / 0.31% |
+| **unknown (ignored) area of the MEMI photos painted (median)** | 28.7% | **81.7%** |
+| artificial brown patches on 30 normal faces (median found) | 95% (paints about half of every face) | **0%** |
+| the student's selfie painted as dark patches | 49.9% | 0% |
+
+**The dark-patch channel learned "is this a clinic photo?", not "is this a dark patch?".** All
+positive pixels came from one clinic setup and every "no" face from ordinary photos, so the setting
+was the easiest clue; v2's new "no" labels made that clue stronger. On MEMI photos it fills the
+ignored zones, the background and the clinic device; on ordinary photos it marks almost nothing.
+The Dice (0.72) hid it because ignored areas are not scored, and the phone-like / colour versions
+did not reveal it either. Limits of this evidence: the added brown patches are artificial (faint on
+some faces), and there are no ordinary photos of people with melasma to measure directly.
+
+**Decision (student, 2026-11-29): dark patches are not detected from the photo; they come from the
+skin quiz** (like redness). More training cannot fix it: it needs dark patches marked on ordinary
+photos, no suitable licensed set was found in Step 1, and labelling them without a dermatologist is
+not defensible. All 8 concerns stay; only the source changes. MEMI-DS remains in the report as a
+tested and rejected experiment; the app does not use it.
+
+**Wrinkles: v2 is kept** (the dark output is ignored). The gain over v1 is small (no confidence
+range computed): "not worse". Known weaknesses: false marks (4 marked pixels in 10), e.g. under the
+eyes on the student's selfie (eyelash shadow / small creases), and expression lines.

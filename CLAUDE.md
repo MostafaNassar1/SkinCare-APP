@@ -166,7 +166,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   - 8 concerns. From the PHOTO: acne, whiteheads, pustules (YOLO pimple detector → circles; acne
     severity = lesion count → Hayashi grade, checked against ACNE04 expert grades), wrinkles and
     dark spots (U-Net segmentation, 2 channels, masked loss → lines / patches; severity = % of the
-    face). From the SKIN QUIZ: oiliness + dryness (skin type, already built) and redness (new
+    face; **changed 2026-11-29: dark spots moved to the quiz, see Phase 3 Step 4**). From the SKIN QUIZ: oiliness + dryness (skin type, already built) and redness (new
     question, quiz v2) — no reliable licensed photo data for them (replaces the earlier
     "oiliness/dryness hybrid" idea). Out of scope: blackheads, pores, dark circles (possible extra
     later), cysts/nodules (only as severe acne → clinic), diseases.
@@ -418,5 +418,13 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `skincare_ml/segmentation_data.py` (loading, U-Net crop 20% sides/below + 50% above, MEMI ignore
   zones from YuNet landmarks), `scripts/inspect_segmentation.py`, `scripts/check_masks.py` (student's
   visual check: zones OK, no mask corrected); input size 512 px. The authors' 50k automatic wrinkle
-  masks are not used and not mentioned in the report (user's decision). Dark spots = MEMI melasma
-  patches only (small spots may be missed: limitation, wording "visible dark patches").
+  masks are not used and not mentioned in the report (user's decision). Part 4.2 done 2026-11-29: U-Net v1 (friend's
+  GPU) painted ~49% of every normal face as dark patches; v2 (label rules v2, CPU, from v1) fixed that
+  but learned "clinic photo" instead of "dark patch" (82% of the ignored MEMI areas painted, 0% of
+  added patches found). **Decision: dark patches are NOT detected from the photo; they move to the skin
+  quiz** (still 8 concerns; MEMI stays in the report as a rejected experiment). Wrinkles: v2
+  (`models/unet_v2_state.pt`, validation Dice 0.618), dark output ignored. **Next: Part 4.3** (wrinkle
+  cutoff + severity limits on validation, freeze, one final test), 4.4 ONNX.
+  **Carried into Step 5:** quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
+  or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
+  detection_method photo → questionnaire; concern_service reads it from the quiz.
