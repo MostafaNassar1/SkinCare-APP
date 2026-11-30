@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.models.choices import DETECTION_SOURCES, SEVERITIES
+from app.schemas.reference import AchievementOut
 
 
 class ScanConcernOut(BaseModel):
@@ -39,7 +40,7 @@ class SpotsOut(BaseModel):
 
 class WrinklesOut(BaseModel):
     percent: float  # of the face; for trends, not for judging one photo
-    lines: list[list[list[float]]]  # outlines to draw: [[x, y], ...], shares (0-1) of the photo
+    lines: list[list[list[float]]]  # outlines to draw (shares 0-1); none below mild
 
 
 class ScanSummaryOut(BaseModel):
@@ -57,6 +58,37 @@ class ScanOut(ScanSummaryOut):
     see_dermatologist: bool  # a concern of this photo is severe
     model_version: str
     disclaimer: str
+
+
+class NewScanOut(ScanOut):
+    """The answer to a scan just taken."""
+
+    new_achievements: list[AchievementOut]  # badges earned by it: show a celebration
+    referral_needs_choice: bool  # show the pause / continue alert (GET /me/referral)
+
+
+class ProgressPointOut(BaseModel):
+    scan_id: int
+    scanned_at: datetime
+    spots: int
+    wrinkle_percent: float
+    comparable: bool  # False: draw it lighter (low detail or another model), not in the trend
+
+
+class TrendOut(BaseModel):
+    result: Literal["fewer", "more", "same", "not_enough"]
+    message: str
+    days: int  # different days with a comparable scan
+    days_needed: int
+
+
+class ScanProgressOut(BaseModel):
+    """For the charts. Never judge one scan against another: use the trends' messages."""
+
+    points: list[ProgressPointOut]  # oldest first
+    spots: TrendOut
+    wrinkles: TrendOut
+    note: str
 
 
 class ScanListOut(BaseModel):

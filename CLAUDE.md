@@ -150,7 +150,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   routine_step_ingredients, product_suggestions. `0012` = the catalogue from
   `alembic/versions/data/0012_catalogue.json` (32 products, 86 ingredient links, 44 rule links).
   `0013` = dark_spots detection_method questionnaire. `0014` = scan_results.image_url dropped,
-  scan_photo_deletions + trigger. Dev DB is at `0014` with the 1,332 imported places.
+  scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. Dev DB is at `0015` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -239,8 +239,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   any severe acne does). Separate questions so one answer never hides another. Saved answers older
   than v3 give none of them; `GET /me/profile` → `skin.skin_quiz_up_to_date`. `GET /me/recommendations`
   → `changing_spot_warning` (text or null; show first). The forecast uses scan + quiz concerns
-  (`concern_service.current_concern_ids`). Known gap: a routine saved before such an answer keeps its
-  steps until it is saved again (handle in Step 5.5).
+  (`concern_service.current_concern_ids`). A routine saved before such an answer: its
+  treatment steps are paused (Step 5.5).
 - **Skin quiz v2 (Phase 3 Step 2, 2026-10-29):** + the "redness" question (after "reactions"),
   `QUIZ_VERSION = 2`; the result shows `redness`; v1 answers give no redness until retaken.
 - **Skin quiz v1 (Step 7):** 7 original questions defined only in
@@ -444,7 +444,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   detection_method photo → questionnaire; concern_service reads it from the quiz.
 - **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
   (done 2026-11-29, 835 backend tests) · 5.2 models on the server (done 2026-11-29, 876 backend
-  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints (done 2026-11-30, 1,003 tests) · 5.5 recommendations, badges, trends.
+  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints (done 2026-11-30, 1,003 tests) · 5.5 referral pause, badges, trends (done 2026-11-30, 1,064 tests).
   **5.2:** `ml/scripts/build_server_models.py` -> `C:\SkinCareData\server_models\` (4 ONNX + models.json: SHA-256,
   frozen settings, version); setting `SCAN_MODELS_DIR` (empty in tests), `SCAN_THREADS`. Package
   `backend/app/services/skin_ai/` (`analyzer.get_analyzer()`, one photo at a time, `ModelsUnavailable`);
@@ -475,6 +475,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   forever. `Analysis.acne_level` was removed (the level is decided in scan_rules). Tests in `tests/scans/`
   (fakes `ai`, `storage`, `scan`); Cloudinary settings are emptied in tests. Scan ~4-6 s on the laptop.
   Known: no limit on the number of scans per user; one scan at a time per server.
-  **For 5.5:** badges after a scan (`achievement_service.award_new`), wrinkle / spot trends, the saved-routine
-  gap after a referral answer; scan-to-scan noise of a pimple count was never measured (limitation;
-  no consented person with acne).
+  **5.5:** (the student's decision: ask the user, paused until they answer) `services/referral_service.py`:
+  a NEW reason (severe concern, or changing_spot) pauses the TREAT steps of the saved routine that serve it
+  (acne also whiteheads / pustules; changing_spot = dark_spots); cleanse / moisturize / protect always go
+  on. `GET /me/referral` (reasons, choice, needs_choice, paused_steps, message), `PUT /me/referral` {choice:
+  pause | continue} (changeable; 409 `no_referral`). Paused steps: not scheduled, 409 `step_paused` when
+  ticked, `paused` in `GET /me/routine`; periods in `routine_step_pauses` so past days stay judged as they
+  were. Same reason never asks twice while it lasts; one that came back is new; when all reasons are gone
+  the steps stay paused until "continue"; saving the routine starts afresh. `refresh` is called after a
+  scan, a deleted scan, the quiz and a saved routine. `POST /me/scans` also returns `new_achievements` and
+  `referral_needs_choice`. `GET /me/scans/progress?days=90` (7-365): points + careful trends
+  (`scan_progress_service`, noise measured). Wrinkle lines are sent only with a wrinkle concern (student's
+  decision). Never show the AI's confidence to users. `python -m app.scripts.draw_scan <photo|folder>` draws a
+  scan locally (C:\SkinCareData\prepared\reports\scan_pictures, nothing uploaded).
+  Known: scan-to-scan noise with real retakes never measured (limitation); a routine saved BEFORE a pregnancy
+  or allergy was declared keeps its products until it is saved again (open, to decide).

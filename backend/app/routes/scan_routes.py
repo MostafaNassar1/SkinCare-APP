@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers import scan_controller
 from app.core.dependencies import CurrentUser, get_db
-from app.schemas.scan import ScanListOut, ScanOut
+from app.schemas.scan import NewScanOut, ScanListOut, ScanOut, ScanProgressOut
 from app.services.skin_ai.photo_checks import MAX_BYTES, PhotoRefused
 
 router = APIRouter(prefix="/me/scans", tags=["Scans"])
@@ -47,7 +47,7 @@ PHOTO_IN_DOCS = {
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    response_model=ScanOut,
+    response_model=NewScanOut,
     dependencies=[Depends(private_answer)],
     openapi_extra=PHOTO_IN_DOCS,
 )
@@ -67,6 +67,12 @@ def list_scans(
 ):
     """The user's scans, newest first."""
     return scan_controller.list_mine(db, user, limit, before_id)
+
+
+@router.get("/progress", response_model=ScanProgressOut, dependencies=[Depends(private_answer)])
+def get_progress(user: CurrentUser, db: DB, days: Annotated[int, Query(ge=7, le=365)] = 90):
+    """Visible spots and lines of the last `days` days (for charts) and their careful trends."""
+    return scan_controller.get_progress(db, user, days)
 
 
 @router.get("/{scan_id}", response_model=ScanOut, dependencies=[Depends(private_answer)])

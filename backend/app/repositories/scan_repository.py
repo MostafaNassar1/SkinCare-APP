@@ -56,6 +56,17 @@ def list_for_user(
     return list(db.scalars(query))
 
 
+def list_since(db: Session, user_id: int, since: datetime) -> list[ScanResult]:
+    """Oldest first."""
+    return list(
+        db.scalars(
+            select(ScanResult)
+            .where(ScanResult.user_id == user_id, ScanResult.scanned_at >= since)
+            .order_by(ScanResult.scanned_at, ScanResult.id)
+        )
+    )
+
+
 def delete_for_user(db: Session, user_id: int, scan_id: int) -> bool:
     """False when the user has no such scan. The trigger queues its photo for deletion."""
     deleted = db.execute(

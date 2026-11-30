@@ -249,6 +249,8 @@ def test_the_docs_offer_a_file_upload(client):
 def test_a_past_scan_reads_the_same(scan, ai, client, user_headers):
     ai.result = analysis(ACNE, percent=1.5, level="mild")
     created = scan().json()
+    for only_new in ("new_achievements", "referral_needs_choice"):
+        created.pop(only_new)
     again = client.get(f"/me/scans/{created['id']}", headers=user_headers)
     assert again.headers["cache-control"] == "no-store"
     later = again.json()

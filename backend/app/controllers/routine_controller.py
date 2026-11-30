@@ -20,6 +20,7 @@ from app.schemas.routine import (
 from app.services import (
     achievement_service,
     notification_service,
+    referral_service,
     routine_builder_service,
     routine_service,
     streak_service,
@@ -95,6 +96,10 @@ def log_step(db: Session, user: User, step_id: int) -> StepLogOut:
         raise AppError(
             409, "product_not_ready", "Tap \"I have it now\" once you have this step's product."
         )
+    if routine_service.is_paused(step, today):
+        raise AppError(
+            409, "step_paused", "This step is paused. You can continue it from the referral alert."
+        )
     if not routine_service.step_counts_on(step, today):
         # e.g. a retinoid advised 2-3 nights a week, on one of its rest days
         raise AppError(
@@ -165,6 +170,7 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
             ),
             own_product_name=step.custom_product_name,
             needs_product=step.needs_product,
+            paused=routine_service.is_paused(step, day),
             done=step.id in done_ids,
         )
 
@@ -202,6 +208,7 @@ def save_routine(db: Session, user: User, body: RoutineIn) -> RoutineSavedOut:
         for step in body.steps
     ]
     result = routine_builder_service.save(db, user, choices)
+    referral_service.refresh(db, user)
     db.commit()
     return RoutineSavedOut(
         day=get_day(db, user, None),

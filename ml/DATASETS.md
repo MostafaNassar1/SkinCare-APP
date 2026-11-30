@@ -600,3 +600,31 @@ acne level, at most moderate (a choice: no expert labels exist for these levels)
 Student's photos (iPhone X, 2 in daylight 12 s apart, 1 in the evening): 0 concerns on all; wrinkle amount
 0.05% / 0.08% / 0.00% (mild starts at 1%); faint undrawn marks change place between photos (noise).
 Scan-to-scan change of a pimple count is NOT measured (no consented person with acne): limitation.
+
+Meaning of the pimple finder's confidence (3,334 spots on the 152 ACNE04 validation faces at 1,000 px; right =
+the centre lies in an expert circle, generous; every face has acne, so it is higher than on clear
+faces): 13-20% (counted, not drawn) 63% right; 20-25% 79%; 25-30% 79%; 30-40% 91%; 40-50% 99%; 50-60% 99%;
+the largest confidence is 0.70, the typical drawn one 0.34. It is never shown to users.
+Student's photo of 2026-11-30 with 2 visible pimples (confirmed by the student): both drawn (0.41 and
+0.22), no false mark.
+
+## Noise of a scan (Phase 3 Step 5, Part 5.5, 2026-11-30)
+
+`python -m app.scripts.measure_scan_noise`: the same VALIDATION photo as changed copies (darker, brighter, a
+little soft, JPEG 60, 15% smaller, moved, tilted 3 degrees). It is the same skin, so every difference is noise.
+
+| copy | drawn spots: change in 9 of 10 acne faces (25-26 faces, mean 21) | relative | wrinkle %: change in 9 of 10 faces (38, mean 1.86) |
+|---|---|---|---|
+| darker | 4.2 | 26% | 0.16 |
+| brighter | 2.6 | 37% | 0.25 |
+| soft | 4.0 | 24% | 0.06 |
+| recompressed | 4.5 | 30% | 0.16 |
+| smaller | 4.5 | 23% | 0.11 |
+| moved | 2.6 | 25% | 0.31 |
+| tilted | 3.0 | 25% | 0.19 |
+
+Real retakes also change pose, light direction and expression: the real noise is larger and was not
+measured (no consented person with acne). Progress rule (`backend/app/services/scan_progress_service.py`):
+one value per day (median, comparable scans only), the first 3 days against the last 3 (medians, at
+least 6 days), spots change only from 3 spots AND 40%, wrinkles from 0.5 points; texts say "fewer / more
+/ about the same visible spots", never better or worse. The limits are our choice from this table.

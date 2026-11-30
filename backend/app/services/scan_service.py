@@ -1,6 +1,7 @@
 """One scan: check the photo, run the models, keep a private copy of the face, save the result."""
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import cv2
@@ -8,9 +9,16 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import ScanResult, ScanResultConcern, User
+from app.models import Achievement, ScanResult, ScanResultConcern, User
 from app.repositories import scan_repository, skin_concern_repository
-from app.services import scan_photo_storage, scan_rules
+from app.services import (
+    achievement_service,
+    notification_service,
+    referral_service,
+    scan_photo_storage,
+    scan_rules,
+)
+from app.services.local_time import user_today
 from app.services.skin_ai.analyzer import Analysis, Analyzer
 from app.services.skin_ai.faces import crop_box
 from app.services.skin_ai.photo_checks import CheckedPhoto
@@ -24,7 +32,13 @@ ABANDONED_AFTER = timedelta(hours=1)
 Area = tuple[int, int, int, int]  # left, top, right, bottom
 
 
-def run(db: Session, user: User, analyzer: Analyzer, data: bytes) -> ScanResult:
+@dataclass(frozen=True)
+class NewScan:
+    scan: ScanResult
+    achievements: list[Achievement]  # badges earned by this scan
+
+
+def run(db: Session, user: User, analyzer: Analyzer, data: bytes) -> NewScan:
     """Raises PhotoRefused, or ImageStorageError when the photo cannot be kept (nothing saved)."""
     user_id = user.id
     db.commit()  # gives the database connection back: the models take several seconds
@@ -57,9 +71,12 @@ def run(db: Session, user: User, analyzer: Analyzer, data: bytes) -> ScanResult:
     )
     db.add(scan)
     scan_repository.keep_photo(db, public_id)
+    referral_service.refresh(db, user)
+    awarded = achievement_service.award_new(db, user, user_today(user))
     db.commit()
+    notification_service.push_all(db, awarded.notifications)  # only after the commit
     logger.info("Scan %d done in %s s", scan.id, round(sum(analysis.seconds.values()), 1))
-    return scan
+    return NewScan(scan, awarded.achievements)
 
 
 def _kept_area(checked: CheckedPhoto, margins: dict) -> Area:

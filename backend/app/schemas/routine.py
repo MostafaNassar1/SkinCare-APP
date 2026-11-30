@@ -28,6 +28,7 @@ class RoutineStepOut(BaseModel):
     product: ProductCardOut | None  # the catalogue product the user chose for this step
     own_product_name: str | None  # or the user's own product
     needs_product: bool  # the user does not have the product yet: not counted until they do
+    paused: bool  # dermatologist referral: not counted, cannot be ticked (GET /me/referral)
     done: bool
 
 

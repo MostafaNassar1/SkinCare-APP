@@ -12,7 +12,7 @@ from app.schemas.skin_quiz import (
     SkinQuizOut,
     SkinQuizResultOut,
 )
-from app.services import skin_quiz_service
+from app.services import referral_service, skin_quiz_service
 
 
 def get_quiz() -> SkinQuizOut:
@@ -48,6 +48,7 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
         "answers": data.answers,
     }
     profile.skin_quiz_completed_at = datetime.now(UTC)
+    referral_service.refresh(db, user)
     db.commit()
 
     return SkinQuizResultOut(

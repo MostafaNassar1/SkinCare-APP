@@ -1,4 +1,4 @@
-# Importing every model here registers all 33 tables on Base.metadata,
+# Importing every model here registers all 35 tables on Base.metadata,
 # which Alembic needs to compare the models with the database.
 from app.models.achievement import Achievement, UserAchievement
 from app.models.admin import Admin
@@ -16,7 +16,14 @@ from app.models.product import (
     RoutineStepProduct,
     RuleProduct,
 )
-from app.models.routine import ConcernRecommendationMapping, Routine, RoutineLog, RoutineStep
+from app.models.referral import Referral
+from app.models.routine import (
+    ConcernRecommendationMapping,
+    Routine,
+    RoutineLog,
+    RoutineStep,
+    RoutineStepPause,
+)
 from app.models.scan import ScanPhotoDeletion, ScanResult, ScanResultConcern, SkinConcern
 from app.models.user import User, UserProfile
 from app.models.weather import WeatherSkinTip
@@ -37,12 +44,14 @@ __all__ = [
     "Product",
     "ProductIngredient",
     "ProductSuggestion",
+    "Referral",
     "RefreshToken",
     "ReportTemplate",
     "Routine",
     "RoutineLog",
     "RoutineStep",
     "RoutineStepIngredient",
+    "RoutineStepPause",
     "RoutineStepProduct",
     "RuleProduct",
     "ScanPhotoDeletion",
