@@ -150,7 +150,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   routine_step_ingredients, product_suggestions. `0012` = the catalogue from
   `alembic/versions/data/0012_catalogue.json` (32 products, 86 ingredient links, 44 rule links).
   `0013` = dark_spots detection_method questionnaire. `0014` = scan_results.image_url dropped,
-  scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. Dev DB is at `0015` with the 1,332 imported places.
+  scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
+  Dev DB is at `0016` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -444,7 +445,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   detection_method photo → questionnaire; concern_service reads it from the quiz.
 - **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
   (done 2026-11-29, 835 backend tests) · 5.2 models on the server (done 2026-11-29, 876 backend
-  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints (done 2026-11-30, 1,003 tests) · 5.5 referral pause, badges, trends (done 2026-11-30, 1,064 tests).
+  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints (done 2026-11-30, 1,003 tests) · 5.5 referral pause, badges, trends (done 2026-11-30, 1,064 tests) · 5.6 unsafe products paused
+  (done 2026-11-30, 1,086 tests).
   **5.2:** `ml/scripts/build_server_models.py` -> `C:\SkinCareData\server_models\` (4 ONNX + models.json: SHA-256,
   frozen settings, version); setting `SCAN_MODELS_DIR` (empty in tests), `SCAN_THREADS`. Package
   `backend/app/services/skin_ai/` (`analyzer.get_analyzer()`, one photo at a time, `ModelsUnavailable`);
@@ -488,5 +490,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   (`scan_progress_service`, noise measured). Wrinkle lines are sent only with a wrinkle concern (student's
   decision). Never show the AI's confidence to users. `python -m app.scripts.draw_scan <photo|folder>` draws a
   scan locally (C:\SkinCareData\prepared\reports\scan_pictures, nothing uploaded).
-  Known: scan-to-scan noise with real retakes never measured (limitation); a routine saved BEFORE a pregnancy
-  or allergy was declared keeps its products until it is saved again (open, to decide).
+  Known: scan-to-scan noise with real retakes never measured (limitation).
+  **5.6:** (student's decision: no "continue") `services/routine_safety_service.py`: a pregnancy or an allergy declared
+  after a routine was saved pauses every step (base steps too) whose product contains such an ingredient.
+  `before = snapshot(db, user)`, change the answers, `refresh(db, user, before)` in the profile, allergy and
+  quiz controllers (any new place that changes them must do the same). Solved only by saving the routine
+  (safe product or step removed) or by correcting the answer (un-paused automatically). Own products are paused
+  when the problem is new (per reason), never again after the user saved them with the warning. `GET
+  /me/routine/paused` (steps, problems, message); `pause_reason` safety | referral in `GET /me/routine` and in
+  the `step_paused` details. Pauses are per reason (`routine_pause_repository`): "continue" on a referral never
+  unlocks an unsafe product. Not covered: products too strong for skin that became sensitive in a retaken quiz,
+  and free-text allergy notes; Phase 7: an ingredient flagged by an admin must refresh the saved routines.
+- **AI models review for the professor (2026-11-30):** `Final Year Project\Documentation\AI Models Review.pdf`; the
+  student will ask whether to improve a model (options: continue, consented selfies + dermatologist labels,
+  YOLO11m, relabelled types). A new model = choose on validation, re-measure the 5.3-5.5 limits (scripts
+  exist), report honestly that the tests were already used once.

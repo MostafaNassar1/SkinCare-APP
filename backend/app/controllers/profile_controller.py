@@ -10,7 +10,12 @@ from app.repositories import user_repository
 from app.schemas.location import LocationOut, LocationUpdate
 from app.schemas.profile import DeleteAccountRequest, ProfileOut, ProfileUpdate, SkinProfileOut
 from app.schemas.reminders import RemindersOut, RemindersUpdate
-from app.services import email_service, google_auth_service, skin_quiz_service
+from app.services import (
+    email_service,
+    google_auth_service,
+    routine_safety_service,
+    skin_quiz_service,
+)
 from app.services.email_templates import account_deleted_email
 
 # fields of ProfileUpdate stored in user_profiles; the others are columns of users
@@ -109,8 +114,10 @@ def update_location(db: Session, user: User, data: LocationUpdate) -> LocationOu
 
 def update_profile(db: Session, user: User, data: ProfileUpdate) -> ProfileOut:
     profile = user_repository.get_or_create_profile(db, user)
+    before = routine_safety_service.snapshot(db, user)
     # only the fields the app sent; an explicit null clears an optional field
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(profile if field in SKIN_PROFILE_FIELDS else user, field, value)
+    routine_safety_service.refresh(db, user, before)  # a declared pregnancy pauses retinoids
     db.commit()
     return get_profile(db, user)

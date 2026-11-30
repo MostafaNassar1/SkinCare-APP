@@ -26,6 +26,8 @@ ACHIEVEMENT_CRITERIA = ("streak_days", "scans_completed", "routine_adherence")
 
 # after a dermatologist referral (migration 0015): the user's answer about their treatment steps
 REFERRAL_CHOICES = ("pause", "continue")
+# why a routine step is paused (migration 0016)
+PAUSE_REASONS = ("referral", "safety")
 
 CLINIC_SOURCES = ("osm_import", "admin_added")
 # exact OpenStreetMap type of a place on the map (migration 0006); the API groups the first three

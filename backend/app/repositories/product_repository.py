@@ -10,6 +10,7 @@ from app.models import (
     Product,
     ProductIngredient,
     ProductSuggestion,
+    RoutineStepIngredient,
     RuleProduct,
     SkinConcern,
 )
@@ -51,6 +52,19 @@ def ingredient_ids_of_products(db: Session, product_ids: Iterable[int]) -> dict[
     ):
         by_product.setdefault(product_id, set()).add(ingredient_id)
     return by_product
+
+
+def ticked_ingredient_ids(db: Session, step_ids: Iterable[int]) -> dict[int, set[int]]:
+    """routine step id -> the ingredients the user ticked for their own product."""
+    rows = db.execute(
+        select(RoutineStepIngredient.routine_step_id, RoutineStepIngredient.ingredient_id).where(
+            RoutineStepIngredient.routine_step_id.in_(list(step_ids))
+        )
+    )
+    ticked: dict[int, set[int]] = {}
+    for step_id, ingredient_id in rows:
+        ticked.setdefault(step_id, set()).add(ingredient_id)
+    return ticked
 
 
 def ingredient_ids_by_name(db: Session) -> dict[str, int]:

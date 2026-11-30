@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.models.choices import STEP_CATEGORIES, STEP_TIMES_OF_DAY
+from app.models.choices import PAUSE_REASONS, STEP_CATEGORIES, STEP_TIMES_OF_DAY
 from app.schemas.recommendation import OwnProductWarningOut, ProductCardOut
 from app.schemas.reference import AchievementOut
 
@@ -28,8 +28,31 @@ class RoutineStepOut(BaseModel):
     product: ProductCardOut | None  # the catalogue product the user chose for this step
     own_product_name: str | None  # or the user's own product
     needs_product: bool  # the user does not have the product yet: not counted until they do
-    paused: bool  # dermatologist referral: not counted, cannot be ticked (GET /me/referral)
+    paused: bool  # not counted, cannot be ticked
+    # referral -> GET /me/referral (may be continued); safety -> GET /me/routine/paused (may not)
+    pause_reason: Literal[PAUSE_REASONS] | None
     done: bool
+
+
+class SafetyProblemOut(BaseModel):
+    reason: Literal["pregnancy", "allergy"]
+    ingredient: str
+    message: str
+
+
+class UnsafeStepOut(BaseModel):
+    id: int
+    time_of_day: Literal[STEP_TIMES_OF_DAY]
+    title: str
+    product_name: str | None
+    problems: list[SafetyProblemOut]
+
+
+class PausedForSafetyOut(BaseModel):
+    """Steps whose product became unsafe: no "continue" button, only another product."""
+
+    steps: list[UnsafeStepOut]
+    message: str | None  # None = nothing is paused for safety
 
 
 class RoutineDayOut(BaseModel):

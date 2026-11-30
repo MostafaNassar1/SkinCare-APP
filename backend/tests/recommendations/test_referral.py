@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.controllers import referral_controller
 from app.models import Referral, Routine, RoutineStepPause
 from app.repositories import referral_repository, routine_repository
+from app.repositories.routine_pause_repository import paused_steps
 from app.services import referral_service, routine_builder_service, scheduler_service
 from app.services.local_time import user_today
 from app.services.routine_service import is_paused, scheduled_steps, step_counts_on
@@ -38,7 +39,7 @@ def quiz(db: Session, user, **answers: str) -> None:
 
 
 def paused_titles(db: Session, user) -> set[str]:
-    return {s.title for s in referral_repository.paused_steps(db, user.id)}
+    return {s.title for s in paused_steps(db, user.id, "referral")}
 
 
 def treatments(routine: Routine) -> list:
@@ -82,7 +83,7 @@ def test_severe_acne_pauses_its_treatment_only(db, app_user, acne, client, user_
 
 def test_the_base_routine_is_never_paused(db, app_user, acne):
     new_scan(db, app_user, acne="severe")
-    paused = {s.id for s in referral_repository.paused_steps(db, app_user.id)}
+    paused = {s.id for s in paused_steps(db, app_user.id, "referral")}
     assert all(s.step_category == "treat" for s in acne.steps if s.id in paused)
     assert {"cleanse", "moisturize", "protect"} <= {
         s.step_category for s in scheduled_steps(acne, user_today(app_user))
@@ -123,7 +124,7 @@ def test_a_paused_step_cannot_be_ticked_and_is_shown_as_paused(
     db, app_user, acne, client, user_headers
 ):
     new_scan(db, app_user, acne="severe")
-    (step,) = referral_repository.paused_steps(db, app_user.id)
+    (step,) = paused_steps(db, app_user.id, "referral")
     response = client.post(f"/me/routine/steps/{step.id}/log", headers=user_headers)
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "step_paused"
@@ -154,7 +155,7 @@ def test_past_days_are_judged_as_they_were(db, app_user, acne):
 
 def test_future_days_of_the_calendar_leave_the_step_out(db, app_user, acne):
     new_scan(db, app_user, acne="severe")
-    (step,) = referral_repository.paused_steps(db, app_user.id)
+    (step,) = paused_steps(db, app_user.id, "referral")
     today = user_today(app_user)
     assert step_counts_on(step, today - timedelta(days=1))
     assert not any(step_counts_on(step, today + timedelta(days=n)) for n in range(7))
@@ -187,7 +188,7 @@ def test_pause_keeps_the_steps_paused(db, app_user, acne, client, user_headers):
 
 def test_continue_brings_the_steps_back_the_same_day(db, app_user, acne, client, user_headers):
     new_scan(db, app_user, acne="severe")
-    (step,) = referral_repository.paused_steps(db, app_user.id)
+    (step,) = paused_steps(db, app_user.id, "referral")
     answer = choose(client, user_headers, "continue").json()
     assert answer["choice"] == "continue" and answer["paused_steps"] == []
     assert answer["message"].startswith("You chose to continue")
@@ -200,7 +201,7 @@ def test_continue_brings_the_steps_back_the_same_day(db, app_user, acne, client,
 
 def test_a_pause_of_several_days_stays_in_the_history(db, app_user, acne, client, user_headers):
     new_scan(db, app_user, acne="severe")
-    (step,) = referral_repository.paused_steps(db, app_user.id)
+    (step,) = paused_steps(db, app_user.id, "referral")
     today = user_today(app_user)
     step.pauses[0].paused_on = today - timedelta(days=3)
     db.commit()
@@ -214,14 +215,14 @@ def test_the_choice_can_be_changed(db, app_user, acne, client, user_headers):
     for choice, paused in (("continue", 0), ("pause", 1), ("continue", 0), ("pause", 1)):
         answer = choose(client, user_headers, choice).json()
         assert len(answer["paused_steps"]) == paused, choice
-    (step,) = referral_repository.paused_steps(db, app_user.id)
+    (step,) = paused_steps(db, app_user.id, "referral")
     assert len(step.pauses) == 1
 
 
 def test_pausing_again_on_the_day_it_was_continued_is_one_pause(db, app_user, acne, client,
                                                                 user_headers):  # fmt: skip
     new_scan(db, app_user, acne="severe")
-    (step,) = referral_repository.paused_steps(db, app_user.id)
+    (step,) = paused_steps(db, app_user.id, "referral")
     step.pauses[0].paused_on -= timedelta(days=3)
     db.commit()
     choose(client, user_headers, "continue")

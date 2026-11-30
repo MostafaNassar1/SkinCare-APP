@@ -32,15 +32,23 @@ def find_routine_on(db: Session, user: User, day: date) -> Routine | None:
     return routine_on(routine_repository.list_for_user(db, user.id), day, user)
 
 
+def pause_reason(step: RoutineStep, day: date) -> str | None:
+    """Why the step is paused on `day`: "safety" (an unsafe product, first), "referral" or None."""
+    reasons = {
+        p.reason
+        for p in step.pauses
+        if p.paused_on <= day and (p.resumed_on is None or day < p.resumed_on)
+    }
+    return "safety" if "safety" in reasons else next(iter(reasons), None)
+
+
 def is_paused(step: RoutineStep, day: date) -> bool:
-    return any(
-        p.paused_on <= day and (p.resumed_on is None or day < p.resumed_on) for p in step.pauses
-    )
+    return pause_reason(step, day) is not None
 
 
 def step_counts_on(step: RoutineStep, day: date) -> bool:
     """Whether the step is due on `day`: one of its weekdays, the user has its product, and it is
-    not paused (dermatologist referral).
+    not paused (dermatologist referral, or a product that became unsafe).
 
     A step waiting for its product (needs_product) is left out of reminders and streaks; once
     the user taps "I have it now" it counts from that day (product_ready_on), never before.

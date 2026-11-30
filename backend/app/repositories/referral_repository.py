@@ -1,5 +1,3 @@
-from datetime import date
-
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -9,7 +7,6 @@ from app.models import (
     Referral,
     Routine,
     RoutineStep,
-    RoutineStepPause,
     SkinConcern,
 )
 
@@ -49,40 +46,3 @@ def treatment_steps(db: Session, user_id: int, concerns: set[str]) -> list[Routi
             .order_by(RoutineStep.id)
         )
     )
-
-
-def paused_steps(db: Session, user_id: int) -> list[RoutineStep]:
-    """The steps of the active routine that are paused now."""
-    return list(
-        db.scalars(
-            select(RoutineStep)
-            .join(Routine, Routine.id == RoutineStep.routine_id)
-            .join(RoutineStepPause, RoutineStepPause.routine_step_id == RoutineStep.id)
-            .where(
-                Routine.user_id == user_id,
-                Routine.is_active,
-                RoutineStepPause.resumed_on.is_(None),
-            )
-            .order_by(RoutineStep.time_of_day.desc(), RoutineStep.step_order)  # morning first
-        )
-    )
-
-
-def pause(step: RoutineStep, today: date) -> None:
-    """Does nothing when the step is already paused."""
-    if any(p.resumed_on is None for p in step.pauses):
-        return
-    # resumed earlier today: that pause simply goes on
-    again = next((p for p in step.pauses if p.resumed_on == today), None)
-    if again is not None:
-        again.resumed_on = None
-    else:
-        step.pauses.append(RoutineStepPause(paused_on=today))
-
-
-def resume(step: RoutineStep, today: date) -> None:
-    for open_pause in [p for p in step.pauses if p.resumed_on is None]:
-        if open_pause.paused_on >= today:
-            step.pauses.remove(open_pause)  # paused and resumed on one day: it never counted
-        else:
-            open_pause.resumed_on = today

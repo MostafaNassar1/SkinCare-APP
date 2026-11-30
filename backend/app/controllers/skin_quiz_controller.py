@@ -12,7 +12,7 @@ from app.schemas.skin_quiz import (
     SkinQuizOut,
     SkinQuizResultOut,
 )
-from app.services import referral_service, skin_quiz_service
+from app.services import referral_service, routine_safety_service, skin_quiz_service
 
 
 def get_quiz() -> SkinQuizOut:
@@ -38,6 +38,7 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
 
     result = skin_quiz_service.score(data.answers)
     profile = user_repository.get_or_create_profile(db, user)
+    before = routine_safety_service.snapshot(db, user)
     profile.skin_type = result.skin_type
     profile.fitzpatrick_scale = result.fitzpatrick_scale
     if result.is_pregnant_or_breastfeeding is not None:
@@ -48,6 +49,7 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
         "answers": data.answers,
     }
     profile.skin_quiz_completed_at = datetime.now(UTC)
+    routine_safety_service.refresh(db, user, before)
     referral_service.refresh(db, user)
     db.commit()
 
