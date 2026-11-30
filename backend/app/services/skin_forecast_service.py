@@ -2,8 +2,8 @@
 
 1. The weather becomes conditions, with fixed thresholds (below).
 2. Among the active tips for today's conditions, the best one for this user is chosen:
-   a tip for their skin type (skin quiz) beats a general one; then a tip about a concern found in
-   their latest scan; then the tip's priority (sunscreen highest); then the oldest tip.
+   a tip for their skin type (skin quiz) beats a general one; then a tip about one of their current
+   concerns (latest scan + skin quiz); then the tip's priority (sunscreen highest); then the oldest tip.
    Tips for another skin type are never used.
 3. When UV is 3 or more and the chosen tip is not already about the sun, a sunscreen line is
    added: sun protection is the one piece of advice that is never left out.
@@ -80,7 +80,7 @@ def choose_tip(
         candidates,
         key=lambda tip: (
             tip.skin_type is not None,  # written for this skin type
-            tip.related_skin_concern_id in concern_ids,  # about a concern in the latest scan
+            tip.related_skin_concern_id in concern_ids,  # about one of their concerns
             tip.priority,
             -tip.id,  # stable choice: the oldest tip
         ),

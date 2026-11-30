@@ -64,3 +64,24 @@ def test_close_up_size_can_change():
     photo = Image.new("RGB", (800, 600), (200, 150, 130))
 
     assert type_model.close_up(photo, [100, 100, 150, 150], size=160).size == (160, 160)
+
+
+def test_type_model_for_the_server_gives_the_same_probabilities(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    import onnxruntime
+    from PIL import Image
+
+    from skincare_ml.type_model import build_model, predict
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import export_type_onnx
+
+    model = build_model(pretrained=False, architecture="small").eval()
+    target = tmp_path / "types.onnx"
+    export_type_onnx.export(export_type_onnx.TypeForServer(model), target, 96)
+    images = [Image.fromarray(np.random.default_rng(n).integers(0, 255, (96, 96, 3), np.uint8))
+              for n in range(3)]  # fmt: skip
+    session = onnxruntime.InferenceSession(str(target), providers=["CPUExecutionProvider"])
+    ours = session.run(None, {"close_ups": export_type_onnx.as_array(images)})[0]
+    assert np.abs(ours - predict(model, images)).max() < 1e-4

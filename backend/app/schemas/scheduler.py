@@ -6,3 +6,4 @@ class SchedulerRunOut(BaseModel):
     appointment_reminders: int
     forecasts: int
     pushes_sent: int
+    photos_deleted: int

@@ -10,17 +10,22 @@ from app.schemas.reference import AchievementOut
 from app.schemas.routine import (
     HistoryDayOut,
     HistoryOut,
+    PausedForSafetyOut,
     RoutineDayOut,
     RoutineSavedOut,
     RoutineStepOut,
+    SafetyProblemOut,
     StepIngredientOut,
     StepLogOut,
     StreakOut,
+    UnsafeStepOut,
 )
 from app.services import (
     achievement_service,
     notification_service,
+    referral_service,
     routine_builder_service,
+    routine_safety_service,
     routine_service,
     streak_service,
 )
@@ -32,6 +37,20 @@ WARNING_MESSAGES = {
     "pregnancy": "{ingredient} is not advised during pregnancy or breastfeeding.",
     "allergy": "You told us you are allergic to {ingredient}.",
 }
+
+
+PAUSED_MESSAGES = {
+    "referral": "This step is paused. You can continue it from the referral alert.",
+    "safety": "This step is paused: its product is not safe for you. Choose another product.",
+}
+SAFETY_MESSAGES = {
+    "pregnancy": "Contains {ingredient}, which is not advised during pregnancy or breastfeeding.",
+    "allergy": "Contains {ingredient}, which your declared allergies rule out.",
+}
+PAUSED_FOR_SAFETY_MESSAGE = (
+    "These steps are paused because their product is not safe for you. Choose another product, or "
+    "remove the step."
+)
 
 
 def _no_routine() -> AppError:
@@ -95,6 +114,9 @@ def log_step(db: Session, user: User, step_id: int) -> StepLogOut:
         raise AppError(
             409, "product_not_ready", "Tap \"I have it now\" once you have this step's product."
         )
+    reason = routine_service.pause_reason(step, today)
+    if reason is not None:
+        raise AppError(409, "step_paused", PAUSED_MESSAGES[reason], {"reason": reason})
     if not routine_service.step_counts_on(step, today):
         # e.g. a retinoid advised 2-3 nights a week, on one of its rest days
         raise AppError(
@@ -165,6 +187,8 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
             ),
             own_product_name=step.custom_product_name,
             needs_product=step.needs_product,
+            paused=routine_service.is_paused(step, day),
+            pause_reason=routine_service.pause_reason(step, day),
             done=step.id in done_ids,
         )
 
@@ -181,6 +205,30 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
         scheduled_count=len(scheduled),
         done_count=done_count,
         complete=bool(scheduled) and done_count == len(scheduled),
+    )
+
+
+def get_paused_for_safety(db: Session, user: User) -> PausedForSafetyOut:
+    paused = routine_safety_service.paused(db, user)
+    return PausedForSafetyOut(
+        steps=[
+            UnsafeStepOut(
+                id=p.step.id,
+                time_of_day=p.step.time_of_day,
+                title=p.step.title,
+                product_name=p.product_name,
+                problems=[
+                    SafetyProblemOut(
+                        reason=q.reason,
+                        ingredient=q.ingredient,
+                        message=SAFETY_MESSAGES[q.reason].format(ingredient=q.ingredient),
+                    )
+                    for q in p.problems
+                ],
+            )
+            for p in paused
+        ],
+        message=PAUSED_FOR_SAFETY_MESSAGE if paused else None,
     )
 
 
@@ -202,6 +250,7 @@ def save_routine(db: Session, user: User, body: RoutineIn) -> RoutineSavedOut:
         for step in body.steps
     ]
     result = routine_builder_service.save(db, user, choices)
+    referral_service.refresh(db, user)
     db.commit()
     return RoutineSavedOut(
         day=get_day(db, user, None),

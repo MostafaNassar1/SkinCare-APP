@@ -32,6 +32,9 @@ class SkinQuizResultOut(BaseModel):
     fitzpatrick_scale: int
     is_pregnant_or_breastfeeding: bool
     redness: Literal[SEVERITIES] | None  # the redness concern from the quiz (None = no redness)
+    dark_spots: Literal[SEVERITIES] | None  # the dark spots concern (None = none)
+    severe_acne: bool  # severe acne signs: the app shows the dermatologist referral
+    changing_spot: bool  # idem, whatever the other answers
     completed_at: datetime
     # shown for transparency: how the skin type was reached
     oil_score: int

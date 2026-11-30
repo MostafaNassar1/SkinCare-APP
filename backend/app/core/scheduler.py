@@ -3,6 +3,7 @@
 Jobs:
 - every few minutes (SCHEDULER_INTERVAL_MINUTES): routine + appointment reminders and the
   11:00 daily skin forecast, when due
+- every few minutes: remove the photos of deleted scans and accounts from Cloudinary
 - every night at 03:00: delete email sign-ups never verified after 24 h
 - every Sunday at 04:00: refresh the clinics and pharmacies from OpenStreetMap
 
@@ -37,6 +38,13 @@ def send_due_reminders() -> None:
             summary.forecasts,
             summary.pushes_sent,
         )
+
+
+def delete_scan_photos() -> None:
+    with SessionLocal() as db:
+        deleted = maintenance_service.delete_scan_photos(db)
+    if deleted:
+        logger.info("Deleted %d scan photo(s)", deleted)
 
 
 def cleanup_unverified() -> None:
@@ -79,6 +87,11 @@ def build_scheduler(settings: Settings) -> BackgroundScheduler:
         _logged(send_due_reminders),
         IntervalTrigger(minutes=settings.scheduler_interval_minutes),
         id="send_due_reminders",
+    )
+    scheduler.add_job(
+        _logged(delete_scan_photos),
+        IntervalTrigger(minutes=settings.scheduler_interval_minutes),
+        id="delete_scan_photos",
     )
     scheduler.add_job(
         _logged(cleanup_unverified),

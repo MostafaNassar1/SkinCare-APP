@@ -155,7 +155,6 @@ def test_uses_the_latest_scan(db: Session, located_user: User, monkeypatch):
     db.add(
         ScanResult(
             user_id=located_user.id,
-            image_url="https://example.com/scan.jpg",
             image_public_id="scan",
             model_version="test",
             concerns=[
@@ -165,6 +164,16 @@ def test_uses_the_latest_scan(db: Session, located_user: User, monkeypatch):
             ],
         )
     )
+    db.flush()
+
+    run_due(db, at(11, 0))
+
+    assert "deepen dark spots" in forecasts(db, located_user)[0].message
+
+
+def test_uses_the_quiz_concerns_too(db: Session, located_user: User, monkeypatch):
+    monkeypatch.setattr(weather_service, "fetch_today", lambda lat, lon: weather(air_quality=75))
+    located_user.profile.skin_quiz_answers = {"version": 3, "answers": {"dark_patches": "few"}}
     db.flush()
 
     run_due(db, at(11, 0))

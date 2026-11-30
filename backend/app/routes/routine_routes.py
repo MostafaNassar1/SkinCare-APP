@@ -7,7 +7,14 @@ from sqlalchemy.orm import Session
 from app.controllers import routine_controller
 from app.core.dependencies import CurrentUser, get_db
 from app.schemas.recommendation import RoutineIn
-from app.schemas.routine import HistoryOut, RoutineDayOut, RoutineSavedOut, StepLogOut, StreakOut
+from app.schemas.routine import (
+    HistoryOut,
+    PausedForSafetyOut,
+    RoutineDayOut,
+    RoutineSavedOut,
+    StepLogOut,
+    StreakOut,
+)
 
 router = APIRouter(prefix="/me/routine", tags=["Routine"])
 streak_router = APIRouter(prefix="/me", tags=["Routine"])
@@ -23,6 +30,14 @@ def get_routine_day(
 ):
     """Today's routine by default; `?date=YYYY-MM-DD` shows a past day (view only)."""
     return routine_controller.get_day(db, user, day)
+
+
+@router.get("/paused", response_model=PausedForSafetyOut)
+def get_paused_for_safety(user: CurrentUser, db: DB):
+    """Steps paused because their product became unsafe (pregnancy, allergy). Ask for it after the
+    profile, the allergies or the quiz change, and when the app opens. Solved by saving the routine
+    with a safe product (or without the step); there is no "continue"."""
+    return routine_controller.get_paused_for_safety(db, user)
 
 
 @router.put("", response_model=RoutineSavedOut)

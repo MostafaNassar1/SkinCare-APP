@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, CreatedAt, IntPK, UpdatedAt, check_in
 from app.models.choices import (
+    PAUSE_REASONS,
     RULE_TIMES_OF_DAY,
     SEVERITIES,
     SKIN_TYPES,
@@ -147,6 +148,38 @@ class RoutineStep(Base):
     product_ready_on: Mapped[date | None]
 
     routine: Mapped[Routine] = relationship(back_populates="steps")
+    # always loaded with the step: every "does it count on that day" question needs them
+    pauses: Mapped[list["RoutineStepPause"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
+
+
+class RoutineStepPause(Base):
+    """Days on which a step was paused: dermatologist referral (0015) or a product that became
+    unsafe (0016)."""
+
+    __tablename__ = "routine_step_pauses"
+    __table_args__ = (
+        check_in("reason", PAUSE_REASONS),
+        CheckConstraint("resumed_on > paused_on", name="dates_check"),
+        Index("idx_routine_step_pauses_routine_step_id", "routine_step_id"),
+        # at most one open pause per step and reason
+        Index(
+            "uq_routine_step_pauses_one_open",
+            "routine_step_id",
+            "reason",
+            unique=True,
+            postgresql_where=text("resumed_on IS NULL"),
+        ),
+    )
+
+    id: Mapped[IntPK]
+    routine_step_id: Mapped[int] = mapped_column(
+        ForeignKey("routine_steps.id", ondelete="CASCADE")
+    )
+    reason: Mapped[str] = mapped_column(String(10))
+    paused_on: Mapped[date]  # the first day not counted (the user's local date)
+    resumed_on: Mapped[date | None]  # the first day counted again (None = still paused)
 
 
 class RoutineLog(Base):

@@ -149,7 +149,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   products.suitable_for_sensitive/image_url/image_source_url, routine_steps.custom_product_name,
   routine_step_ingredients, product_suggestions. `0012` = the catalogue from
   `alembic/versions/data/0012_catalogue.json` (32 products, 86 ingredient links, 44 rule links).
-  Dev DB is at `0012` with the 1,332 imported places.
+  `0013` = dark_spots detection_method questionnaire. `0014` = scan_results.image_url dropped,
+  scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
+  Dev DB is at `0016` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -232,6 +234,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   view-only. Reminders at 08:00 / 21:00 local by default (user-editable), sent by the Step 11
   scheduler. Badges: streak badges awarded on the LONGEST streak, progress shows the current one;
   earned badges are kept forever; each award saves an "achievement" notification row.
+- **Skin quiz v3 (Phase 3 Step 5.1, 2026-11-29):** + `dark_patches` (dark_spots none / mild / moderate /
+  severe), `changing_spot` (yes = dermatologist warning, dark spots not treated, nothing else changes)
+  and `severe_acne` (yes = acne severe: referral; also holds back whiteheads / pustules treatments, as
+  any severe acne does). Separate questions so one answer never hides another. Saved answers older
+  than v3 give none of them; `GET /me/profile` → `skin.skin_quiz_up_to_date`. `GET /me/recommendations`
+  → `changing_spot_warning` (text or null; show first). The forecast uses scan + quiz concerns
+  (`concern_service.current_concern_ids`). A routine saved before such an answer: its
+  treatment steps are paused (Step 5.5).
 - **Skin quiz v2 (Phase 3 Step 2, 2026-10-29):** + the "redness" question (after "reactions"),
   `QUIZ_VERSION = 2`; the result shows `redness`; v1 answers give no redness until retaken.
 - **Skin quiz v1 (Step 7):** 7 original questions defined only in
@@ -321,8 +331,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `invalid_event_time` beyond 5 years). `GET /me/calendar.ics` (RFC 5545 by hand in
   `services/ics_service.py`: CRLF, 75-byte folding, escaping, UTC times, stable UIDs; last 30 days +
   next 365; appointments 1 h with a 2 h alarm, cancelled = STATUS:CANCELLED; `no-store`).
-- Open decisions: hosting; the scan-photo upload flow (Step 5: private photos, deleted with the
-  account; Cloudinary is chosen for pictures); weather = Open-Meteo.
+- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo.
 - The local DB password is the PostgreSQL default (same as the username): fine for local
   development only, **must be changed to a strong one before hosting**.
 
@@ -413,7 +422,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   from the skin quiz (new question, e.g. painful / deep / widespread spots), not only the photo.
   Future work (not done, user's decision 2026-11-21): YOLO11m, a consented real-selfie test set.
   PR #17 squash-merged, tag `phase3-step3`.
-- **Phase 3 Step 4** (U-Net for wrinkles and dark spots) on branch
+- Phase 3 Step 4 (U-Net for wrinkles and dark spots) on branch
   `mostafa/feature/phase3-step4-segmentation`. Part 4.1 done 2026-11-22 (details in `ml/DATASETS.md`):
   `skincare_ml/segmentation_data.py` (loading, U-Net crop 20% sides/below + 50% above, MEMI ignore
   zones from YuNet landmarks), `scripts/inspect_segmentation.py`, `scripts/check_masks.py` (student's
@@ -429,8 +438,70 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   marks / 80% of lines within 3 px, same level as experts 71% (phone-like 63%), never two off.
   Part 4.4 done 2026-11-29: `models/unet_wrinkles_final.onnx` (wrinkle output only, identical to
   PyTorch, ~0.5 s per scan on the laptop CPU; the server must copy `wrinkles.app_input` exactly).
-  Step 4 finished, 168 ml tests, PR opened (merge pending).
+  Step 4 finished, 168 ml tests, PR #18 squash-merged, tag `phase3-step4`.
   **Carried into Step 5:** show wrinkle trends, never "got worse" from one level (17% of faces change level
   between original and phone-like copies; smiling inflates the amount); quiz v3 = dark patches question (replaces the photo for `dark_spots`; severe
   or changing spots → dermatologist) + the severe-acne question; migration: `dark_spots`
   detection_method photo → questionnaire; concern_service reads it from the quiz.
+- **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
+  (done 2026-11-29, 835 backend tests) · 5.2 models on the server (done 2026-11-29, 876 backend
+  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints (done 2026-11-30, 1,003 tests) · 5.5 referral pause, badges, trends (done 2026-11-30, 1,064 tests) · 5.6 unsafe products paused
+  (done 2026-11-30, 1,086 tests).
+  **5.2:** `ml/scripts/build_server_models.py` -> `C:\SkinCareData\server_models\` (4 ONNX + models.json: SHA-256,
+  frozen settings, version); setting `SCAN_MODELS_DIR` (empty in tests), `SCAN_THREADS`. Package
+  `backend/app/services/skin_ai/` (`analyzer.get_analyzer()`, one photo at a time, `ModelsUnavailable`);
+  no PyTorch; Pillow resize for close-ups. Same as ml/ on 40 validation photos
+  (`ml/scripts/write_server_reference.py` then `python -m app.scripts.check_models`). Laptop CPU: ~1.3 s for
+  a 1,280 px selfie, ~0.65 s per 1,024 px tile (20-tile 12 MP close-up = 13 s); memory ~500 MB (server
+  126 MB + models): does not fit a 512 MB host. How found spots become concerns (acne / whiteheads /
+  pustules levels, 0 spots = no acne) is decided in 5.4: `grade()` alone says "mild" for 0 spots.
+  **5.3:** `skin_ai/photo_checks.py` (`Analyzer.check_photo(bytes)` -> `CheckedPhoto` or `PhotoRefused` with every
+  problem: `photo_too_large`, `unsupported_photo`, `unreadable_photo`, `no_face`, `several_faces`,
+  `face_turned`, `face_too_small`, `photo_too_dark`, `photo_too_bright`, `photo_blurry`). JPEG/PNG, 15 MB, 50 MP,
+  EXIF-turned; one face >= 700 px (`low_detail` below 1,000), shrunk to 1,000 px (same level as experts
+  73.7%, as full size; median 3.5 s per scan). Limits measured on validation
+  (`python -m app.scripts.measure_photo_checks`, tables in `ml/DATASETS.md`). Known: movement blur on a sharp
+  large photo is mostly not refused (app: "Is it sharp?" before sending); too-bright limit provisional.
+  **5.4:** endpoints `POST /me/scans` (the request body IS the JPEG/PNG file; 422 `photo_refused` with
+  details.problems, 503 `scan_unavailable`), `GET /me/scans?limit=&before_id=`, `GET/DELETE
+  /me/scans/{id}` (404 `scan_not_found`), all `no-store`. Rules in `services/scan_rules.py` (measured,
+  `ml/DATASETS.md`): spots wider than 13% of the face ignored; acne = 3+ drawn spots anywhere (level = all
+  counted spots); whiteheads / pustules = acne + 2+ drawn spots of that type >= 60% sure, level as acne but at
+  most moderate; papules never named; wrinkles unchanged. 1-2 spots are drawn but not called acne. Positions
+  are shares (0-1) of the kept photo. `services/scan_service.run`: check, models, crop of the face (GPS and
+  hidden data gone), upload, save. Photos: `services/scan_photo_storage.py`, Cloudinary type
+  "authenticated", random names, links that expire after 10 min (checked live on 2026-11-30: expired,
+  changed or plain links refused, deletion works). Nothing forgotten: a DB trigger queues the photo of
+  every deleted scan / account in `scan_photo_deletions`, and each upload is queued before it starts
+  (taken out when the scan is saved); `maintenance_service.delete_scan_photos` runs every 5 min, retries
+  forever. `Analysis.acne_level` was removed (the level is decided in scan_rules). Tests in `tests/scans/`
+  (fakes `ai`, `storage`, `scan`); Cloudinary settings are emptied in tests. Scan ~4-6 s on the laptop.
+  Known: no limit on the number of scans per user; one scan at a time per server.
+  **5.5:** (the student's decision: ask the user, paused until they answer) `services/referral_service.py`:
+  a NEW reason (severe concern, or changing_spot) pauses the TREAT steps of the saved routine that serve it
+  (acne also whiteheads / pustules; changing_spot = dark_spots); cleanse / moisturize / protect always go
+  on. `GET /me/referral` (reasons, choice, needs_choice, paused_steps, message), `PUT /me/referral` {choice:
+  pause | continue} (changeable; 409 `no_referral`). Paused steps: not scheduled, 409 `step_paused` when
+  ticked, `paused` in `GET /me/routine`; periods in `routine_step_pauses` so past days stay judged as they
+  were. Same reason never asks twice while it lasts; one that came back is new; when all reasons are gone
+  the steps stay paused until "continue"; saving the routine starts afresh. `refresh` is called after a
+  scan, a deleted scan, the quiz and a saved routine. `POST /me/scans` also returns `new_achievements` and
+  `referral_needs_choice`. `GET /me/scans/progress?days=90` (7-365): points + careful trends
+  (`scan_progress_service`, noise measured). Wrinkle lines are sent only with a wrinkle concern (student's
+  decision). Never show the AI's confidence to users. `python -m app.scripts.draw_scan <photo|folder>` draws a
+  scan locally (C:\SkinCareData\prepared\reports\scan_pictures, nothing uploaded).
+  Known: scan-to-scan noise with real retakes never measured (limitation).
+  **5.6:** (student's decision: no "continue") `services/routine_safety_service.py`: a pregnancy or an allergy declared
+  after a routine was saved pauses every step (base steps too) whose product contains such an ingredient.
+  `before = snapshot(db, user)`, change the answers, `refresh(db, user, before)` in the profile, allergy and
+  quiz controllers (any new place that changes them must do the same). Solved only by saving the routine
+  (safe product or step removed) or by correcting the answer (un-paused automatically). Own products are paused
+  when the problem is new (per reason), never again after the user saved them with the warning. `GET
+  /me/routine/paused` (steps, problems, message); `pause_reason` safety | referral in `GET /me/routine` and in
+  the `step_paused` details. Pauses are per reason (`routine_pause_repository`): "continue" on a referral never
+  unlocks an unsafe product. Not covered: products too strong for skin that became sensitive in a retaken quiz,
+  and free-text allergy notes; Phase 7: an ingredient flagged by an admin must refresh the saved routines.
+- **AI models review for the professor (2026-11-30):** `Final Year Project\Documentation\AI Models Review.pdf`; the
+  student will ask whether to improve a model (options: continue, consented selfies + dermatologist labels,
+  YOLO11m, relabelled types). A new model = choose on validation, re-measure the 5.3-5.5 limits (scripts
+  exist), report honestly that the tests were already used once.

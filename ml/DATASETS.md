@@ -511,3 +511,120 @@ against the stored training crops (JPEG copies): median 0.02 points of the face 
 one face changes level (close to a limit). Development laptop CPU, 4 threads: median 0.47 s per scan
 (largest 0.9 s; model and measuring, face detection not included), 260 MB of memory in a process
 with onnxruntime only.
+
+## Models on the server (Phase 3 Step 5, Part 5.2, 2026-11-29)
+
+Lesion-type model exported (`scripts/export_type_onnx.py` -> `lesion_type_final.onnx`, SHA-256 `c5847673...`):
+identical types on the 374 validation close-ups (largest probability difference 0.000006). The backend
+(onnxruntime + OpenCV + Pillow, no PyTorch) repeats face -> tiles -> spots -> types -> wrinkles; on 40
+validation photos (20 ACNE04, 20 FFHQ; 3 without a face) it gives the same faces, spots, types, wrinkle
+amounts and levels as the PyTorch / Ultralytics code. Laptop CPU, 4 threads, median: 1.3 s (1 tile),
+10.8 s (15 tiles), 13.1 s (20 tiles, 12 MP clinical close-ups); almost all of it is the pimple finder
+(~0.65 s per tile). Memory of the whole server: 126 MB without models, ~500 MB peak with them.
+
+## Photo checks and face size (Phase 3 Step 5, Part 5.3, 2026-11-29)
+
+Limits in `backend/app/services/skin_ai/photo_checks.py`, measured on VALIDATION photos only with
+`python -m app.scripts.measure_photo_checks` (results: `prepared/server_check/photo_checks.json`).
+JPEG / PNG, 15 MB, 50 megapixels; exactly one face; face >= 700 px wide (700-1,000 px: "low detail"
+note); larger faces are shrunk to 1,000 px, so standing closer does not look like more pimples;
+|yaw| <= 0.45; blur: detail left after blurring again <= 0.35 (face 600 px wide) and <= 0.40 (256 px);
+mean grey >= 35; pure white <= 15% (provisional: no real overexposed face yet).
+
+Acne level against the experts' grade, 152 faces (mild 62, moderate 78, severe 12):
+
+| face width | same level | severe found | moderate called mild | mild called moderate |
+|---|---|---|---|---|
+| 700 px | 70.4% | 1 | 30 | 4 |
+| **1,000 px** | **73.7%** | 5 | 18 | 15 |
+| 1,400 px | 74.3% | 5 | 14 | 18 |
+| full size (about 1,900 px) | 73.7% | 6 | 12 | 22 |
+
+Blur on 26 acne faces at 1,000 px (share of the face width; portraits = 50 FFHQ faces):
+
+| blur | pimples found | acne faces refused | portraits refused |
+|---|---|---|---|
+| none | 49% | 0 of 26 | 4 of 50 |
+| gaussian 0.1% | 47% | 0 | 7 |
+| gaussian 0.2% | 38% | 0 | 43 |
+| gaussian 0.3% | 28% | 26 | 50 |
+| gaussian 0.4% / 0.6% | 22% / 14% | 26 | 50 |
+| motion 1% | 31% | 0 | 34 |
+| motion 2% | 18% | **1** | 46 |
+| motion 4% | 8% | **6** | 49 |
+
+Portraits have fewer pixels and start softer, so they are refused earlier. **Movement blur on a sharp,
+large photo is mostly NOT refused** (limitation: the app must ask the user to look at the photo before
+sending it). Of 150 unblurred portraits: blurry 7, turned 2, two faces 1. Lesion types (326 validation
+spots): balanced accuracy 0.703 on the original photo, 0.680 at 1,000 px (92% same type), 0.648 at
+700 px. Whole scan of 14 acne photos, checks included (laptop CPU): median 3.5 s, largest 4.7 s.
+
+Phone photos: one person (the student), iPhone front camera 2,320 x 3,088; a face at arm's length is
+1,050-1,150 px. WhatsApp gallery copies are too small. Wrong marks on those photos: ear (drawn), nostril
+and hair (counted only). Large boxes: circles wider than 12% of the face width are 7 of 8,991 (train
+sample + val); of the model's spots on a third of val (1,239) wider than 8% 9 of 11 are right, wider
+than 6% 32 of 35 -> ignoring spots wider than 13% is planned for Part 5.4, checked again there.
+
+## Scan rules (Phase 3 Step 5, Part 5.4, 2026-11-30)
+
+Chosen on the VALIDATION spots saved by `python -m app.scripts.collect_validation_spots` (152 ACNE04
+faces shrunk to 1,000 px; 150 FFHQ portraits, mostly clear skin, NOT graded, faces ~550 px).
+Rules in `backend/app/services/scan_rules.py`. Several rules were compared on the same faces, so the
+numbers are slightly optimistic; the test was not opened.
+
+**Spots wider than 13% of the face are ignored:** every ACNE04 level stays the same (73.7%); it removes 2
+spots there (both real) and 3 on portraits (2 drawn), plus the ear and nostril boxes of the student's
+evening selfie (not on ACNE04, so mostly justified by one person's photos).
+
+**Acne = at least 3 drawn spots, anywhere** (the student asked for 3 spots side by side; measured):
+
+| rule | mild called acne (62) | moderate (78) | severe (12) | portraits called acne (150) |
+|---|---|---|---|---|
+| 1 drawn spot | 60 | 78 | 12 | 42 |
+| 2 anywhere | 60 | 77 | 12 | 11 |
+| **3 anywhere** | **55** | **77** | **12** | **3** |
+| 4 anywhere | 50 | 74 | 12 | 1 |
+| 3 in one zone (forehead, cheek, nose, chin) | 43 | 72 | 12 | 0 |
+| 3 within 30% of the face width | 44 | 73 | 12 | 1 |
+| 2 within 20%, or 3 anywhere | 58 | 77 | 12 | 5 |
+
+Experts grade by number, not closeness; scattered mild acne would be missed by the zone rules. With 1-2
+spots they are still drawn ("2 visible spots detected"), without a concern. The level counts the faint
+spots too (the frozen limits 14 / 69).
+
+**Lesion types** on labelled spots the finder itself draws (156 spots; whitehead / pustule / papule):
+whitehead sure >= 60%: 92% right (37 said); pustule 90% (21 said; 69% without the limit); papule 59%, so
+papules get no label and no concern. Whiteheads / pustules = acne + at least 2 such spots; level = the
+acne level, at most moderate (a choice: no expert labels exist for these levels).
+
+Student's photos (iPhone X, 2 in daylight 12 s apart, 1 in the evening): 0 concerns on all; wrinkle amount
+0.05% / 0.08% / 0.00% (mild starts at 1%); faint undrawn marks change place between photos (noise).
+Scan-to-scan change of a pimple count is NOT measured (no consented person with acne): limitation.
+
+Meaning of the pimple finder's confidence (3,334 spots on the 152 ACNE04 validation faces at 1,000 px; right =
+the centre lies in an expert circle, generous; every face has acne, so it is higher than on clear
+faces): 13-20% (counted, not drawn) 63% right; 20-25% 79%; 25-30% 79%; 30-40% 91%; 40-50% 99%; 50-60% 99%;
+the largest confidence is 0.70, the typical drawn one 0.34. It is never shown to users.
+Student's photo of 2026-11-30 with 2 visible pimples (confirmed by the student): both drawn (0.41 and
+0.22), no false mark.
+
+## Noise of a scan (Phase 3 Step 5, Part 5.5, 2026-11-30)
+
+`python -m app.scripts.measure_scan_noise`: the same VALIDATION photo as changed copies (darker, brighter, a
+little soft, JPEG 60, 15% smaller, moved, tilted 3 degrees). It is the same skin, so every difference is noise.
+
+| copy | drawn spots: change in 9 of 10 acne faces (25-26 faces, mean 21) | relative | wrinkle %: change in 9 of 10 faces (38, mean 1.86) |
+|---|---|---|---|
+| darker | 4.2 | 26% | 0.16 |
+| brighter | 2.6 | 37% | 0.25 |
+| soft | 4.0 | 24% | 0.06 |
+| recompressed | 4.5 | 30% | 0.16 |
+| smaller | 4.5 | 23% | 0.11 |
+| moved | 2.6 | 25% | 0.31 |
+| tilted | 3.0 | 25% | 0.19 |
+
+Real retakes also change pose, light direction and expression: the real noise is larger and was not
+measured (no consented person with acne). Progress rule (`backend/app/services/scan_progress_service.py`):
+one value per day (median, comparable scans only), the first 3 days against the last 3 (medians, at
+least 6 days), spots change only from 3 spots AND 40%, wrinkles from 0.5 points; texts say "fewer / more
+/ about the same visible spots", never better or worse. The limits are our choice from this table.

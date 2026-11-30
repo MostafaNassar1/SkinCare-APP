@@ -102,3 +102,8 @@ def list_forecast_candidates(db: Session) -> list[User]:
             .order_by(User.id)
         )
     )
+
+
+def lock(db: Session, user_id: int) -> None:
+    """Make other requests that lock this user wait until this transaction ends."""
+    db.execute(select(User.id).where(User.id == user_id).with_for_update())

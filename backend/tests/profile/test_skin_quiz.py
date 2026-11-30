@@ -13,6 +13,9 @@ NORMAL = {
     "pores": "barely",
     "reactions": "never",
     "redness": "rarely",
+    "dark_patches": "none",
+    "changing_spot": "no",
+    "severe_acne": "no",
     "sun": "type_3",
     "pregnancy": "no",
 }
@@ -25,15 +28,15 @@ def submit(client: TestClient, headers: dict, **changes):
 # ---------- The questions ----------
 
 
-def test_quiz_lists_eight_questions_without_login(client: TestClient):
+def test_quiz_lists_its_questions_without_login(client: TestClient):
     response = client.get("/skin-quiz")
 
     assert response.status_code == 200
     body = response.json()
     assert body["version"] == QUIZ_VERSION
     assert [q["id"] for q in body["questions"]] == [
-        "after_washing", "midday_shine", "flaking", "pores", "reactions", "redness", "sun",
-        "pregnancy",
+        "after_washing", "midday_shine", "flaking", "pores", "reactions", "redness",
+        "dark_patches", "changing_spot", "severe_acne", "sun", "pregnancy",
     ]  # fmt: skip
     sun = next(q for q in body["questions"] if q["id"] == "sun")
     assert len(sun["options"]) == 6  # one per Fitzpatrick type
@@ -226,3 +229,65 @@ def test_v1_answers_have_no_redness():
     assert redness_from_saved({"version": 2, "answers": NORMAL | {"redness": "often"}}) == (
         "moderate"
     )
+
+
+# ---------- Dark patches, changing spot, severe acne (quiz v3) ----------
+
+
+@pytest.mark.parametrize(
+    ("answer", "severity"),
+    [("none", None), ("few", "mild"), ("clear", "moderate"), ("large", "severe")],
+)
+def test_dark_patches_answer_gives_the_dark_spots_concern(
+    client: TestClient, user_headers: dict, answer, severity
+):
+    body = submit(client, user_headers, dark_patches=answer).json()
+
+    assert body["dark_spots"] == severity
+    assert body["changing_spot"] is False and body["severe_acne"] is False
+
+
+@pytest.mark.parametrize("question", ["changing_spot", "severe_acne"])
+def test_the_referral_questions_are_independent(client: TestClient, user_headers: dict, question):
+    body = submit(client, user_headers, **{question: "yes"}).json()
+
+    other = {"changing_spot": "severe_acne", "severe_acne": "changing_spot"}[question]
+    assert body[question] is True and body[other] is False
+    assert body["dark_spots"] is None and body["redness"] is None
+
+
+@pytest.mark.parametrize("question", ["dark_patches", "changing_spot", "severe_acne"])
+def test_the_v3_questions_are_required(client: TestClient, user_headers: dict, question):
+    answers = {k: v for k, v in NORMAL.items() if k != question}
+
+    response = client.post("/me/skin-quiz", headers=user_headers, json={"answers": answers})
+
+    assert error_fields(response) == {f"answers.{question}"}
+
+
+def test_the_profile_says_when_the_quiz_must_be_retaken(
+    client: TestClient, db: Session, user_headers: dict, app_user: User
+):
+    def up_to_date() -> bool:
+        return client.get("/me/profile", headers=user_headers).json()["skin"][
+            "skin_quiz_up_to_date"
+        ]
+
+    assert up_to_date() is False  # never taken
+    submit(client, user_headers)
+    assert up_to_date() is True
+    profile = db.get(User, app_user.id).profile
+    profile.skin_quiz_answers = {"version": 2, "answers": {"redness": "often"}}
+    db.flush()
+    assert up_to_date() is False
+
+
+def test_older_answers_give_none_of_the_v3_results():
+    from app.services import skin_quiz_service as quiz
+
+    v2 = {"version": 2, "answers": {"redness": "often"}}
+
+    for saved in (None, {}, v2):
+        assert quiz.dark_spots_from_saved(saved) is None
+        assert quiz.severe_acne_from_saved(saved) is False
+        assert quiz.changing_spot_from_saved(saved) is False

@@ -18,7 +18,7 @@ class SkinConcernOut(BaseModel):
     name: str  # stable code used by the API, e.g. "dark_spots"
     display_name: str  # shown in the app, e.g. "Dark spots"
     description: str | None
-    # photo = the AI models; questionnaire = the skin quiz alone (oiliness, dryness, redness)
+    # photo = the AI models; questionnaire = the skin quiz alone (e.g. redness, dark spots)
     detection_method: Literal[DETECTION_METHODS]
 
 

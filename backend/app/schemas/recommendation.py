@@ -69,6 +69,7 @@ class RecommendationsOut(BaseModel):
     steps: list[RecommendedStepOut]
     skipped: list[SkippedStepOut]
     see_dermatologist: list[str]  # severe concerns: show the clinic referral
+    changing_spot_warning: str | None  # reported in the quiz: show it first, with the referral
     disclaimer: str
 
 

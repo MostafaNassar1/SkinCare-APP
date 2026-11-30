@@ -25,7 +25,8 @@ def test_each_concern_has_what_the_app_displays(client: TestClient):
 def test_quiz_concerns_and_photo_concerns(client: TestClient):
     methods = {c["name"]: c["detection_method"] for c in client.get("/skin-concerns").json()}
 
-    # no reliable licensed photo data for these three: the skin quiz alone (migration 0010)
-    assert methods["oiliness"] == methods["dryness"] == methods["redness"] == "questionnaire"
-    for photo_concern in ("acne", "whiteheads", "pustules", "wrinkles", "dark_spots"):
+    # no reliable licensed photo data: the skin quiz alone (migration 0010; dark spots since 0013)
+    for quiz_concern in ("oiliness", "dryness", "redness", "dark_spots"):
+        assert methods[quiz_concern] == "questionnaire"
+    for photo_concern in ("acne", "whiteheads", "pustules", "wrinkles"):
         assert methods[photo_concern] == "photo"

@@ -6,7 +6,8 @@ what the routine does for it, when to expect results, and when to ask for more h
 - moderate: if it does not improve after 8-12 weeks, ask a pharmacist or a dermatologist (a
   stronger, non-cosmetic treatment may be needed: the app itself recommends cosmetics only);
 - severe: no treatment step is added, the routine stays gentle, and the user is referred to a
-  dermatologist (the map shows clinics near them).
+  dermatologist (the map shows clinics near them);
+- held back (a severe concern or a changing spot comes first): no treatment step either.
 Wording rules (the student's decision): "visible concern", never disease, diagnosis or cure,
 and never "healthy skin". The texts are original and written once here, like the quiz.
 """
@@ -78,8 +79,21 @@ SEVERE_ADVICE = (
 )
 
 
-def explain(concern: str, severity: str) -> Explanation:
+HELD_FOCUS = (
+    "No treatment product is added for this concern for now: please see a dermatologist first. Your "
+    "routine stays gentle."
+)
+CHANGING_SPOT_WARNING = (
+    "You told us about a spot or mole that is unusual, changing, bleeding or not healing. Please have "
+    "it checked by a dermatologist soon. This app cannot assess it, and no product here is meant for "
+    "it: do not apply treatment products on that spot. The map shows clinics near you."
+)
+
+
+def explain(concern: str, severity: str, held: bool = False) -> Explanation:
     focus, expect = FOCUS_AND_EXPECT[concern]
+    if held:
+        return Explanation(routine_focus=HELD_FOCUS, expect=None, advice=None)
     if severity == "severe":
         return Explanation(routine_focus=SEVERE_FOCUS, expect=None, advice=SEVERE_ADVICE)
     advice = MODERATE_ADVICE if severity == "moderate" else None

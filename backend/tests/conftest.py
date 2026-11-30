@@ -23,6 +23,11 @@ os.environ["EMAIL_BACKEND"] = "console"
 # no background jobs during tests: they call the scheduler functions directly
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SCHEDULER_SECRET"] = ""
+# the photo models are never loaded in tests (fake networks instead)
+os.environ["SCAN_MODELS_DIR"] = ""
+# never reach the real picture storage, whatever .env says
+for _name in ("CLOUD_NAME", "API_KEY", "API_SECRET"):
+    os.environ[f"CLOUDINARY_{_name}"] = ""
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

@@ -12,7 +12,7 @@ from app.schemas.skin_quiz import (
     SkinQuizOut,
     SkinQuizResultOut,
 )
-from app.services import skin_quiz_service
+from app.services import referral_service, routine_safety_service, skin_quiz_service
 
 
 def get_quiz() -> SkinQuizOut:
@@ -38,6 +38,7 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
 
     result = skin_quiz_service.score(data.answers)
     profile = user_repository.get_or_create_profile(db, user)
+    before = routine_safety_service.snapshot(db, user)
     profile.skin_type = result.skin_type
     profile.fitzpatrick_scale = result.fitzpatrick_scale
     if result.is_pregnant_or_breastfeeding is not None:
@@ -48,6 +49,8 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
         "answers": data.answers,
     }
     profile.skin_quiz_completed_at = datetime.now(UTC)
+    routine_safety_service.refresh(db, user, before)
+    referral_service.refresh(db, user)
     db.commit()
 
     return SkinQuizResultOut(
@@ -55,6 +58,9 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
         fitzpatrick_scale=result.fitzpatrick_scale,
         is_pregnant_or_breastfeeding=profile.is_pregnant_or_breastfeeding,
         redness=result.redness,
+        dark_spots=result.dark_spots,
+        severe_acne=result.severe_acne,
+        changing_spot=result.changing_spot,
         completed_at=profile.skin_quiz_completed_at,
         oil_score=result.oil_score,
         dry_score=result.dry_score,

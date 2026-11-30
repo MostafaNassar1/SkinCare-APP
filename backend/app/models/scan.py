@@ -7,10 +7,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
     desc,
+    func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -42,8 +45,7 @@ class ScanResult(Base):
 
     id: Mapped[IntPK]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    image_url: Mapped[str] = mapped_column(String(500))  # Cloudinary URL
-    image_public_id: Mapped[str] = mapped_column(String(255))  # needed to delete the image
+    image_public_id: Mapped[str] = mapped_column(String(255))  # private photo on Cloudinary
     model_version: Mapped[str] = mapped_column(String(50))  # which trained model produced it
     overall_skin_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     raw_model_output: Mapped[dict[str, Any] | None]  # every raw prediction, for transparency
@@ -80,3 +82,18 @@ class ScanResultConcern(Base):
     detection_source: Mapped[str] = mapped_column(String(30), server_default="photo")
 
     scan_result: Mapped[ScanResult] = relationship(back_populates="concerns")
+
+
+class ScanPhotoDeletion(Base):
+    """A photo still to be removed from Cloudinary. Filled by a trigger on deleted scans (0014) and
+    before every upload (taken out again when the scan is saved)."""
+
+    __tablename__ = "scan_photo_deletions"
+    __table_args__ = (
+        CheckConstraint("attempts >= 0", name="attempts_check"),
+        Index("idx_scan_photo_deletions_due_at", "due_at"),
+    )
+
+    public_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    due_at: Mapped[datetime] = mapped_column(server_default=func.current_timestamp())
+    attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))

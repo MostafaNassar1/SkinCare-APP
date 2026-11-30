@@ -4,6 +4,7 @@ from app.core.exceptions import AppError
 from app.models import User
 from app.repositories import ingredient_repository, user_repository
 from app.schemas.ingredient import AllergiesOut, AllergiesUpdate, IngredientOut
+from app.services import routine_safety_service
 
 
 def get_allergies(db: Session, user: User) -> AllergiesOut:
@@ -30,9 +31,11 @@ def replace_allergies(db: Session, user: User, data: AllergiesUpdate) -> Allergi
             [{"field": "ingredient_ids", "message": f"Unknown ingredient ids: {unknown}"}],
         )
 
+    before = routine_safety_service.snapshot(db, user)
     ingredient_repository.replace_allergies(db, user.id, wanted)
     user_repository.get_or_create_profile(db, user).other_allergies_notes = (
         data.other_allergies_notes
     )
+    routine_safety_service.refresh(db, user, before)
     db.commit()
     return get_allergies(db, user)

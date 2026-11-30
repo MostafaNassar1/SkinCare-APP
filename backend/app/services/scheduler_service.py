@@ -21,11 +21,15 @@ from app.repositories import (
     appointment_repository,
     notification_repository,
     routine_repository,
-    scan_repository,
     user_repository,
     weather_tip_repository,
 )
-from app.services import notification_service, skin_forecast_service, weather_service
+from app.services import (
+    concern_service,
+    notification_service,
+    skin_forecast_service,
+    weather_service,
+)
 from app.services.local_time import user_zone
 from app.services.routine_reminder_service import build_reminder, clock
 from app.services.routine_service import scheduled_steps
@@ -203,7 +207,7 @@ def due_forecasts(db: Session, now: datetime) -> list[Notification]:
             weather,
             tips,
             user.profile.skin_type,
-            scan_repository.latest_concern_ids(db, user.id),
+            concern_service.current_concern_ids(db, user),
         )
         notification = notification_service.notify(
             db, user_id=user.id, type="weather_alert", message=message, dedupe_key=key
