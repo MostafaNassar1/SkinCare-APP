@@ -39,7 +39,8 @@ FOCUS_AND_EXPECT = {
         "A single inflamed spot usually calms down within a few days.",
     ),
     "oiliness": (
-        "An oil-free moisturizer and niacinamide help control shine without drying the skin. "
+        "A foaming cleanser, an oil-free moisturizer and niacinamide help control shine without "
+        "drying the skin. "
         "Skipping moisturizer can make the skin produce more oil.",
         "Shine usually decreases after about 4 weeks.",
     ),

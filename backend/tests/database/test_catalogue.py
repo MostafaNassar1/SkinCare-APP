@@ -148,8 +148,23 @@ def test_products_match_the_step_of_their_rule(db: Session):
               ConcernRecommendationMapping.id == RuleProduct.mapping_id)
     ).all()  # fmt: skip
 
-    assert len(rows) == 44
+    assert len(rows) == 46
     assert all(product == rule for _, product, rule in rows)
+
+
+def test_every_active_product_is_used_by_an_active_rule(db: Session):
+    """A product no rule uses is never offered to anyone (found on 2026-11-30)."""
+    used = set(
+        db.scalars(
+            select(RuleProduct.product_id)
+            .join(ConcernRecommendationMapping,
+                  ConcernRecommendationMapping.id == RuleProduct.mapping_id)
+            .where(ConcernRecommendationMapping.is_active)
+        )
+    )  # fmt: skip
+    unused = [p.name for p in db.scalars(select(Product).where(Product.is_active)) if p.id not in used]
+
+    assert unused == []
 
 
 # ---------- the same answers as the PDF matrix ----------
