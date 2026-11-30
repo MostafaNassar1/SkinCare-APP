@@ -153,7 +153,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
   `0017` = oiliness cleanse rule (CeraVe Foaming, then Effaclar gel: in the approved matrix but no rule used
   it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
-  Dev DB is at `0016` with the 1,332 imported places.
+  Dev DB is at `0017` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -503,6 +503,19 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   the `step_paused` details. Pauses are per reason (`routine_pause_repository`): "continue" on a referral never
   unlocks an unsafe product. Not covered: products too strong for skin that became sensitive in a retaken quiz,
   and free-text allergy notes; Phase 7: an ingredient flagged by an admin must refresh the saved routines.
+  PR #19 squash-merged, tag `phase3-step5`.
+- **Phase 3 Step 6** (integration) on branch `mostafa/feature/phase3-step6-integration`. 6.1 journey tests (done
+  2026-11-30): `tests/journeys/` (12 tests through the API only, a fresh DB session per request so a forgotten
+  commit is noticed, `night()` makes everything stored a day older, fixtures `join`, `phone`, `face()`); checked with
+  18 deliberate breaks of the app. PR #20 (oiliness
+  cleanser, 0017) merged on 2026-11-30. 6.2 real run (done 2026-11-30, 1,118 tests): real server, models, Cloudinary
+  and Open-Meteo on a temporary copy of the dev DB, emails printed, the student's own selfie (permission given;
+  all photos deleted and checked gone). Found and fixed: two first scans at once loaded the models twice (903 MB
+  peak; now ~550 MB, `get_analyzer` locked); tilted faces (> 20 degrees, measured) and upside-down faces
+  (YuNet more sure of the photo turned 180 degrees) are refused as `face_turned` (`ml/DATASETS.md`). A host needs
+  >= 1 GB. Two scans at once: the second waits (~18 s for both on the laptop). 6.3 done 2026-11-30:
+  `Final Year Project\Documentation\Phase 3 Summary (AI Model and Scans).docx`. Redness keeps fragranced products
+  (the student's decision, 2026-11-30): listed as a limitation.
 - **AI models review for the professor (2026-11-30):** `Final Year Project\Documentation\AI Models Review.pdf`; the
   student will ask whether to improve a model (options: continue, consented selfies + dermatologist labels,
   YOLO11m, relabelled types). A new model = choose on validation, re-measure the 5.3-5.5 limits (scripts

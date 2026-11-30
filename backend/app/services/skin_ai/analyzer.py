@@ -5,6 +5,7 @@ import time
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+import cv2
 import numpy as np
 
 from app.core.config import get_settings
@@ -55,7 +56,9 @@ class Analyzer:
         """The uploaded file, opened and checked (PhotoRefused when it cannot be scanned)."""
         with self._lock:  # a large photo takes a lot of memory while it is open
             photo = photo_checks.decode(data)
-            return photo_checks.check(photo, self.find_faces(photo))
+            found = self.find_faces(photo)
+            turned = self.find_faces(cv2.rotate(photo, cv2.ROTATE_180)) if found else []
+            return photo_checks.check(photo, found, turned)
 
     def analyze(self, photo: np.ndarray, face: Face) -> Analysis:
         """`photo`, `face`: from `check_photo` (BGR, the face at most 1,000 px wide)."""
@@ -116,7 +119,17 @@ class Analyzer:
 
 
 @lru_cache(maxsize=1)
-def get_analyzer() -> Analyzer:
-    """The one analyzer of this server; ModelsUnavailable when the files are missing or wrong."""
+def _load() -> Analyzer:
     settings = get_settings()
     return Analyzer(settings.scan_models_dir, settings.scan_threads)
+
+
+_loading = threading.Lock()
+
+
+def get_analyzer() -> Analyzer:
+    """The one analyzer of this server; ModelsUnavailable when the files are missing or wrong."""
+    # lru_cache alone lets two first scans at the same moment load the models twice (twice the
+    # memory), each with its own "one photo at a time" lock
+    with _loading:
+        return _load()

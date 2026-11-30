@@ -6,7 +6,8 @@ photo, so the user can fix all of them in one retake.
 """
 
 import io
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -21,6 +22,10 @@ FORMATS = ("JPEG", "PNG")  # JPEG includes the phones' kind with a second pictur
 MIN_FACE = 700  # px wide; below it most pimples and nearly all severe acne are missed
 DETAILED_FACE = 1000  # larger faces are shrunk to it, smaller ones get a note
 MAX_YAW = 0.45  # nose tip to the middle of the eyes, in eye distances (0 = straight)
+MAX_TILT = 20  # degrees; at 30 the wrinkle level of 4 in 10 faces changes
+# YuNet knows upright faces: in an upside-down one it invents the eyes, so the tilt looks fine, but it
+# is more sure of the photo turned back (321 validation faces and selfies: none wrongly refused)
+MORE_SURE = 0.01
 MAX_BLUR_FINE = 0.35  # face shown 600 px wide: light blur
 MAX_BLUR_COARSE = 0.40  # face shown 256 px wide: stronger blur
 MIN_LIGHT = 35  # mean grey of the face, 0-255 (low on purpose: it must be fair to dark skin)
@@ -57,6 +62,7 @@ class PhotoRefused(Exception):
 class Measures:
     face_width: float  # in the photo as sent
     yaw: float
+    tilt: float  # degrees the head (or the phone) leans; 180 = upside down
     blur_fine: float
     blur_coarse: float
     light: float
@@ -92,12 +98,17 @@ def decode(data: bytes) -> np.ndarray:
     return np.ascontiguousarray(rgb[..., ::-1])
 
 
-def check(photo: np.ndarray, faces: list[Face]) -> CheckedPhoto:
+def check(
+    photo: np.ndarray, faces: list[Face], faces_turned: list[Face] | None = None
+) -> CheckedPhoto:
+    """`faces_turned`: the faces found in the same photo turned upside down."""
     if not faces:
         raise PhotoRefused("no_face")
     if len(faces) > 1:
         raise PhotoRefused("several_faces")
     measures = measure(photo, faces[0])
+    if faces_turned and faces_turned[0].score > faces[0].score + MORE_SURE:
+        measures = replace(measures, tilt=180.0)
     codes = problems_of(measures)
     if codes:
         raise PhotoRefused(*codes)
@@ -110,7 +121,7 @@ def problems_of(m: Measures) -> list[str]:
     # enlarging a small face looks like blur: "move closer" is the real advice then
     blurry = not too_small and (m.blur_fine > MAX_BLUR_FINE or m.blur_coarse > MAX_BLUR_COARSE)
     found = {
-        "face_turned": m.yaw > MAX_YAW,
+        "face_turned": m.yaw > MAX_YAW or m.tilt > MAX_TILT,
         "face_too_small": too_small,
         "photo_too_dark": m.light < MIN_LIGHT,
         "photo_too_bright": m.white > MAX_WHITE,
@@ -124,6 +135,7 @@ def measure(photo: np.ndarray, face: Face) -> Measures:
     return Measures(
         face_width=face.width,
         yaw=_yaw(face),
+        tilt=measure_tilt(face),
         blur_fine=_blur(fine),
         blur_coarse=_blur(coarse),
         light=float(coarse.mean()),
@@ -151,6 +163,12 @@ def _yaw(face: Face) -> float:
     (right_x, right_y), (left_x, left_y), (nose_x, _) = face.landmarks[:3]
     eyes = float(np.hypot(left_x - right_x, left_y - right_y))
     return abs(nose_x - (right_x + left_x) / 2) / max(eyes, 1.0)
+
+
+def measure_tilt(face: Face) -> float:
+    """How far the line of the eyes is from horizontal, in degrees (180 = upside down)."""
+    (right_x, right_y), (left_x, left_y) = face.landmarks[:2]
+    return abs(math.degrees(math.atan2(left_y - right_y, left_x - right_x)))
 
 
 def _face_grey(photo: np.ndarray, face: Face, width: int) -> np.ndarray:

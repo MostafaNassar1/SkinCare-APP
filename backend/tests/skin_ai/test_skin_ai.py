@@ -3,6 +3,8 @@ ml/ by `python -m app.scripts.check_models`; the model files are never in the re
 
 import hashlib
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -291,3 +293,40 @@ def test_the_check_sees_every_kind_of_difference(analyzer: Analyzer):
         {"boxes": [], "scores": [], "types": []},
     ):
         assert compare(same | change, analysis, classes), change
+
+
+# ---------- the analyzer of the server ----------
+
+
+@pytest.fixture
+def no_analyzer_yet():
+    analyzer_module._load.cache_clear()
+    yield
+    analyzer_module._load.cache_clear()
+
+
+def test_two_first_scans_at_once_load_the_models_once(monkeypatch, no_analyzer_yet):
+    """Found in the real run (Step 6.2): twice the memory, and two photos analysed at once."""
+    loaded = []
+
+    def slow_load(folder, threads):
+        loaded.append(folder)
+        time.sleep(0.2)
+        return object()
+
+    monkeypatch.setattr(analyzer_module, "Analyzer", slow_load)
+    with ThreadPoolExecutor(4) as pool:
+        futures = [pool.submit(analyzer_module.get_analyzer) for _ in range(4)]
+        analyzers = {id(f.result()) for f in futures}
+    assert len(loaded) == 1 and len(analyzers) == 1
+
+
+def test_models_that_come_back_are_loaded_at_the_next_scan(monkeypatch, no_analyzer_yet):
+    def missing(folder, threads):
+        raise ModelsUnavailable("no files")
+
+    monkeypatch.setattr(analyzer_module, "Analyzer", missing)
+    with pytest.raises(ModelsUnavailable):
+        analyzer_module.get_analyzer()
+    monkeypatch.setattr(analyzer_module, "Analyzer", lambda folder, threads: "ready")
+    assert analyzer_module.get_analyzer() == "ready"
