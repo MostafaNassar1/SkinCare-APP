@@ -501,6 +501,12 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   the `step_paused` details. Pauses are per reason (`routine_pause_repository`): "continue" on a referral never
   unlocks an unsafe product. Not covered: products too strong for skin that became sensitive in a retaken quiz,
   and free-text allergy notes; Phase 7: an ingredient flagged by an admin must refresh the saved routines.
+  PR #19 squash-merged, tag `phase3-step5`.
+- **Phase 3 Step 6** (integration) on branch `mostafa/feature/phase3-step6-integration`. 6.1 journey tests (done
+  2026-11-30): `tests/journeys/` (12 tests through the API only, a fresh DB session per request so a forgotten
+  commit is noticed, `night()` makes everything stored a day older, fixtures `join`, `phone`, `face()`); checked with
+  18 deliberate breaks of the app. Next: 6.2 real run (real server, models, Cloudinary; ask before any
+  upload) and 6.3 Phase 3 summary.
 - **AI models review for the professor (2026-11-30):** `Final Year Project\Documentation\AI Models Review.pdf`; the
   student will ask whether to improve a model (options: continue, consented selfies + dermatologist labels,
   YOLO11m, relabelled types). A new model = choose on validation, re-measure the 5.3-5.5 limits (scripts
