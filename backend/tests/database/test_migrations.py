@@ -12,17 +12,17 @@ from tests.conftest import alembic_config
 
 # expected counts from database/seed_v2.sql (+ the 12 forecast tips of migration 0009, + 2
 # concerns, 9 allergens and 3 rules of migration 0010, + 4 actives and 24 conflicts of 0011,
-# + the product catalogue of 0012)
+# + the product catalogue of 0012, + the oiliness cleanse rule of 0017)
 SEED_COUNTS = {
     "skin_concerns": 8,
     "ingredients": 26,
     "ingredient_conflicts": 32,
-    "concern_recommendation_mapping": 23,
+    "concern_recommendation_mapping": 24,
     "achievements": 6,
     "weather_skin_tips": 18,
     "products": 32,
     "product_ingredients": 86,
-    "rule_products": 44,
+    "rule_products": 46,
 }
 
 

@@ -151,6 +151,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `alembic/versions/data/0012_catalogue.json` (32 products, 86 ingredient links, 44 rule links).
   `0013` = dark_spots detection_method questionnaire. `0014` = scan_results.image_url dropped,
   scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
+  `0017` = oiliness cleanse rule (CeraVe Foaming, then Effaclar gel: in the approved matrix but no rule used
+  it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
   Dev DB is at `0016` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates

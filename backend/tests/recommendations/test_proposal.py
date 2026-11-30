@@ -11,6 +11,7 @@ from app.services.recommendation_service import ProposedStep, propose
 CETAPHIL = "Gentle Skin Cleanser"
 CERAVE_FOAMING = "Foaming Cleanser"
 SENSIBIO_GEL = "Sensibio Gel Moussant"
+EFFACLAR_GEL = "Effaclar Purifying Foaming Gel"
 CERAVE_SA = "SA Smoothing Cleanser"
 SEBIUM = "Sébium Gel Moussant Actif"
 TOLERIANE = "Toleriane Dermallergo Fluide"
@@ -200,6 +201,36 @@ def test_a_fragrance_allergy_removes_fragranced_products(db: Session, app_user):
     ]
     # Effaclar MAT (fragrance) and Hydra Genius (fragrance + essential oils) are gone
     assert names(step(proposal.steps, "morning", "Moisturize")) == [TOLERIANE, CERAVE_CREAM]
+
+
+def test_oily_skin_gets_foaming_cleansers_morning_and_evening(db: Session, app_user):
+    proposal = propose(db, app_user, {"oiliness": "mild"})
+
+    for time_of_day in ("morning", "evening"):
+        cleanse = step(proposal.steps, time_of_day, "Cleanse")
+        assert cleanse.concerns == ["oiliness"]
+        assert names(cleanse) == [CERAVE_FOAMING, EFFACLAR_GEL, CETAPHIL, SENSIBIO_GEL]
+
+
+def test_acne_cleansers_come_before_the_oiliness_ones(db: Session, app_user):
+    proposal = propose(db, app_user, {"acne": "mild", "oiliness": "mild"})
+
+    cleanse = step(proposal.steps, "evening", "Cleanse")
+    assert cleanse.concerns == ["acne", "oiliness"]
+    assert names(cleanse) == [
+        CERAVE_SA, SEBIUM, CERAVE_FOAMING, EFFACLAR_GEL, CETAPHIL, SENSIBIO_GEL
+    ]  # fmt: skip
+
+
+def test_the_oiliness_cleansers_respect_the_filters(db: Session, app_user):
+    allergic_to(db, app_user, "Fragrance (Parfum)")
+    cleanse = step(propose(db, app_user, {"oiliness": "mild"}).steps, "morning", "Cleanse")
+    assert EFFACLAR_GEL not in names(cleanse) and names(cleanse)[0] == CERAVE_FOAMING
+
+    allergic_to(db, app_user, "Propylene Glycol")  # in the CeraVe cleanser
+    cleanse = step(propose(db, app_user, {"oiliness": "mild"}).steps, "morning", "Cleanse")
+    assert EFFACLAR_GEL not in names(cleanse) and CERAVE_FOAMING not in names(cleanse)
+    assert names(cleanse)  # the base cleansers are still offered
 
 
 def test_an_allergy_can_leave_a_treatment_without_products(db: Session, app_user):
