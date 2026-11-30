@@ -513,7 +513,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   all photos deleted and checked gone). Found and fixed: two first scans at once loaded the models twice (903 MB
   peak; now ~550 MB, `get_analyzer` locked); tilted faces (> 20 degrees, measured) and upside-down faces
   (YuNet more sure of the photo turned 180 degrees) are refused as `face_turned` (`ml/DATASETS.md`). A host needs
-  >= 1 GB. Two scans at once: the second waits (~18 s for both on the laptop). Next: 6.3 Phase 3 summary, Step 6 PR.
+  >= 1 GB. Two scans at once: the second waits (~18 s for both on the laptop). 6.3 done 2026-11-30:
+  `Final Year Project\Documentation\Phase 3 Summary (AI Model and Scans).docx`. Redness keeps fragranced products
+  (the student's decision, 2026-11-30): listed as a limitation.
 - **AI models review for the professor (2026-11-30):** `Final Year Project\Documentation\AI Models Review.pdf`; the
   student will ask whether to improve a model (options: continue, consented selfies + dermatologist labels,
   YOLO11m, relabelled types). A new model = choose on validation, re-measure the 5.3-5.5 limits (scripts
