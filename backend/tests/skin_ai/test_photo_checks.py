@@ -24,7 +24,7 @@ from app.services.skin_ai.photo_checks import (
 )
 
 GOOD = Measures(
-    face_width=1000, yaw=0.1, blur_fine=0.2, blur_coarse=0.3, light=120, white=0.01
+    face_width=1000, yaw=0.1, tilt=3, blur_fine=0.2, blur_coarse=0.3, light=120, white=0.01
 )  # fmt: skip
 
 
@@ -142,6 +142,7 @@ def test_a_good_photo_has_no_problem():
     [
         ("face_width", 700, 699.9, "face_too_small"),
         ("yaw", 0.45, 0.46, "face_turned"),
+        ("tilt", 20, 20.1, "face_turned"),
         ("blur_fine", 0.35, 0.36, "photo_blurry"),
         ("blur_coarse", 0.40, 0.41, "photo_blurry"),
         ("light", 35, 34.9, "photo_too_dark"),
@@ -154,7 +155,7 @@ def test_each_limit(name, allowed, refused, code):
 
 
 def test_every_problem_is_told_at_once():
-    bad = Measures(face_width=1000, yaw=1, blur_fine=1, blur_coarse=1, light=10, white=0.5)
+    bad = Measures(face_width=1000, yaw=1, tilt=0, blur_fine=1, blur_coarse=1, light=10, white=0.5)
     assert problems_of(bad) == [
         "face_turned", "photo_too_dark", "photo_too_bright", "photo_blurry"
     ]  # fmt: skip
@@ -184,6 +185,20 @@ def test_a_profile_with_both_eyes_in_one_place_is_turned():
     eye = face.landmarks[0]
     profile = replace(face, landmarks=(eye, eye, (eye[0] + 90, eye[1]), *face.landmarks[3:]))
     assert codes(check, skin(), [profile]) == ["face_turned"]
+
+
+@pytest.mark.parametrize("degrees", [-180, -90, -25, -10, 0, 10, 25, 90, 180])
+def test_a_tilted_or_upside_down_face(degrees):
+    """Found in the real run (Step 6.2): an upside-down face was accepted."""
+    face = make_face()
+    turn = cv2.getRotationMatrix2D((500, 600), degrees, 1)
+    marks = tuple(tuple(turn @ [x, y, 1]) for x, y in face.landmarks)
+    leaning = replace(face, landmarks=marks)
+    assert measure(skin(), leaning).tilt == pytest.approx(abs(degrees), abs=1e-6)
+    if abs(degrees) > 20:
+        assert codes(check, skin(), [leaning]) == ["face_turned"]
+    else:
+        assert check(skin(), [leaning])
 
 
 def test_blurring_raises_both_scores():
@@ -233,6 +248,18 @@ def test_the_low_detail_note(width, low_detail):
     assert checked.low_detail is low_detail
 
 
+@pytest.mark.parametrize(
+    ("score", "refused"), [(0.5, False), (0.95, False), (0.955, False), (0.97, True)]
+)
+def test_a_face_that_looks_better_upside_down_is_refused(score, refused):
+    """Found in the real run (Step 6.2)."""
+    turned = [replace(make_face(), score=score)]  # make_face() has 0.95
+    if refused:
+        assert codes(check, skin(), [make_face()], turned) == ["face_turned"]
+    else:
+        assert check(skin(), [make_face()], turned).measures.tilt == 0
+
+
 def test_a_photo_within_the_size_is_not_changed():
     photo, face = skin(), make_face(800)
     checked = check(photo, [face])
@@ -265,6 +292,14 @@ def test_the_analyzer_opens_finds_and_checks(tmp_path, monkeypatch):
     data = as_file(Image.fromarray(skin()), quality=95)
     checked = analyzer.check_photo(data)
     assert isinstance(checked, CheckedPhoto) and checked.low_detail is True
+    # the second look is at the photo turned upside down
+    photo = decode(data)
+    upright = cv2.rotate(photo, cv2.ROTATE_180)
+    monkeypatch.setattr(
+        analyzer, "find_faces",
+        lambda p: [replace(make_face(), score=0.99 if np.array_equal(p, upright) else 0.8)],
+    )  # fmt: skip
+    assert codes(analyzer.check_photo, data) == ["face_turned"]
     monkeypatch.setattr(analyzer, "find_faces", lambda photo: [])
     assert codes(analyzer.check_photo, data) == ["no_face"]
     assert analyzer.check_photo.__self__._lock.acquire(blocking=False)  # freed after a refusal

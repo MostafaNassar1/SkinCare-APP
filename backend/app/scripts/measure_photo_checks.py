@@ -1,7 +1,7 @@
 r"""Measure the photo checks and the face size used for scans (Phase 3 Step 5.3).
 
     cd backend; .venv\Scripts\activate
-    python -m app.scripts.measure_photo_checks [--data C:\SkinCareData] [--only a b c d e f g]
+    python -m app.scripts.measure_photo_checks [--data C:\SkinCareData] [--only a b c d e f g h]
 
 VALIDATION photos only (never the test). It uses the checks themselves, so the report always
 describes the code that runs:
@@ -12,6 +12,7 @@ describes the code that runs:
   e  lesion types on the original photo and on the shrunk one
   f  selfies/<folder>/: what the checks answer (the student's own photos, never shared)
   g  time of a whole scan of acne photos, checks and shrinking included
+  h  tilted photos: levels compared with the same photo upright, and the tilt of natural photos
 """
 
 import argparse
@@ -26,7 +27,7 @@ import cv2
 import numpy as np
 
 from app.core.config import get_settings
-from app.services.skin_ai import lesion_types, photo_checks, pimples
+from app.services.skin_ai import lesion_types, photo_checks, pimples, wrinkles
 from app.services.skin_ai.analyzer import Analyzer
 from app.services.skin_ai.faces import Face, crop_box
 from app.services.skin_ai.photo_checks import PhotoRefused
@@ -60,6 +61,16 @@ def motion(photo: np.ndarray, face: Face, share: float) -> np.ndarray:
 BLURS = [("none", None, 0.0)]
 BLURS += [("gauss", gauss, s) for s in (0.001, 0.002, 0.003, 0.004, 0.006)]
 BLURS += [("motion", motion, s) for s in (0.01, 0.02, 0.04)]
+
+
+def tilt(photo: np.ndarray, degrees: float) -> np.ndarray:
+    """The whole photo turned (the canvas grows, nothing is cut off)."""
+    height, width = photo.shape[:2]
+    turn = cv2.getRotationMatrix2D((width / 2, height / 2), degrees, 1)
+    cos, sin = abs(turn[0, 0]), abs(turn[0, 1])
+    new_w, new_h = int(width * cos + height * sin), int(width * sin + height * cos)
+    turn[:, 2] += [(new_w - width) / 2, (new_h - height) / 2]
+    return cv2.warpAffine(photo, turn, (new_w, new_h), borderMode=cv2.BORDER_REPLICATE)
 
 
 def blurry(photo: np.ndarray, face: Face) -> bool:
@@ -266,11 +277,60 @@ class Bench:
             "largest_seconds": round(max(seconds), 1),
         }
 
+    def tilted(self) -> dict:
+        def one_face(photo: np.ndarray) -> tuple[np.ndarray, Face] | None:
+            found = self.ai.find_faces(photo)
+            return photo_checks.shrink(photo, found[0]) if len(found) == 1 else None
+
+        def acne_level(photo: np.ndarray, face: Face) -> str:
+            return pimples.grade(len(self.find(photo, face)[1]), self.config)
+
+        def wrinkle_level(photo: np.ndarray, face: Face) -> str | None:
+            settings = self.ai.settings["wrinkles"]
+            percent = wrinkles.find(self.ai._sessions["wrinkles"], photo, face, settings)[1]
+            return wrinkles.level(percent, settings)
+
+        kinds = {
+            "wrinkles": (self.portraits[::2], wrinkle_level),
+            "acne": ([self.data / "sources" / i["file"] for i in self.acne[::8]], acne_level),
+        }
+        out: dict = {}
+        natural = []
+        for item in self.acne:
+            _, found = self.load(self.data / "sources" / item["file"])
+            if len(found) == 1:
+                natural.append(photo_checks.measure_tilt(found[0]))
+        out["tilt_of_acne_photos_p50_p95_p99_max"] = [
+            round(float(np.percentile(natural, p)), 1) for p in (50, 95, 99, 100)
+        ]
+        for name, (paths, level) in kinds.items():
+            rows = []
+            for path in paths:
+                photo = cv2.imread(str(path))
+                straight = one_face(photo)
+                if straight:
+                    rows.append((photo, level(*straight)))
+            out[f"{name}_photos"] = len(rows)
+            for degrees in (1, 10, 15, 20, 30, 45, 60, 180):
+                same = lost = measured = 0
+                for photo, upright in rows:
+                    turned = one_face(tilt(photo, degrees))
+                    if turned is None:
+                        lost += 1
+                    else:
+                        measured += 1
+                        same += level(*turned) == upright
+                out[f"{name} {degrees} degrees"] = {
+                    "face_not_found": lost,
+                    "same_level": round(same / max(measured, 1), 2),
+                }
+        return out
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Measure the photo checks.")
     parser.add_argument("--data", type=Path, default=Path(r"C:\SkinCareData"))
-    parser.add_argument("--only", nargs="+", default=list("abcdefg"))
+    parser.add_argument("--only", nargs="+", default=list("abcdefgh"))
     args = parser.parse_args(argv)
     bench = Bench(args.data)
     parts = {
@@ -281,6 +341,7 @@ def main(argv: list[str] | None = None) -> int:
         "e": bench.types,
         "f": bench.selfies,
         "g": bench.timing,
+        "h": bench.tilted,
     }
     target = args.data / "prepared" / "server_check" / "photo_checks.json"
     results = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}

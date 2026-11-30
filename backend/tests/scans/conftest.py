@@ -66,7 +66,7 @@ class FakeAnalyzer:
         self.photos.append(data)
         if self.refuse:
             raise PhotoRefused(*self.refuse)
-        measures = Measures(1200, 0.0, 0.2, 0.3, 120.0, 0.0)
+        measures = Measures(1200, 0.0, 0.0, 0.2, 0.3, 120.0, 0.0)
         return CheckedPhoto(PHOTO, FACE, measures, self.low_detail)
 
     def analyze(self, photo, face) -> Analysis:

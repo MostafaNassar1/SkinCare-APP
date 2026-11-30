@@ -565,6 +565,30 @@ and hair (counted only). Large boxes: circles wider than 12% of the face width a
 sample + val); of the model's spots on a third of val (1,239) wider than 8% 9 of 11 are right, wider
 than 6% 32 of 35 -> ignoring spots wider than 13% is planned for Part 5.4, checked again there.
 
+### Tilted photos (Phase 3 Step 6.2, 2026-11-30)
+
+The real run found that an upside-down face could be accepted. Same photo upright and turned, share with
+the same level (faces YuNet still finds; 75 FFHQ portraits for wrinkles, 19 ACNE04 faces for acne,
+validation; `measure_photo_checks --only h`):
+
+| turned by | wrinkles | acne | face not found (of 94) |
+|---|---|---|---|
+| 1 degree (resampling only) | 99% | 95% | 0 |
+| 10 | 91% | 94% | 2 |
+| 15 | 85% | 100% | 1 |
+| **20** | 85% | 100% | 1 |
+| 30 | **58%** | 100% | 4 |
+| 45 | 37% | 88% | 37 |
+| 60 | 47% | 100% | 76 |
+| 180 | 35% | 100% | 69 |
+
+ACNE04 photos lean 2.7 degrees (median), 13.9 at most -> **refused above 20 degrees** (`face_turned`).
+Few acne faces (1-19 per row), so the acne column is only indicative.
+**Upside down** is not seen by the tilt (YuNet invents the eyes at the top), so the photo is also searched
+turned by 180 degrees and refused when YuNet is more sure of that view by more than 0.01. Of 321 faces
+(150 portraits, 152 ACNE04, 19 selfies) the upright view scored higher on 320; the other is a near tie
+(0.82 / 0.83) and is accepted: none wrongly refused.
+
 ## Scan rules (Phase 3 Step 5, Part 5.4, 2026-11-30)
 
 Chosen on the VALIDATION spots saved by `python -m app.scripts.collect_validation_spots` (152 ACNE04
