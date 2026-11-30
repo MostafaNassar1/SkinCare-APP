@@ -155,7 +155,6 @@ def test_uses_the_latest_scan(db: Session, located_user: User, monkeypatch):
     db.add(
         ScanResult(
             user_id=located_user.id,
-            image_url="https://example.com/scan.jpg",
             image_public_id="scan",
             model_version="test",
             concerns=[

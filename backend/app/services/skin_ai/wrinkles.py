@@ -54,12 +54,14 @@ def clean_marks(probability: np.ndarray, cutoff: float, min_pixels: int) -> np.n
 
 
 def find(session, photo: np.ndarray, face: Face, settings: dict):
-    """(marks in the model's square, their % of the face box, where the square lies)."""
+    """(marks in the model's square, their % of the face box, the mean probability of the marked
+    pixels (0 without marks), where the square lies)."""
     square, placement = model_input(photo, face, settings)
     tensor = square[..., ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
     probability = session.run(None, {session.get_inputs()[0].name: tensor})[0][0, 0]
     marks = clean_marks(probability, settings["cutoff"], settings["min_pixels"])
-    return marks, float(marks.sum()) / placement.face_area * 100, placement
+    sure = float(probability[marks].mean()) if marks.any() else 0.0
+    return marks, float(marks.sum()) / placement.face_area * 100, sure, placement
 
 
 def level(percent: float, settings: dict) -> str | None:

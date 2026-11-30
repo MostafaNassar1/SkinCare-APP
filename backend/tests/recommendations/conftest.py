@@ -6,8 +6,7 @@ from app.models import ScanResult, ScanResultConcern, SkinConcern, User
 
 def add_scan(db: Session, user: User, **concerns: str) -> ScanResult:
     """A scan result as the face scan will store it (Step 5): concern name -> severity."""
-    result = ScanResult(user_id=user.id, image_url="https://example.com/x.jpg",
-                        image_public_id="x", model_version="test")  # fmt: skip
+    result = ScanResult(user_id=user.id, image_public_id="x", model_version="test")
     db.add(result)
     db.flush()
     for name, severity in concerns.items():

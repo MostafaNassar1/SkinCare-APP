@@ -564,3 +564,39 @@ Phone photos: one person (the student), iPhone front camera 2,320 x 3,088; a fac
 and hair (counted only). Large boxes: circles wider than 12% of the face width are 7 of 8,991 (train
 sample + val); of the model's spots on a third of val (1,239) wider than 8% 9 of 11 are right, wider
 than 6% 32 of 35 -> ignoring spots wider than 13% is planned for Part 5.4, checked again there.
+
+## Scan rules (Phase 3 Step 5, Part 5.4, 2026-11-30)
+
+Chosen on the VALIDATION spots saved by `python -m app.scripts.collect_validation_spots` (152 ACNE04
+faces shrunk to 1,000 px; 150 FFHQ portraits, mostly clear skin, NOT graded, faces ~550 px).
+Rules in `backend/app/services/scan_rules.py`. Several rules were compared on the same faces, so the
+numbers are slightly optimistic; the test was not opened.
+
+**Spots wider than 13% of the face are ignored:** every ACNE04 level stays the same (73.7%); it removes 2
+spots there (both real) and 3 on portraits (2 drawn), plus the ear and nostril boxes of the student's
+evening selfie (not on ACNE04, so mostly justified by one person's photos).
+
+**Acne = at least 3 drawn spots, anywhere** (the student asked for 3 spots side by side; measured):
+
+| rule | mild called acne (62) | moderate (78) | severe (12) | portraits called acne (150) |
+|---|---|---|---|---|
+| 1 drawn spot | 60 | 78 | 12 | 42 |
+| 2 anywhere | 60 | 77 | 12 | 11 |
+| **3 anywhere** | **55** | **77** | **12** | **3** |
+| 4 anywhere | 50 | 74 | 12 | 1 |
+| 3 in one zone (forehead, cheek, nose, chin) | 43 | 72 | 12 | 0 |
+| 3 within 30% of the face width | 44 | 73 | 12 | 1 |
+| 2 within 20%, or 3 anywhere | 58 | 77 | 12 | 5 |
+
+Experts grade by number, not closeness; scattered mild acne would be missed by the zone rules. With 1-2
+spots they are still drawn ("2 visible spots detected"), without a concern. The level counts the faint
+spots too (the frozen limits 14 / 69).
+
+**Lesion types** on labelled spots the finder itself draws (156 spots; whitehead / pustule / papule):
+whitehead sure >= 60%: 92% right (37 said); pustule 90% (21 said; 69% without the limit); papule 59%, so
+papules get no label and no concern. Whiteheads / pustules = acne + at least 2 such spots; level = the
+acne level, at most moderate (a choice: no expert labels exist for these levels).
+
+Student's photos (iPhone X, 2 in daylight 12 s apart, 1 in the evening): 0 concerns on all; wrinkle amount
+0.05% / 0.08% / 0.00% (mild starts at 1%); faint undrawn marks change place between photos (noise).
+Scan-to-scan change of a pimple count is NOT measured (no consented person with acne): limitation.

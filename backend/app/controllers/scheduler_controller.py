@@ -5,11 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.schemas.scheduler import SchedulerRunOut
-from app.services import scheduler_service
+from app.services import maintenance_service, scheduler_service
 
 
 def run_now(db: Session, settings: Settings, key: str | None) -> SchedulerRunOut:
-    """Send the reminders and forecasts that are due, for an external trigger (e.g. cron-job.org).
+    """Send the due reminders and forecasts and remove deleted scans' photos, for an external
+    trigger (e.g. cron-job.org).
 
     404 (not 401) without the right key, and when no key is configured: to everyone else the
     endpoint simply does not exist. compare_digest takes the same time whatever the key, so the
@@ -24,4 +25,5 @@ def run_now(db: Session, settings: Settings, key: str | None) -> SchedulerRunOut
         appointment_reminders=summary.appointment_reminders,
         forecasts=summary.forecasts,
         pushes_sent=summary.pushes_sent,
+        photos_deleted=maintenance_service.delete_scan_photos(db),
     )

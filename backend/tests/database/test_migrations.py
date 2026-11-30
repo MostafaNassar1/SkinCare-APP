@@ -33,9 +33,9 @@ def _table_names(connection) -> set[str]:
 def test_upgrade_creates_all_tables_and_triggers():
     with engine.connect() as conn:
         assert _table_names(conn) == set(Base.metadata.tables)
-        assert len(_table_names(conn)) == 32
+        assert len(_table_names(conn)) == 33
         triggers = conn.execute(text("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal"))
-        assert triggers.scalar() == 7
+        assert triggers.scalar() == 8
         # the database is at the newest migration file, whichever that is
         head = ScriptDirectory.from_config(alembic_config(conn)).get_current_head()
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == head
@@ -64,4 +64,4 @@ def test_downgrade_to_empty_and_upgrade_again():
         command.downgrade(alembic_config(conn), "base")
         assert _table_names(conn) == set()
         command.upgrade(alembic_config(conn), "head")
-        assert len(_table_names(conn)) == 32
+        assert len(_table_names(conn)) == 33

@@ -136,7 +136,6 @@ def test_a_scan_earns_first_scan(client, db, user_headers, app_user, routine, to
     db.add(
         ScanResult(
             user_id=app_user.id,
-            image_url="https://example.com/x.jpg",
             image_public_id="x",
             model_version="test",
             scanned_at=datetime.now(UTC),

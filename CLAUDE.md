@@ -149,7 +149,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   products.suitable_for_sensitive/image_url/image_source_url, routine_steps.custom_product_name,
   routine_step_ingredients, product_suggestions. `0012` = the catalogue from
   `alembic/versions/data/0012_catalogue.json` (32 products, 86 ingredient links, 44 rule links).
-  `0013` = dark_spots detection_method questionnaire. Dev DB is at `0013` with the 1,332 imported places.
+  `0013` = dark_spots detection_method questionnaire. `0014` = scan_results.image_url dropped,
+  scan_photo_deletions + trigger. Dev DB is at `0014` with the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -329,8 +330,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `invalid_event_time` beyond 5 years). `GET /me/calendar.ics` (RFC 5545 by hand in
   `services/ics_service.py`: CRLF, 75-byte folding, escaping, UTC times, stable UIDs; last 30 days +
   next 365; appointments 1 h with a 2 h alarm, cancelled = STATUS:CANCELLED; `no-store`).
-- Open decisions: hosting; the scan-photo upload flow (Step 5: private photos, deleted with the
-  account; Cloudinary is chosen for pictures); weather = Open-Meteo.
+- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo.
 - The local DB password is the PostgreSQL default (same as the username): fine for local
   development only, **must be changed to a strong one before hosting**.
 
@@ -444,7 +444,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   detection_method photo → questionnaire; concern_service reads it from the quiz.
 - **Phase 3 Step 5** (scans in the backend) on branch `mostafa/feature/phase3-step5-scans`. Parts: 5.1 quiz v3
   (done 2026-11-29, 835 backend tests) · 5.2 models on the server (done 2026-11-29, 876 backend
-  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints · 5.5 recommendations, badges, trends.
+  tests) · 5.3 photo checks (done 2026-11-29, 924 tests) · 5.4 scan endpoints (done 2026-11-30, 1,003 tests) · 5.5 recommendations, badges, trends.
   **5.2:** `ml/scripts/build_server_models.py` -> `C:\SkinCareData\server_models\` (4 ONNX + models.json: SHA-256,
   frozen settings, version); setting `SCAN_MODELS_DIR` (empty in tests), `SCAN_THREADS`. Package
   `backend/app/services/skin_ai/` (`analyzer.get_analyzer()`, one photo at a time, `ModelsUnavailable`);
@@ -460,6 +460,21 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   73.7%, as full size; median 3.5 s per scan). Limits measured on validation
   (`python -m app.scripts.measure_photo_checks`, tables in `ml/DATASETS.md`). Known: movement blur on a sharp
   large photo is mostly not refused (app: "Is it sharp?" before sending); too-bright limit provisional.
-  **Decided for 5.4:** ignore spots wider than 13% of the face width (recheck the levels on the 152 val faces,
-  drop the rule if worse); "no acne" must not be just 0 spots (1-2 faint, undrawn marks are not acne; measure).
-  **Before 5.5:** the user sends 3 daylight photos in a row (as documents) to measure scan-to-scan noise.
+  **5.4:** endpoints `POST /me/scans` (the request body IS the JPEG/PNG file; 422 `photo_refused` with
+  details.problems, 503 `scan_unavailable`), `GET /me/scans?limit=&before_id=`, `GET/DELETE
+  /me/scans/{id}` (404 `scan_not_found`), all `no-store`. Rules in `services/scan_rules.py` (measured,
+  `ml/DATASETS.md`): spots wider than 13% of the face ignored; acne = 3+ drawn spots anywhere (level = all
+  counted spots); whiteheads / pustules = acne + 2+ drawn spots of that type >= 60% sure, level as acne but at
+  most moderate; papules never named; wrinkles unchanged. 1-2 spots are drawn but not called acne. Positions
+  are shares (0-1) of the kept photo. `services/scan_service.run`: check, models, crop of the face (GPS and
+  hidden data gone), upload, save. Photos: `services/scan_photo_storage.py`, Cloudinary type
+  "authenticated", random names, links that expire after 10 min (checked live on 2026-11-30: expired,
+  changed or plain links refused, deletion works). Nothing forgotten: a DB trigger queues the photo of
+  every deleted scan / account in `scan_photo_deletions`, and each upload is queued before it starts
+  (taken out when the scan is saved); `maintenance_service.delete_scan_photos` runs every 5 min, retries
+  forever. `Analysis.acne_level` was removed (the level is decided in scan_rules). Tests in `tests/scans/`
+  (fakes `ai`, `storage`, `scan`); Cloudinary settings are emptied in tests. Scan ~4-6 s on the laptop.
+  Known: no limit on the number of scans per user; one scan at a time per server.
+  **For 5.5:** badges after a scan (`achievement_service.award_new`), wrinkle / spot trends, the saved-routine
+  gap after a referral answer; scan-to-scan noise of a pimple count was never measured (limitation;
+  no consented person with acne).

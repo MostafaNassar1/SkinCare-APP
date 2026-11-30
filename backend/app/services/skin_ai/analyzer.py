@@ -27,9 +27,9 @@ class Analysis:
     model_version: str
     face: Face
     spots: list[Spot]
-    acne_level: str  # mild | moderate | severe, from the number of spots
     wrinkle_percent: float
     wrinkle_level: str | None
+    wrinkle_confidence: float  # mean probability of the marked pixels
     wrinkle_marks: np.ndarray  # True = wrinkle, in the model's square
     wrinkle_placement: wrinkles.Placement
     seconds: dict[str, float] = field(default_factory=dict)
@@ -87,7 +87,7 @@ class Analyzer:
         probabilities = lesion_types.classify(self._sessions["types"], photo, boxes, types)
         lap("types")
 
-        marks, percent, placement = wrinkles.find(
+        marks, percent, sure, placement = wrinkles.find(
             self._sessions["wrinkles"], photo, face, self.settings["wrinkles"]
         )
         lap("wrinkles")
@@ -106,9 +106,9 @@ class Analyzer:
             model_version=self.version,
             face=face,
             spots=spots,
-            acne_level=pimples.grade(len(spots), config),
             wrinkle_percent=percent,
             wrinkle_level=wrinkles.level(percent, self.settings["wrinkles"]),
+            wrinkle_confidence=sure,
             wrinkle_marks=marks,
             wrinkle_placement=placement,
             seconds=seconds,

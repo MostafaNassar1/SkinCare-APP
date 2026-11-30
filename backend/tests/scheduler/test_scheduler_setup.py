@@ -23,6 +23,7 @@ def test_the_scheduled_jobs():
 
     assert jobs == {
         "send_due_reminders": "interval[0:05:00]",
+        "delete_scan_photos": "interval[0:05:00]",
         "cleanup_unverified": "cron[hour='3', minute='0']",
         "refresh_places": "cron[day_of_week='sun', hour='4', minute='0']",
     }
@@ -70,6 +71,7 @@ def test_endpoint_needs_the_right_key(client: TestClient, monkeypatch):
         "appointment_reminders": 0,
         "forecasts": 0,
         "pushes_sent": 0,
+        "photos_deleted": 0,
     }
 
 

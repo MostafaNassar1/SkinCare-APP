@@ -175,10 +175,10 @@ def test_wrinkle_percent_and_specks():
     probability[0, 0, 400, 100:200] = 0.59  # not sure enough
     face = Face(x=50, y=50, width=100, height=100, score=0.9)
     photo = np.zeros((300, 300, 3), np.uint8)
-    marks, percent, placement = wrinkles.find(
+    marks, percent, sure, placement = wrinkles.find(
         FakeSession(lambda x: probability), photo, face, WRINKLES
     )
-    assert marks.sum() == 100
+    assert marks.sum() == 100 and sure == pytest.approx(0.9)
     assert percent == pytest.approx(100 / placement.face_area * 100)
 
 
@@ -265,7 +265,7 @@ def test_analysis_of_one_photo(analyzer: Analyzer):
     assert first.box[0] == pytest.approx(120 + 80 * 560 / 1024, abs=0.01)
     assert first.shown is True and second.shown is False  # 0.15: counted, not drawn
     assert first.type == "papule" and first.type_confidence == pytest.approx(0.7)
-    assert analysis.acne_level == "mild"
+    assert analysis.wrinkle_confidence == pytest.approx(0.9)
     assert analysis.wrinkle_percent > 0 and analysis.wrinkle_marks.shape == (512, 512)
     assert set(analysis.seconds) == {"pimples", "types", "wrinkles"}
 
