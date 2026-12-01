@@ -61,7 +61,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `/auth/google` {id_token} → tokens + `is_new_user` (linking policy in
   `controllers/google_auth_controller.py`, token check in `services/google_auth_service.py`).
   Admins: `/admin/auth/login|refresh|logout|me`. Shared logic: `services/token_service.py`
-  (issue / rotate with reuse detection / revoke), `services/auth_service.py`
+  (issue / rotate with reuse detection / revoke; a user's rotated token may be retried for
+  `REFRESH_RETRY_SECONDS` = 30 s while its replacement was never used: the replacement is
+  cancelled, so a thief retrying is detected at the owner's next refresh; admins never), `services/auth_service.py`
   (`check_password_login`: same 401 `invalid_credentials` + dummy bcrypt for unknown emails),
   `services/email_code_service.py` (issue / check codes, resend wait), `services/email_service.py`
   + `email_templates.py` (emails sent via FastAPI BackgroundTasks after the response).
@@ -153,7 +155,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
   `0017` = oiliness cleanse rule (CeraVe Foaming, then Effaclar gel: in the approved matrix but no rule used
   it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
-  Dev DB is at `0017` with the 1,332 imported places.
+  `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer).
+  Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
@@ -520,3 +523,25 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   student will ask whether to improve a model (options: continue, consented selfies + dermatologist labels,
   YOLO11m, relabelled types). A new model = choose on validation, re-measure the 5.3-5.5 limits (scripts
   exist), report honestly that the tests were already used once.
+- **Phase 3 COMPLETE on 2026-11-30** (Steps 1-6; PR #21 squash-merged, tag `phase3-step6`; 1,118 backend
+  + 169 ml tests). The professor's answer on the models is still awaited: model work = its own branch from main.
+- **Phase 4 planned 2026-12-01 (Flutter app foundation; Android only, iOS = future work: needs a Mac and a
+  paid Apple account for push).** Emulator Pixel 9a first; a real Android phone (with Google services) is
+  needed by Phase 6. Phase 4 = accounts, onboarding, profile, push + inbox; Phase 5 = routines, calendar, map,
+  appointments, referral + unsafe-product alerts (the quiz alone can trigger them); Phase 6 = scans, real
+  phone tests, release APK. Steps: 0 backend refresh fix · 1 setup · 2 design · 3 core (API client, tokens,
+  router) · 4 email login · 5 Google sign-in · 6 onboarding · 7 profile · 8 push (Firebase) · 9 integration.
+  - Step 2: a PowerPoint of the WHOLE app's design, screen by screen (Phases 4-6: design rules, navigation
+    map, every screen as a phone mockup, special cases), approved by the student before any screen is coded.
+  - Step 1: ask the student before any download (~4-4.5 GB; Flutter 3.47.9 pinned, old 3.35.7 in
+    `C:\flutter`); keep OneDrive closed while building (else move the repo to `C:\dev`).
+  - Structure: `mobile/lib/core` + `features/<area>/{data,controllers,screens}`: screen → controller
+    (Riverpod) → repository → ApiClient (Dio); go_router; a feature never imports another's screens.
+  - Tokens: access in memory only, refresh in flutter_secure_storage (no backup); one refresh at a time; new
+    token saved before use; decide by error code, only an ended session / disabled account logs out.
+  - Phone reaches the laptop by `adb reverse tcp:8000 tcp:8000` (no open port); release builds https only.
+  - Push: FCM HTTP v1 with google-auth (no firebase-admin), in the existing Google Cloud project; sent AFTER
+    the response (today `push_all` runs inside the tick / scan request); delete dead device tokens.
+  - The app hard-codes no concern, level, quiz question or message (all from the server); unknown values get
+    a neutral style. English only (server texts).
+  - Step 0 (bug branch `mostafa/bug/phase4-step0-refresh-retry`): refresh retry (0018), `no_routine` text.

@@ -54,7 +54,9 @@ PAUSED_FOR_SAFETY_MESSAGE = (
 
 
 def _no_routine() -> AppError:
-    return AppError(404, "no_routine", "No routine yet. Take a skin scan to get your routine.")
+    return AppError(
+        404, "no_routine", "No routine yet. Take the skin quiz or a scan, then save your routine."
+    )
 
 
 HISTORY_DEFAULT_DAYS = 30

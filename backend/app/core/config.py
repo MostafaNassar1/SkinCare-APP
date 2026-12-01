@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     access_token_expire_minutes: int = 15  # short, so a stolen access token is useless quickly
     refresh_token_expire_days: int = 30  # mobile users stay logged in; rotated on every refresh
+    # A phone whose answer was lost (weak signal) may retry the refresh with its old token for this
+    # long, as long as the new token was never used. 0 = never (any second use means theft).
+    refresh_retry_seconds: int = Field(default=30, ge=0, le=300)
     # admins can change rules and see all appointments, so a stolen session is more dangerous:
     # one working day, then a fresh login
     admin_refresh_token_expire_hours: int = 12

@@ -15,7 +15,7 @@ DB = Annotated[Session, Depends(get_db)]
 
 @router.get("/skin-concerns", response_model=list[SkinConcernOut])
 def list_skin_concerns(db: DB):
-    """The 6 visible skin concerns the app can detect (not diseases)."""
+    """The 8 visible skin concerns the app knows, from the photo or the quiz (not diseases)."""
     return reference_controller.list_skin_concerns(db)
 
 
