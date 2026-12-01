@@ -30,6 +30,11 @@ def get_by_hash_for_update(db: Session, token_hash: str) -> RefreshToken | None:
     )
 
 
+def get_by_id_for_update(db: Session, token_id: int) -> RefreshToken | None:
+    # populate_existing: the values of the locked row, not a copy read earlier
+    return db.get(RefreshToken, token_id, with_for_update=True, populate_existing=True)
+
+
 def revoke_all_active(
     db: Session, *, revoked_at: datetime, user_id: int | None = None, admin_id: int | None = None
 ) -> None:

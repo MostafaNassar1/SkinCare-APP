@@ -16,6 +16,7 @@ class RefreshToken(Base):
         CheckConstraint("num_nonnulls(user_id, admin_id) = 1", name="check"),
         Index("idx_refresh_tokens_user", "user_id"),
         Index("idx_refresh_tokens_admin", "admin_id"),
+        Index("idx_refresh_tokens_replaced_by", "replaced_by_id"),
     )
 
     id: Mapped[IntPK]
@@ -24,6 +25,10 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(255), unique=True)
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]  # set on logout or rotation
+    # the token it was exchanged for (rotation only, migration 0018)
+    replaced_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("refresh_tokens.id", ondelete="SET NULL")
+    )
     created_at: Mapped[CreatedAt]
 
 
