@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Debug builds only: plain http is allowed to the laptop's backend and nowhere else.
+         Release builds have no such file, so Android allows https only. -->
+    <application android:networkSecurityConfig="@xml/network_security_config" />
 </manifest>
