@@ -566,4 +566,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `network_security_config.xml` (Dart's own HTTP client does not always follow Android's rule, so both).
     Temporary connection screen (`/health`) until Step 3. Packages are added in the step that needs them (only
     `dio` so far); all planned ones were checked to build together. `.gitignore`: google-services.json,
-    *.jks, *.keystore, key.properties. 11 Flutter tests.
+    *.jks, *.keystore, key.properties. 11 Flutter tests. PR #23 squash-merged 2026-12-02, tag `phase4-step1`.
+  - Step 2 (design, branch `mostafa/feature/phase4-step2-design`): the student APPROVED the design deck
+    `Final Year Project\Documentation\Phase 4 Step 2 - SkinCare App Design.pptx` (2026-12-02: 29 slides, 50
+    numbered screens; it is the reference for every screen of Phases 4-6). Tokens: deep teal #2F6F6A (buttons,
+    selected, links), ink #1C2B29, muted #5E6E6B, warm peach #E8927C (decoration only, never text: 2.4:1),
+    alert red #B3412F (dermatologist and safety ONLY), teal mist #E1EFEC, background #F6F8F7, white cards;
+    every text colour >= 4.5:1. Font Figtree (OFL, bundled in `mobile/assets/fonts`, never fetched at runtime),
+    Flutter's built-in rounded Material icons. Severity = dots + word, never colour alone. 5 tabs: Today ·
+    Calendar · Scan (centre button) · Map · Profile. App name "SkinCare". Light theme only (dark = extra later).
+    **Scan consent = recorded on the SERVER (student's choice B, 2026-12-02):** who agreed, when, to which
+    consent-text version; `POST /me/scans` refused without it; built in Phase 6 (migration + endpoint).
