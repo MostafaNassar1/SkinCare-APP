@@ -158,6 +158,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
+- Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
+  old 3.35.7 in `C:\flutter\fluttersdk` unused), Java = Android Studio's jbr (`flutter config --jdk-dir`),
+  analytics off. Emulator `Pixel_9a` (Android 16). Phone/emulator → laptop: backend on 127.0.0.1:8000 +
+  `adb reverse tcp:8000 tcp:8000` (adb: `%LOCALAPPDATA%\Android\Sdk\platform-tools`), then `flutter run`.
+  Checks: `flutter analyze` (no issues allowed), `flutter test`. Package `com.mostafanassar.skincare`
+  (permanent: Google sign-in + Firebase). Android SDK packages: use `cmdline-tools\latest\bin\android.exe
+  --sdk=<sdk> sdk install ndk/28.2.13676358` (the old `sdkmanager.bat` splits names at `;`). A debug app's
+  first start on the emulator takes ~10-30 s.
 - Tests: `cd backend; .venv\Scripts\activate; pytest`. `tests/conftest.py` recreates
   `skincare_app_test` (name must end in `_test`) with `alembic upgrade head` each run, drops it at
   the end; each test runs in a rolled-back transaction (fixtures `db`, `client`).
@@ -545,3 +553,17 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   - The app hard-codes no concern, level, quiz question or message (all from the server); unknown values get
     a neutral style. English only (server texts).
   - Step 0 (bug branch `mostafa/bug/phase4-step0-refresh-retry`): refresh retry (0018), `no_routine` text.
+    PR #22 squash-merged 2026-12-01, tag `phase4-step0`, 1,135 backend tests. Explainer video for the student:
+    `Final Year Project\Documentation\Phase 4 Step 0 - Refresh Token Fix Explained.mp4`.
+  - Step 1 (setup, 2026-12-02, branch `mostafa/feature/phase4-step1-setup`): tools installed (~9 GB on C:);
+    `mobile/` created. Android build: `compileSdk = 37` + core library desugaring +
+    `android.suppressUnsupportedCompileSdk=37` (flutter_local_notifications, permission_handler and
+    androidx.core 1.19 need API 37; minSdk stays Flutter's 24 = Android 7), Gradle heap 4 GB. Backups off
+    (`allowBackup=false` + `data_extraction_rules.xml`). INTERNET permission added to the MAIN manifest (the
+    template had it in debug only). Backend address = `--dart-define=API_BASE_URL=...` (default
+    `http://127.0.0.1:8000`), checked by `checkBaseUrl` (lib/core/config/app_config.dart): plain http only in
+    debug and only to 127.0.0.1 / localhost / 10.0.2.2, release = https only; same rule in Android's debug-only
+    `network_security_config.xml` (Dart's own HTTP client does not always follow Android's rule, so both).
+    Temporary connection screen (`/health`) until Step 3. Packages are added in the step that needs them (only
+    `dio` so far); all planned ones were checked to build together. `.gitignore`: google-services.json,
+    *.jks, *.keystore, key.properties. 11 Flutter tests.
