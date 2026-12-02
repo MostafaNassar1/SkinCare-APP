@@ -572,7 +572,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     numbered screens; it is the reference for every screen of Phases 4-6). Tokens: deep teal #2F6F6A (buttons,
     selected, links), ink #1C2B29, muted #5E6E6B, warm peach #E8927C (decoration only, never text: 2.4:1),
     alert red #B3412F (dermatologist and safety ONLY), teal mist #E1EFEC, background #F6F8F7, white cards;
-    every text colour >= 4.5:1. Font Figtree (OFL, bundled in `mobile/assets/fonts`, never fetched at runtime),
+    every text colour >= 4.5:1, checked by `mobile/test/core/theme_test.dart` (it caught the deck's success green
+    #2E7D5B = 4.3:1 on its soft card: now #276B4E; warn now #8A570F). Theme in `mobile/lib/core/theme/` (colours,
+    text sizes, every standard component; `AppPalette.of(context)` for warn/success/peach/alert). Font Figtree (OFL, bundled in `mobile/assets/fonts`, never fetched at runtime),
     Flutter's built-in rounded Material icons. Severity = dots + word, never colour alone. 5 tabs: Today ·
     Calendar · Scan (centre button) · Map · Profile. App name "SkinCare". Light theme only (dark = extra later).
     **Scan consent = recorded on the SERVER (student's choice B, 2026-12-02):** who agreed, when, to which

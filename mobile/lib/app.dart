@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'core/config/app_config.dart';
 import 'core/network/backend_status.dart';
+import 'core/theme/app_theme.dart';
 
-/// The root widget. Phase 4 Step 1: a connection check; the theme (Step 2), the router and the
-/// login state (Step 3) come next.
+/// The root widget. For now a connection check with the app's theme; the router and the login
+/// state come in Step 3.
 class SkinCareApp extends StatelessWidget {
   const SkinCareApp({super.key, this.checker});
 
@@ -16,7 +17,7 @@ class SkinCareApp extends StatelessWidget {
     return MaterialApp(
       title: 'SkinCare',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF2F6F6A)),
+      theme: buildAppTheme(),
       home: ConnectionScreen(
         checker:
             checker ?? BackendStatusChecker(backendDio(AppConfig.apiBaseUrl)),
