@@ -579,3 +579,10 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Calendar · Scan (centre button) · Map · Profile. App name "SkinCare". Light theme only (dark = extra later).
     **Scan consent = recorded on the SERVER (student's choice B, 2026-12-02):** who agreed, when, to which
     consent-text version; `POST /me/scans` refused without it; built in Phase 6 (migration + endpoint).
+    Shared widgets in `mobile/lib/core/widgets/` (Tone colour pairs, LevelTag: dots only for mild/moderate/severe,
+    any other level shown as its word; AppTag, IconCircle, MessageCard: red = alert only, tested; EmptyState,
+    ErrorState with the 8-character request id; CodeInput: one invisible TextField under 6 drawn boxes so paste and
+    SMS/email code autofill work). App icon: Material Symbols "spa" leaf, white on teal, adaptive + monochrome,
+    pictures in `mobile/assets/icon/`, regenerate with `dart run flutter_launcher_icons` (MIT, dev only). Debug-only
+    "Design gallery" screen (`features/dev/`) linked from the connection screen. On a fresh emulator the system
+    Phone app may show "isn't responding": close it (not our app). 32 Flutter tests.

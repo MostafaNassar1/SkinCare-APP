@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'core/config/app_config.dart';
 import 'core/network/backend_status.dart';
 import 'core/theme/app_theme.dart';
+import 'features/dev/design_gallery_screen.dart';
 
 /// The root widget. For now a connection check with the app's theme; the router and the login
 /// state come in Step 3.
@@ -94,6 +96,16 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                       }),
                       child: const Text('Try again'),
                     ),
+                    // debug builds only: the design's building blocks on one screen
+                    if (kDebugMode)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const DesignGalleryScreen(),
+                          ),
+                        ),
+                        child: const Text('Design gallery'),
+                      ),
                   ],
                 );
               },
