@@ -17,6 +17,12 @@ ml/models/
 *.h5
 *.tflite
 
+# Mobile app secrets (public repo): Firebase config, release signing key and its passwords
+google-services.json
+*.jks
+*.keystore
+key.properties
+
 # Editors / OS
 .vscode/
 .idea/
