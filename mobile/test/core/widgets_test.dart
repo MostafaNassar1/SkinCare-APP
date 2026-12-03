@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/theme/app_theme.dart';
+import 'package:skincare/core/widgets/app_tab_bar.dart';
 import 'package:skincare/core/widgets/app_tag.dart';
 import 'package:skincare/core/widgets/code_input.dart';
 import 'package:skincare/core/widgets/icon_circle.dart';
@@ -135,6 +136,36 @@ void main() {
     );
     expect(tester.getSize(find.byType(IconCircle)), const Size(40, 40));
   });
+
+  testWidgets(
+    'the bottom bar: the Scan circle sits above its label, every tab has a label',
+    (tester) async {
+      var tapped = -1;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+            bottomNavigationBar: AppTabBar(
+              currentIndex: 0,
+              onTap: (i) => tapped = i,
+            ),
+          ),
+        ),
+      );
+
+      final circle = tester.getRect(find.byIcon(Icons.photo_camera_rounded));
+      final label = tester.getRect(find.text('Scan'));
+      expect(circle.bottom, lessThanOrEqualTo(label.top));
+      expect((circle.center.dx - label.center.dx).abs(), lessThan(1));
+      for (final name in ['Today', 'Calendar', 'Scan', 'Map', 'Profile']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull); // no overflow
+
+      await tester.tap(find.byIcon(Icons.photo_camera_rounded));
+      expect(tapped, 2);
+    },
+  );
 
   group('state views', () {
     testWidgets('empty state: title, message and next step', (tester) async {
