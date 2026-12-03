@@ -586,3 +586,19 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     pictures in `mobile/assets/icon/`, regenerate with `dart run flutter_launcher_icons` (MIT, dev only). Debug-only
     "Design gallery" screen (`features/dev/`) linked from the connection screen. On a fresh emulator the system
     Phone app may show "isn't responding": close it (not our app). 32 Flutter tests.
+    PR #24 squash-merged 2026-12-03, tag `phase4-step2`.
+  - **Design v2 (approved 2026-12-03, coded screen by screen from Step 4 on):** reference deck
+    `Final Year Project\Documentation\Phase 4 Step 2 - SkinCare App Design v2.pptx` (30 slides, 55 numbered
+    screens; replaces v1 as the reference). Botanical look with REAL photos: 11 free Unsplash photos (each page
+    says "Free to use under the Unsplash License", checked 2026-12-03; no brand names, no people; rejected: brand
+    labels and a company's "whitening cream" photo): WdJ4WnLxyDs Content Pixie, g6q3lFAe3kA + Z7u2bpbE65Q ibnu ihza,
+    njhPkg0Oe5M Augustine Wong, Ce3wzkvxNHk Heather Newsom, VRnf9ErHwUE Eveling Salazar (3D render), MkuwnDkT1s0
+    Avtar Singh, MXA9SOvua4I Istvan Hernek, 4uN0JxJGRQE Birgith Roosipuu, GAnCCU7mqIU Milad Fakurian, G46PxOQSdnA
+    Iain Robertson (download `https://unsplash.com/photos/<id>/download?force=true&w=1200`; WebP 1000 px q72 =
+    193 KB for all 11; bundled in `mobile/assets/photos/` + a CREDITS file and a report appendix). Photos NEVER on
+    alert / medical screens. **Logo = the three white leaves (Material Symbols "spa", filled) in a teal rounded
+    square = the app icon** (the student's choice; not a round badge): logo + "SkinCare" on splash, logo on welcome,
+    logo + name in the top bar of the account screens, logo alone in the home / Today headers, profile, analysing.
+    Serif titles = Lora (OFL, bundled); body Figtree. Cream #F6F1E9 for decoration. New screens: splash, routine
+    saved, Skin tips (fixed general tips, text to be checked by the student), No scans yet, Today top + steps. App
+    name stays "SkinCare" for now (renaming discussed 2026-12-03, no name chosen; the package id never changes).
