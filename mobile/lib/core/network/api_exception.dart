@@ -72,6 +72,9 @@ class ApiException implements Exception {
   static const _genericMessage = 'Something went wrong. Please try again.';
 
   factory ApiException.fromDio(DioException error) {
+    // already decided by an interceptor (e.g. the session ended during a refresh)
+    final carried = error.error;
+    if (carried is ApiException) return carried;
     final response = error.response;
     if (response != null) return ApiException.fromResponse(response);
     switch (error.type) {
