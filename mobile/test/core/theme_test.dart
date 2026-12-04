@@ -65,8 +65,11 @@ void main() {
 
   test('text sizes of the deck (slide 5)', () {
     final t = theme.textTheme;
-    expect(t.headlineMedium!.fontSize, 26);
-    expect(t.headlineMedium!.fontWeight, FontWeight.w800);
+    // titles in the Lora serif (design v2), everything else in Figtree
+    expect(t.headlineLarge!.fontFamily, 'Lora');
+    expect(t.headlineMedium!.fontFamily, 'Lora');
+    expect(t.headlineMedium!.fontSize, 28);
+    expect(t.titleLarge!.fontFamily, 'Figtree');
     expect(t.titleLarge!.fontSize, 20);
     expect(t.titleMedium!.fontSize, 16);
     expect(t.bodyLarge!.fontSize, 15);

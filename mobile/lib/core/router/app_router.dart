@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/controllers/auth_controllers.dart';
+import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/password_reset_screens.dart';
+import '../../features/auth/screens/register_screen.dart';
+import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/dev/connection_screen.dart';
 import '../../features/dev/design_gallery_screen.dart';
 import '../../features/shell/main_shell.dart';
@@ -54,6 +59,37 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.welcome,
         builder: (context, state) => const WelcomeScreen(),
+      ),
+      // The account screens get what they need from the previous screen in `extra` (kept in
+      // memory only: the pending password is never put in a path). Without it (e.g. an old
+      // link), they fall back to the screen that starts that flow.
+      GoRoute(
+        path: Routes.register,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: Routes.login,
+        builder: (context, state) =>
+            LoginScreen(prefill: state.extra as LoginPrefill?),
+      ),
+      GoRoute(
+        path: Routes.verifyEmail,
+        builder: (context, state) => switch (state.extra) {
+          final PendingAccount account => VerifyEmailScreen(account: account),
+          _ => const LoginScreen(),
+        },
+      ),
+      GoRoute(
+        path: Routes.forgotPassword,
+        builder: (context, state) =>
+            ForgotPasswordScreen(email: state.extra as String?),
+      ),
+      GoRoute(
+        path: Routes.resetPassword,
+        builder: (context, state) => switch (state.extra) {
+          final String email => ResetPasswordScreen(email: email),
+          _ => const ForgotPasswordScreen(),
+        },
       ),
       GoRoute(
         path: Routes.onboarding,

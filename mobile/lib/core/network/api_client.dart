@@ -4,6 +4,9 @@ import 'api_exception.dart';
 
 typedef Json = Map<String, dynamic>;
 
+/// The `extra` key that marks a request as public (read by AuthInterceptor.publicKey).
+const publicRequest = 'public';
+
 /// The only way the app talks to the backend. Every failure comes out as an [ApiException];
 /// login tokens are added by an interceptor on [dio] (Part 3.2).
 class ApiClient {
@@ -25,12 +28,23 @@ class ApiClient {
 
   /// POST, PUT, PATCH and DELETE return the answer's JSON object, or null for an empty answer
   /// (204 No Content).
+  ///
+  /// [public]: sent without the login and never renews it (the account calls, see AuthInterceptor).
   Future<Json?> post(
     String path, {
     Object? body,
     Map<String, Object?>? query,
-  }) async =>
-      _asMapOrNull(await send('POST', path, body: body, query: query), path);
+    bool public = false,
+  }) async => _asMapOrNull(
+    await send(
+      'POST',
+      path,
+      body: body,
+      query: query,
+      options: public ? Options(extra: {publicRequest: true}) : null,
+    ),
+    path,
+  );
 
   Future<Json?> put(String path, {Object? body}) async =>
       _asMapOrNull(await send('PUT', path, body: body), path);

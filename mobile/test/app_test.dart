@@ -61,7 +61,7 @@ void main() {
     testWidgets('no saved login: the welcome screen', (tester) async {
       await startApp(tester);
 
-      expect(find.text('Sign up and log in arrive in Step 4.'), findsOneWidget);
+      expect(find.text('Sign up with email'), findsOneWidget);
       expect(find.byType(AppLogo), findsOneWidget);
     });
 
@@ -113,7 +113,41 @@ void main() {
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign up and log in arrive in Step 4.'), findsOneWidget);
+    expect(find.text('Sign up with email'), findsOneWidget);
+  });
+
+  testWidgets('welcome: sign up and log in lead to the account screens', (
+    tester,
+  ) async {
+    await startApp(tester);
+
+    expect(
+      find.text('Not a medical app: it points out visible skin concerns only.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sign up with email'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Create your account'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Log in'));
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('welcome fits a small phone (360 x 640) without overflowing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await startApp(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Sign up with email'), findsOneWidget);
   });
 
   group('connection check (debug)', () {

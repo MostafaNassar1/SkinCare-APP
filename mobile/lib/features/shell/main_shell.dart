@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/providers.dart';
 import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/state_views.dart';
+import '../auth/data/auth_repository.dart';
 
 /// The five tabs. Each tab keeps its own screen stack, so switching tabs never loses your place.
 class MainShell extends StatelessWidget {
@@ -51,7 +51,7 @@ class PlaceholderTab extends ConsumerWidget {
         // until Step 4 brings the real log out (server + push device)
         action: isProfile
             ? OutlinedButton(
-                onPressed: () => ref.read(sessionProvider).signOutLocally(),
+                onPressed: () => ref.read(authRepositoryProvider).logout(),
                 child: const Text('Log out'),
               )
             : null,

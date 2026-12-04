@@ -37,3 +37,6 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   dio.interceptors.add(AuthInterceptor(ref.watch(sessionProvider), dio));
   return ApiClient(dio);
 });
+
+/// "Now", replaceable in tests (countdowns, e.g. "Resend code in 42 s").
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

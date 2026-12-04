@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import 'session_manager.dart';
 
@@ -11,6 +12,9 @@ import 'session_manager.dart';
 ///   ONE retry of the request. Any other 401, e.g. `invalid_credentials` on the login screen, is
 ///   just an answer for the screen.
 /// - 403 `account_disabled` from any request signs the user out.
+/// - A request marked [publicKey] (the account calls: login, sign-up, codes, logout) is left alone:
+///   no token, no refresh, no sign-out. Logout needs this: renewing the session on the way would
+///   replace the very refresh token the logout is cancelling, leaving the new one alive.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._session, this._dio);
 
@@ -21,12 +25,17 @@ class AuthInterceptor extends Interceptor {
 
   static const _retriedKey = 'auth_retried';
 
+  /// `Options(extra: {AuthInterceptor.publicKey: true})`: see the class comment.
+  static const publicKey = publicRequest;
+
   @override
   Future<void> onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    if (!_session.isSignedIn) return handler.next(options);
+    if (!_session.isSignedIn || options.extra[publicKey] == true) {
+      return handler.next(options);
+    }
     try {
       final token = await _session.validAccessToken();
       options.headers['Authorization'] = 'Bearer $token';
@@ -42,7 +51,9 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final response = err.response;
-    if (response == null) return handler.next(err);
+    if (response == null || err.requestOptions.extra[publicKey] == true) {
+      return handler.next(err);
+    }
     final failure = ApiException.fromResponse(response);
 
     if (failure.code == 'account_disabled') {
