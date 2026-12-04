@@ -68,6 +68,7 @@ flutter:
     - assets/logo/leaves.png
     # the botanical photos of design v2 (Unsplash License; credits in the folder's CREDITS.md)
     - assets/photos/
+    - assets/brand/google_g.png
     - assets/fonts/Lora-OFL.txt
   fonts:
     - family: Figtree

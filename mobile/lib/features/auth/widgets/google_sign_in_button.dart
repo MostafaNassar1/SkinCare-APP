@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/google_mark.dart';
 import '../controllers/auth_controllers.dart';
 import '../controllers/auth_form.dart';
@@ -10,6 +9,9 @@ import '../controllers/auth_form.dart';
 /// router follows the session. A problem is shown in a snack bar, so both screens behave alike.
 class GoogleSignInButton extends ConsumerWidget {
   const GoogleSignInButton({super.key});
+
+  static const googleOutline = Color(0xFF747775);
+  static const googleText = Color(0xFF1F1F1F);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,9 +26,11 @@ class GoogleSignInButton extends ConsumerWidget {
     });
 
     return OutlinedButton.icon(
+      // Google's "Light" button (branding guidelines): white, 1 px #747775 outline, #1F1F1F text
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.line, width: 1.5),
+        backgroundColor: Colors.white,
+        foregroundColor: googleText,
+        side: const BorderSide(color: googleOutline),
       ),
       onPressed: state.busy
           ? null
