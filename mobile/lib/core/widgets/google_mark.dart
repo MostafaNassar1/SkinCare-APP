@@ -6,6 +6,11 @@ class GoogleMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // decoration: the button's own text says "Continue with Google"
+    return ExcludeSemantics(child: _mark());
+  }
+
+  Widget _mark() {
     return Container(
       width: 22,
       height: 22,

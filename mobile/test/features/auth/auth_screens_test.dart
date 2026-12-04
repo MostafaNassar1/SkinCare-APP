@@ -183,6 +183,17 @@ void main() {
     expect(find.text('Resend code in 1:00'), findsOneWidget);
   });
 
+  testWidgets('screen readers hear "Continue with Google", not "G"', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await openApp(tester, FakeBackend());
+
+    expect(find.bySemanticsLabel('Continue with Google'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^G')), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('login: a wrong password gets one message for the form', (
     tester,
   ) async {

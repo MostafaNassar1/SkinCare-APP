@@ -621,3 +621,24 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     delays); session logic checked with 9 deliberate breaks (all caught). 75 Flutter tests. Emulator: scripted runs
     use `-no-window`; for the student, `Desktop\Start Emulator (Pixel 9a).cmd` resets the window to fit a 1280x720
     screen (the emulator rewrites `emulator-user.ini` on every exit, even read-only).
+    PR #25 squash-merged, tag `phase4-step3`.
+  - Step 4 (email sign-up and login, 2026-12-04, branch `mostafa/feature/phase4-step4-email-login`):
+    4.1 design v2 look (11 photos in `assets/photos/` + CREDITS.md, also on the licences page; Lora titles; real
+    splash + welcome). 4.2 `features/auth/data/auth_repository.dart` (register, verifyEmail, resendCode, login,
+    forgotPassword, resetPassword, logout) + `controllers/auth_form.dart` (AuthRules = the server's rules: name, email,
+    8+ chars, max 72 BYTES, 6-digit code; `formErrorFor` maps error CODES to field / form messages, never the text) +
+    `controllers/auth_controllers.dart` (Riverpod Notifiers; PendingAccount keeps the password IN MEMORY only between
+    the form and the code screen, as the backend wants it with the code; unverified login → fresh code → code screen;
+    countdowns use `clockProvider`; a double tap sends once). **Account calls are "public"**
+    (`ApiClient.post(public: true)`, read by AuthInterceptor): no token, no refresh, no forced sign-out. Reason: a
+    logout with an expired access token would have refreshed first, cancelling the old refresh token and leaving the
+    new one alive 30 days. Logout = `signOutLocally` FIRST, then POST /auth/logout (errors ignored, works offline).
+    4.3 screens 3-7 in `features/auth/screens/` on one `AuthScaffold` (logo bar, serif title, button at the bottom,
+    scrolls on small phones); code screen sends at the 6th digit; autofill (name, email, new password, one-time
+    code); messages clear when their field is edited; `GoogleMark` in core/widgets (hidden from screen readers).
+    4.4 real run (temporary copy of the dev DB `skincare_app_run44`, console emails, access tokens 2 min; dropped
+    after): sign-up + code, restart with the saved login, logout (every token revoked in the DB), wrong/right login,
+    forgot + reset (old password 401, new 200), unverified login → code screen; 0 server errors. psql on this
+    laptop: use `-h 127.0.0.1` (localhost = ::1 is refused). 132 Flutter tests.
+    **Privacy notice (the student's decision, 2026-12-04):** no "you accept the terms and privacy notice" line yet
+    (none exists); written in Phase 6 with the scan consent, stating what each piece of data is used for.
