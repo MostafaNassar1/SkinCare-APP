@@ -174,6 +174,32 @@ void main() {
       expect(find.text('The skin quiz arrives in Step 6.'), findsOneWidget);
     });
 
+    testWidgets('before the quiz, "Log out" goes back to welcome', (
+      tester,
+    ) async {
+      final google = FakeGooglePicker();
+      final backend = FakeBackend()
+        ..on('POST /auth/google', FakeAnswer(200, googleAnswer(isNew: true)))
+        ..on(
+          'GET /me/profile',
+          const FakeAnswer(200, {
+            'id': 7,
+            'skin': {'skin_quiz_up_to_date': false},
+          }),
+        )
+        ..on('POST /auth/logout', const FakeAnswer(204));
+      await openApp(tester, backend, google: google);
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign up with email'), findsOneWidget);
+      expect(backend.count('POST /auth/logout'), 1);
+      expect(google.signOuts, 1);
+    });
+
     testWidgets('login screen → Google → an existing account goes to Today', (
       tester,
     ) async {

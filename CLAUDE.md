@@ -643,3 +643,20 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     **Privacy notice (the student's decision, 2026-12-04):** no "you accept the terms and privacy notice" line yet
     (none exists); written in Phase 6 with the scan consent, stating what each piece of data is used for.
     PR #26 squash-merged 2026-12-04, tag `phase4-step4`.
+  - Step 5 (Continue with Google, 2026-12-04, branch `mostafa/feature/phase4-step5-google-signin`): the Google Cloud
+    project (number 234927050582) is on the student's OTHER Google account. Android OAuth client "SkinCare Android
+    (debug)" = package + debug SHA-1 `4A:6F:A2:A0:D4:1E:F1:4F:C3:E5:82:7E:6E:89:CC:BC:EB:28:68:1A` (the release key
+    needs its own client in Phase 6). Consent screen in Testing: only listed test users can use the Google button
+    (email sign-up is open to anyone); Phase 6 = add examiners or publish (basic scopes, no review expected).
+    `google_sign_in` 7.2.0 (Credential Manager) behind `GoogleAccountPicker` (`features/auth/data/
+    google_account_picker.dart`; tests use `test/support/fake_google.dart`, never Google). serverClientId = the
+    backend's Web client ID, default in `AppConfig.googleServerClientId` (public value; `--dart-define=
+    GOOGLE_SERVER_CLIENT_ID` overrides). `AuthRepository.google` (public call); logout also signs out of Google in
+    the app (the sheet asks again). `GoogleSignInController` (closing the sheet = no message) + one
+    `GoogleSignInButton` (welcome + login, snack bar messages). Button = Google's "Light" spec with the official G
+    (`assets/brand/google_g.png` cut unchanged from Google's signin-assets.zip, source + rules in
+    `assets/brand/README.md`); text font stays Figtree (guidelines suggest Google Sans). The quiz placeholder has
+    "Log out". Real run with the student's Google account on a DB copy: new account (provider google, no password),
+    logout, sign in again = same account. **Open item:** `/auth/google` took 6-11 s on the dev laptop (server-side;
+    key download measured 0.06-0.66 s, so the cause is not found; student's decision 2026-12-04: re-check on the
+    real phone + hosted server in Phase 6). 145 Flutter tests.
