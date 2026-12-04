@@ -685,3 +685,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     decision 2026-12-04; Continue = `finish()`). No per-question topic tag (the server sends none). Theme fix: Material 3
     chips ignore `secondaryLabelStyle`, so a ticked chip had dark text on teal; `labelStyle` colour now depends on the
     selected state (tested). 168 Flutter tests (5 more deliberate breaks caught).
+    6.3 real run (2026-12-04, temporary copy `skincare_app_run63`, console emails, dropped after): new email account →
+    code → the real 11-question quiz v3 (Android back = previous question) → result in the server's words → real
+    ingredient list (9 allergens + "Show all 17") → 2 ticked + a note → forecast screen → Today; DB had all 11 answers
+    (version 3), the 2 allergies and the note; restart → refresh + profile → Today directly; 0 server errors. Emulator
+    note: Google Password Manager / "Use strong password?" sheets pop up on the sign-up fields (autofill hints): close
+    them, never save to the student's account.
