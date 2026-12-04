@@ -85,6 +85,15 @@ class AuthFormState {
 
   AuthFormState asBusy() => const AuthFormState(busy: true);
 
+  /// The user changed [field]: its message, and the form's, have done their job.
+  AuthFormState edited(String field) => AuthFormState(
+    busy: busy,
+    fieldErrors: {
+      for (final MapEntry(:key, :value) in fieldErrors.entries)
+        if (key != field) key: value,
+    },
+  );
+
   static AuthFormState invalid(Map<String, String?> checks) => AuthFormState(
     fieldErrors: {
       for (final MapEntry(:key, :value) in checks.entries) key: ?value,

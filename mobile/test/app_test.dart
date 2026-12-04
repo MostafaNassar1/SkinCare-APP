@@ -134,7 +134,7 @@ void main() {
     await tester.ensureVisible(find.text('Log in'));
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Log in arrives'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 
   testWidgets('welcome fits a small phone (360 x 640) without overflowing', (

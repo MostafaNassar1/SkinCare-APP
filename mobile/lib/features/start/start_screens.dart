@@ -6,6 +6,7 @@ import '../../core/router/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_images.dart';
 import '../../core/widgets/app_logo.dart';
+import '../../core/widgets/google_mark.dart';
 
 /// Screen 1 (deck v2): shown while the saved login is read and, once signed in, the skin profile
 /// is checked. Real leaf shadows, lightened so the logo and text stay clear.
@@ -138,7 +139,7 @@ class WelcomeScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                            icon: const _GoogleMark(),
+                            icon: const GoogleMark(),
                             label: const Text('Continue with Google'),
                           ),
                           const SizedBox(height: 8),
@@ -188,52 +189,6 @@ class WelcomeScreen extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A plain "G" until Step 5 adds Google sign-in (with Google's own button rules).
-class _GoogleMark extends StatelessWidget {
-  const _GoogleMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 22,
-      height: 22,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF3D6FD9), width: 2),
-      ),
-      child: const Text(
-        'G',
-        style: TextStyle(
-          color: Color(0xFF3D6FD9),
-          fontWeight: FontWeight.w800,
-          fontSize: 12,
-        ),
-      ),
-    );
-  }
-}
-
-/// Until Part 4.3 builds the account screens.
-class AuthPlaceholderScreen extends StatelessWidget {
-  const AuthPlaceholderScreen({super.key, required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: Center(
-        child: Text(
-          '$title arrives in Part 4.3.',
-          style: Theme.of(context).textTheme.titleLarge,
         ),
       ),
     );

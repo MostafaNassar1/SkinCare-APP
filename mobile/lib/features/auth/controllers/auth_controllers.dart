@@ -18,10 +18,14 @@ class PendingAccount {
     required this.password,
     required this.resendIn,
     this.notice,
+    this.codeExpiresIn,
   });
 
   final String email;
   final String password;
+
+  /// How long the emailed code works (unknown when no new code could be sent).
+  final Duration? codeExpiresIn;
 
   /// "Resend code" stays off for this long.
   final Duration resendIn;
@@ -35,6 +39,10 @@ class PendingAccount {
 class RegisterController extends Notifier<AuthFormState> {
   @override
   AuthFormState build() => const AuthFormState();
+
+  void edited(String field) {
+    if (state.hasErrors) state = state.edited(field);
+  }
 
   /// The account to verify, or null (the state then holds the messages).
   Future<PendingAccount?> submit({
@@ -69,6 +77,7 @@ class RegisterController extends Notifier<AuthFormState> {
         password: password,
         resendIn: sent.resendAvailableIn,
         notice: sent.message,
+        codeExpiresIn: sent.codeExpiresIn,
       );
     } on ApiException catch (failure) {
       if (ref.mounted) state = formErrorFor(failure);
@@ -107,6 +116,10 @@ class LoginFailed extends LoginResult {
 class LoginController extends Notifier<AuthFormState> {
   @override
   AuthFormState build() => const AuthFormState();
+
+  void edited(String field) {
+    if (state.hasErrors) state = state.edited(field);
+  }
 
   Future<LoginResult> submit({
     required String email,
@@ -154,6 +167,7 @@ class LoginController extends Notifier<AuthFormState> {
         password: password,
         resendIn: sent.resendAvailableIn,
         notice: 'Please verify your email first. ${sent.message}',
+        codeExpiresIn: sent.codeExpiresIn,
       );
     } on ApiException catch (failure) {
       final wait = failure.detail('retry_after');
@@ -228,6 +242,12 @@ class VerifyEmailController extends Notifier<CodeState> {
   VerifyEmailController(this.account);
 
   final PendingAccount account;
+
+  void edited(String field) {
+    if (state.form.hasErrors) {
+      state = state.copyWith(form: state.form.edited(field));
+    }
+  }
 
   @override
   CodeState build() => CodeState(
@@ -312,6 +332,10 @@ class ForgotPasswordController extends Notifier<AuthFormState> {
   @override
   AuthFormState build() => const AuthFormState();
 
+  void edited(String field) {
+    if (state.hasErrors) state = state.edited(field);
+  }
+
   /// The email to reset (trimmed), or null. The answer is the same whether or not the email has
   /// an account, so the next screen never says "account not found".
   Future<String?> submit(String email) async {
@@ -349,6 +373,12 @@ class ResetPasswordController extends Notifier<CodeState> {
   ResetPasswordController(this.email);
 
   final String email;
+
+  void edited(String field) {
+    if (state.form.hasErrors) {
+      state = state.copyWith(form: state.form.edited(field));
+    }
+  }
 
   @override
   CodeState build() => CodeState(
