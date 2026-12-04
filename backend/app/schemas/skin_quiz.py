@@ -27,6 +27,24 @@ class SkinQuizAnswers(BaseModel):
     answers: dict[str, str] = Field(max_length=50)
 
 
+class FoundConcernOut(BaseModel):
+    name: str  # stable code, e.g. "redness"
+    display_name: str  # shown in the app, e.g. "Redness"
+    severity: Literal[SEVERITIES]
+
+
+class SkinSummaryOut(BaseModel):
+    """The result in words, for the "Your skin profile" screen: the app hard-codes no text."""
+
+    skin_type_label: str  # e.g. "Oily"
+    skin_type_description: str
+    skin_tone_label: str  # e.g. "Type 3"
+    skin_tone_description: str  # what the Fitzpatrick type is and why it is asked
+    concerns: list[FoundConcernOut]  # the visible concerns the quiz found, most severe first
+    dermatologist_message: str | None  # a severe concern: show the referral
+    changing_spot_warning: str | None  # a changing spot was reported: show it first
+
+
 class SkinQuizResultOut(BaseModel):
     skin_type: Literal[SKIN_TYPES]
     fitzpatrick_scale: int
@@ -39,3 +57,4 @@ class SkinQuizResultOut(BaseModel):
     # shown for transparency: how the skin type was reached
     oil_score: int
     dry_score: int
+    summary: SkinSummaryOut

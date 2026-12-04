@@ -662,3 +662,32 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     refused (409). **Open item:** `/auth/google` took 6-11 s on the dev laptop (server-side;
     key download measured 0.06-0.66 s, so the cause is not found; student's decision 2026-12-04: re-check on the
     real phone + hosted server in Phase 6). 145 Flutter tests.
+    PR #27 squash-merged 2026-12-04, tag `phase4-step5`.
+  - Step 6 (onboarding, branch `mostafa/feature/phase4-step6-onboarding`): 6.1 backend: `POST /me/skin-quiz` also returns
+    `summary` (`services/skin_summary_service.py`: skin type label + description, skin tone "Type N" + why it is asked,
+    the quiz's concerns with database display names, most severe first, `dermatologist_message` when one is severe,
+    `changing_spot_warning`), so the app hard-codes no result text (texts to be checked by the student).
+    6.1 app: `features/onboarding/data/onboarding_repository.dart` (quiz, result, ingredients, allergies; a wrong-shaped
+    answer = `unexpected_response`) + `controllers/onboarding_controllers.dart` (`SkinQuizController`: one question at a
+    time, back keeps answers, sends all at the end; 422 `validation_error` = questions changed: reload, keep what fits,
+    go to the first missing one; `AllergiesController`: two groups, saved list pre-ticked, whole list saved at once,
+    notes max 1,000; `OnboardingFinisher.finish()` → `ProfileGate.quizCompleted()`). Router: every `/onboarding/...`
+    page belongs to onboarding (`/onboarding/result`, `/onboarding/allergies`). Known: the app closed after the quiz
+    is sent but before the allergies opens on the tabs next time (allergies editable in the profile, Step 7).
+    160 Flutter tests (5 deliberate breaks caught).
+    6.2 screens 8-11 in `features/onboarding/screens/onboarding_screens.dart`: `SkinQuizScreen` (/onboarding: progress
+    "N of M", answer cards, Back / Next / "See my result", Android back = previous question, "Log out" on the first
+    question), `SkinResultScreen` (/onboarding/result: skin type + tone cards, "What the quiz noticed" with LevelTag;
+    changing-spot / dermatologist alerts first and then NO photo; back allowed to change answers = resent), `AllergiesScreen`
+    (/onboarding/allergies, reusable with `onSaved` for Step 7: chips in two groups, first 6 actives + "Show all", a
+    ticked one never hidden, notes say honestly that only ticked ingredients filter products), `OnboardingReadyScreen`
+    (/onboarding/ready: forecast + reminders explained, NO Android permission prompt: asked when first used, the student's
+    decision 2026-12-04; Continue = `finish()`). No per-question topic tag (the server sends none). Theme fix: Material 3
+    chips ignore `secondaryLabelStyle`, so a ticked chip had dark text on teal; `labelStyle` colour now depends on the
+    selected state (tested). 168 Flutter tests (5 more deliberate breaks caught).
+    6.3 real run (2026-12-04, temporary copy `skincare_app_run63`, console emails, dropped after): new email account →
+    code → the real 11-question quiz v3 (Android back = previous question) → result in the server's words → real
+    ingredient list (9 allergens + "Show all 17") → 2 ticked + a note → forecast screen → Today; DB had all 11 answers
+    (version 3), the 2 allergies and the note; restart → refresh + profile → Today directly; 0 server errors. Emulator
+    note: Google Password Manager / "Use strong password?" sheets pop up on the sign-up fields (autofill hints): close
+    them, never save to the student's account.

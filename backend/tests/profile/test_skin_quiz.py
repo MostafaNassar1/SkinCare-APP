@@ -291,3 +291,62 @@ def test_older_answers_give_none_of_the_v3_results():
         assert quiz.dark_spots_from_saved(saved) is None
         assert quiz.severe_acne_from_saved(saved) is False
         assert quiz.changing_spot_from_saved(saved) is False
+
+
+# ---------- The result in words (Phase 4 Step 6: the app hard-codes no text) ----------
+
+
+def test_summary_of_a_normal_skin(client: TestClient, user_headers):
+    summary = submit(client, user_headers).json()["summary"]
+
+    assert summary["skin_type_label"] == "Normal"
+    assert summary["skin_type_description"]
+    assert summary["skin_tone_label"] == "Type 3"
+    assert "Fitzpatrick" in summary["skin_tone_description"]
+    assert summary["concerns"] == []
+    assert summary["dermatologist_message"] is None
+    assert summary["changing_spot_warning"] is None
+
+
+def test_summary_lists_the_concerns_found_most_severe_first(client: TestClient, user_headers):
+    summary = submit(
+        client,
+        user_headers,
+        after_washing="all_shiny",
+        midday_shine="everywhere",
+        redness="often",  # moderate
+        dark_patches="few",  # mild
+    ).json()["summary"]
+
+    assert summary["skin_type_label"] == "Oily"
+    assert summary["concerns"] == [
+        {"name": "redness", "display_name": "Redness", "severity": "moderate"},
+        {"name": "dark_spots", "display_name": "Dark spots", "severity": "mild"},
+        {"name": "oiliness", "display_name": "Oiliness", "severity": "mild"},
+    ]
+    assert summary["dermatologist_message"] is None
+
+
+def test_summary_of_severe_acne_refers_to_a_dermatologist(client: TestClient, user_headers):
+    summary = submit(client, user_headers, severe_acne="yes").json()["summary"]
+
+    assert summary["concerns"][0] == {"name": "acne", "display_name": "Acne", "severity": "severe"}
+    assert "dermatologist" in summary["dermatologist_message"]
+
+
+def test_summary_of_a_changing_spot_warns_first(client: TestClient, user_headers):
+    summary = submit(client, user_headers, changing_spot="yes").json()["summary"]
+
+    assert "dermatologist" in summary["changing_spot_warning"]
+    assert summary["dermatologist_message"] is None  # no severe concern: one message is enough
+
+
+def test_every_skin_type_has_words():
+    from app.models.choices import SKIN_TYPES
+    from app.services.skin_summary_service import SKIN_TYPES as WORDS
+
+    assert set(WORDS) == set(SKIN_TYPES)
+    for label, description in WORDS.values():
+        assert label and description
+        for banned in ("disease", "diagnos", "cure", "healthy skin"):
+            assert banned not in description.lower()

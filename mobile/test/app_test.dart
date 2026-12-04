@@ -6,10 +6,11 @@ import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/network/backend_status.dart';
 import 'package:skincare/core/providers.dart';
-import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/core/theme/app_theme.dart';
 import 'package:skincare/core/widgets/app_logo.dart';
+import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/dev/connection_screen.dart';
+import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import 'support/fake_backend.dart';
 import 'support/fake_google.dart';
@@ -98,7 +99,7 @@ void main() {
         },
       );
 
-      expect(find.text('The skin quiz arrives in Step 6.'), findsOneWidget);
+      expect(find.byType(SkinQuizScreen), findsOneWidget);
       expect(find.text('Today'), findsNothing); // no tabs before the quiz
     });
   });
