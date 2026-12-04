@@ -195,18 +195,20 @@ class OnboardingRepository {
   );
 
   /// Replaces the whole allergy list (the screen is saved at once, never half).
-  Future<Allergies> saveAllergies(Set<int> ingredientIds, String? notes) async =>
-      _parse(
-        '/me/allergies',
-        await _api.put(
-          '/me/allergies',
-          body: {
-            'ingredient_ids': ingredientIds.toList()..sort(),
-            'other_allergies_notes': notes,
-          },
-        ),
-        Allergies.fromJson,
-      );
+  Future<Allergies> saveAllergies(
+    Set<int> ingredientIds,
+    String? notes,
+  ) async => _parse(
+    '/me/allergies',
+    await _api.put(
+      '/me/allergies',
+      body: {
+        'ingredient_ids': ingredientIds.toList()..sort(),
+        'other_allergies_notes': notes,
+      },
+    ),
+    Allergies.fromJson,
+  );
 
   /// A 200 answer that is not what the server promises: one clear error, never a crash.
   static T _parse<T>(String path, Json? json, T Function(Json) read) {

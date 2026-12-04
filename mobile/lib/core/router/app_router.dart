@@ -10,6 +10,7 @@ import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/dev/connection_screen.dart';
 import '../../features/dev/design_gallery_screen.dart';
+import '../../features/onboarding/screens/onboarding_screens.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/start/start_screens.dart';
 import '../auth/profile_gate.dart';
@@ -91,9 +92,24 @@ final routerProvider = Provider<GoRouter>((ref) {
           _ => const ForgotPasswordScreen(),
         },
       ),
+      // First-time setup: the quiz stays under the next screens (they share its answers).
       GoRoute(
         path: Routes.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        builder: (context, state) => const SkinQuizScreen(),
+      ),
+      GoRoute(
+        path: Routes.onboardingResult,
+        builder: (context, state) => const SkinResultScreen(),
+      ),
+      GoRoute(
+        path: Routes.onboardingAllergies,
+        builder: (context, state) => AllergiesScreen(
+          onSaved: (context) => context.push(Routes.onboardingReady),
+        ),
+      ),
+      GoRoute(
+        path: Routes.onboardingReady,
+        builder: (context, state) => const OnboardingReadyScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => MainShell(shell: shell),

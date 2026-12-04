@@ -133,7 +133,14 @@ ThemeData buildAppTheme() {
       backgroundColor: Colors.white,
       selectedColor: AppColors.teal,
       checkmarkColor: Colors.white,
-      labelStyle: text.labelMedium,
+      // Material 3 chips ignore secondaryLabelStyle: the selected (teal) chip needs white text
+      labelStyle: text.labelMedium!.copyWith(
+        color: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : AppColors.ink,
+        ),
+      ),
       secondaryLabelStyle: text.labelMedium!.copyWith(color: Colors.white),
       side: const BorderSide(color: AppColors.line, width: 1.5),
       shape: const StadiumBorder(),

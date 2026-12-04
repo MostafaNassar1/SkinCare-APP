@@ -9,6 +9,7 @@ import 'package:skincare/features/auth/screens/login_screen.dart';
 import 'package:skincare/features/auth/screens/password_reset_screens.dart';
 import 'package:skincare/features/auth/screens/register_screen.dart';
 import 'package:skincare/features/auth/screens/verify_email_screen.dart';
+import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
@@ -83,7 +84,7 @@ void main() {
 
     expect(backend.count('POST /auth/verify-email'), 1);
     expect(store.token, 'refresh-1');
-    expect(find.text('The skin quiz arrives in Step 6.'), findsOneWidget);
+    expect(find.byType(SkinQuizScreen), findsOneWidget);
   });
 
   testWidgets(

@@ -7,9 +7,11 @@ abstract final class Routes {
   static const welcome = '/welcome';
   static const onboarding = '/onboarding';
 
-  /// After the quiz is sent (Step 6): "Your skin profile", then the allergies.
+  /// After the quiz is sent (Step 6): "Your skin profile", the allergies, then the forecast and
+  /// reminders explained.
   static const onboardingResult = '/onboarding/result';
   static const onboardingAllergies = '/onboarding/allergies';
+  static const onboardingReady = '/onboarding/ready';
 
   /// Sign up, log in, codes and password reset live under /auth (Step 4).
   static const auth = '/auth';

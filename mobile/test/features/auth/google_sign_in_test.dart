@@ -4,6 +4,7 @@ import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/features/auth/controllers/auth_controllers.dart';
 import 'package:skincare/features/auth/data/auth_repository.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
+import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
@@ -171,7 +172,7 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
 
-      expect(find.text('The skin quiz arrives in Step 6.'), findsOneWidget);
+      expect(find.byType(SkinQuizScreen), findsOneWidget);
     });
 
     testWidgets('before the quiz, "Log out" goes back to welcome', (

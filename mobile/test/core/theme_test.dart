@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/theme/app_colors.dart';
 import 'package:skincare/core/theme/app_theme.dart';
@@ -114,5 +115,41 @@ void main() {
 
     expect(palette.warn, AppColors.warn);
     expect(palette.alertSoft, AppColors.alertSoft);
+  });
+
+  testWidgets('a ticked chip has white text on teal (readable), others ink', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: Row(
+            children: [
+              FilterChip(
+                label: const Text('On'),
+                selected: true,
+                onSelected: (_) {},
+              ),
+              FilterChip(
+                label: const Text('Off'),
+                selected: false,
+                onSelected: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    Color? colourOf(String label) => tester
+        .renderObject<RenderParagraph>(find.text(label))
+        .text
+        .style
+        ?.color;
+
+    expect(colourOf('On'), Colors.white);
+    expect(contrast(Colors.white, AppColors.teal), greaterThanOrEqualTo(4.5));
+    expect(colourOf('Off'), AppColors.ink);
   });
 }

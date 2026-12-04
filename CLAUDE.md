@@ -675,3 +675,13 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     page belongs to onboarding (`/onboarding/result`, `/onboarding/allergies`). Known: the app closed after the quiz
     is sent but before the allergies opens on the tabs next time (allergies editable in the profile, Step 7).
     160 Flutter tests (5 deliberate breaks caught).
+    6.2 screens 8-11 in `features/onboarding/screens/onboarding_screens.dart`: `SkinQuizScreen` (/onboarding: progress
+    "N of M", answer cards, Back / Next / "See my result", Android back = previous question, "Log out" on the first
+    question), `SkinResultScreen` (/onboarding/result: skin type + tone cards, "What the quiz noticed" with LevelTag;
+    changing-spot / dermatologist alerts first and then NO photo; back allowed to change answers = resent), `AllergiesScreen`
+    (/onboarding/allergies, reusable with `onSaved` for Step 7: chips in two groups, first 6 actives + "Show all", a
+    ticked one never hidden, notes say honestly that only ticked ingredients filter products), `OnboardingReadyScreen`
+    (/onboarding/ready: forecast + reminders explained, NO Android permission prompt: asked when first used, the student's
+    decision 2026-12-04; Continue = `finish()`). No per-question topic tag (the server sends none). Theme fix: Material 3
+    chips ignore `secondaryLabelStyle`, so a ticked chip had dark text on teal; `labelStyle` colour now depends on the
+    selected state (tested). 168 Flutter tests (5 more deliberate breaks caught).

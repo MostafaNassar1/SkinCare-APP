@@ -135,9 +135,10 @@ void main() {
       final h = await signedIn();
       h.backend.on('POST /me/skin-quiz', FakeAnswer(200, resultJson()));
 
-      final result = await h
-          .read(onboardingRepositoryProvider)
-          .submitQuiz({'after_washing': 'all_shiny', 'redness': 'often'});
+      final result = await h.read(onboardingRepositoryProvider).submitQuiz({
+        'after_washing': 'all_shiny',
+        'redness': 'often',
+      });
 
       expect(h.lastBody('POST /me/skin-quiz'), {
         'answers': {'after_washing': 'all_shiny', 'redness': 'often'},
@@ -271,59 +272,68 @@ void main() {
       expect(state().question!.id, 'after_washing');
     });
 
-    test('questions changed on the server: keep what fits, ask what is new', () async {
-      h.backend
-        ..on('GET /skin-quiz', FakeAnswer(200, quizJson()))
-        ..on('GET /skin-quiz', FakeAnswer(200, quizJson(withSun: false)))
-        ..on(
-          'POST /me/skin-quiz',
-          FakeAnswer(
-            422,
-            errorBody('validation_error', 'Invalid answers.', [
-              {'field': 'answers', 'message': 'Missing: severe_acne'},
-            ]),
-          ),
-        );
-      h.read(skinQuizControllerProvider);
-      await settle(() => !state().loading);
-      await answerAll();
+    test(
+      'questions changed on the server: keep what fits, ask what is new',
+      () async {
+        h.backend
+          ..on('GET /skin-quiz', FakeAnswer(200, quizJson()))
+          ..on('GET /skin-quiz', FakeAnswer(200, quizJson(withSun: false)))
+          ..on(
+            'POST /me/skin-quiz',
+            FakeAnswer(
+              422,
+              errorBody('validation_error', 'Invalid answers.', [
+                {'field': 'answers', 'message': 'Missing: severe_acne'},
+              ]),
+            ),
+          );
+        h.read(skinQuizControllerProvider);
+        await settle(() => !state().loading);
+        await answerAll();
 
-      expect(await quiz().submit(), isFalse);
+        expect(await quiz().submit(), isFalse);
 
-      expect(state().message, SkinQuizController.questionsUpdated);
-      expect(state().answers, {'after_washing': 'all_shiny', 'redness': 'often'});
-      expect(state().question!.id, 'severe_acne');
-      expect(state().busy, isFalse);
-      expect(state().result, isNull);
-    });
+        expect(state().message, SkinQuizController.questionsUpdated);
+        expect(state().answers, {
+          'after_washing': 'all_shiny',
+          'redness': 'often',
+        });
+        expect(state().question!.id, 'severe_acne');
+        expect(state().busy, isFalse);
+        expect(state().result, isNull);
+      },
+    );
 
-    test('a server failure: its message and request id; a double tap sends once', () async {
-      h.backend
-        ..on('GET /skin-quiz', FakeAnswer(200, quizJson()))
-        ..on(
-          'POST /me/skin-quiz',
-          FakeAnswer(
-            500,
-            errorBody('internal_error', 'Something went wrong.'),
-            const {'x-request-id': 'abcdef12-3456'},
-            const Duration(milliseconds: 20),
-          ),
-        );
-      h.read(skinQuizControllerProvider);
-      await settle(() => !state().loading);
-      await answerAll();
+    test(
+      'a server failure: its message and request id; a double tap sends once',
+      () async {
+        h.backend
+          ..on('GET /skin-quiz', FakeAnswer(200, quizJson()))
+          ..on(
+            'POST /me/skin-quiz',
+            FakeAnswer(
+              500,
+              errorBody('internal_error', 'Something went wrong.'),
+              const {'x-request-id': 'abcdef12-3456'},
+              const Duration(milliseconds: 20),
+            ),
+          );
+        h.read(skinQuizControllerProvider);
+        await settle(() => !state().loading);
+        await answerAll();
 
-      final sent = await Future.wait([quiz().submit(), quiz().submit()]);
+        final sent = await Future.wait([quiz().submit(), quiz().submit()]);
 
-      expect(sent, [false, false]);
-      expect(h.backend.count('POST /me/skin-quiz'), 1);
-      expect(state().message, 'Something went wrong.');
-      expect(state().requestId, 'abcdef12-3456');
-      expect(state().busy, isFalse);
+        expect(sent, [false, false]);
+        expect(h.backend.count('POST /me/skin-quiz'), 1);
+        expect(state().message, 'Something went wrong.');
+        expect(state().requestId, 'abcdef12-3456');
+        expect(state().busy, isFalse);
 
-      quiz().choose('type_1');
-      expect(state().message, isNull, reason: 'cleared by a new answer');
-    });
+        quiz().choose('type_1');
+        expect(state().message, isNull, reason: 'cleared by a new answer');
+      },
+    );
   });
 
   group('allergies', () {
