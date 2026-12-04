@@ -65,6 +65,18 @@ void main() {
         appRedirect(Routes.onboarding, signedIn, GateState.needsQuiz),
         isNull,
       );
+      // the screens after the quiz (result, allergies) are part of onboarding
+      for (final page in [Routes.onboardingResult, Routes.onboardingAllergies]) {
+        expect(
+          appRedirect(page, signedIn, GateState.needsQuiz),
+          isNull,
+          reason: page,
+        );
+      }
+      expect(
+        appRedirect('/onboardingx', signedIn, GateState.needsQuiz),
+        Routes.onboarding,
+      );
     });
 
     test('signed in and ready: the tabs, never back to welcome or login', () {
@@ -82,6 +94,10 @@ void main() {
       );
       expect(
         appRedirect(Routes.onboarding, signedIn, GateState.ready),
+        Routes.today,
+      );
+      expect(
+        appRedirect(Routes.onboardingAllergies, signedIn, GateState.ready),
         Routes.today,
       );
       for (final tab in Routes.tabs) {

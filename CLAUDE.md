@@ -667,3 +667,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `summary` (`services/skin_summary_service.py`: skin type label + description, skin tone "Type N" + why it is asked,
     the quiz's concerns with database display names, most severe first, `dermatologist_message` when one is severe,
     `changing_spot_warning`), so the app hard-codes no result text (texts to be checked by the student).
+    6.1 app: `features/onboarding/data/onboarding_repository.dart` (quiz, result, ingredients, allergies; a wrong-shaped
+    answer = `unexpected_response`) + `controllers/onboarding_controllers.dart` (`SkinQuizController`: one question at a
+    time, back keeps answers, sends all at the end; 422 `validation_error` = questions changed: reload, keep what fits,
+    go to the first missing one; `AllergiesController`: two groups, saved list pre-ticked, whole list saved at once,
+    notes max 1,000; `OnboardingFinisher.finish()` → `ProfileGate.quizCompleted()`). Router: every `/onboarding/...`
+    page belongs to onboarding (`/onboarding/result`, `/onboarding/allergies`). Known: the app closed after the quiz
+    is sent but before the allergies opens on the tabs next time (allergies editable in the profile, Step 7).
+    160 Flutter tests (5 deliberate breaks caught).

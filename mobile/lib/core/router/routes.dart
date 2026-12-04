@@ -7,6 +7,10 @@ abstract final class Routes {
   static const welcome = '/welcome';
   static const onboarding = '/onboarding';
 
+  /// After the quiz is sent (Step 6): "Your skin profile", then the allergies.
+  static const onboardingResult = '/onboarding/result';
+  static const onboardingAllergies = '/onboarding/allergies';
+
   /// Sign up, log in, codes and password reset live under /auth (Step 4).
   static const auth = '/auth';
   static const register = '/auth/register';
@@ -55,14 +59,18 @@ String? appRedirect(String location, SessionStatus session, GateState gate) {
     case GateState.loading:
       return location == Routes.splash ? null : Routes.splash;
     case GateState.needsQuiz:
-      return location == Routes.onboarding ? null : Routes.onboarding;
+      return _isOnboarding(location) ? null : Routes.onboarding;
     case GateState.ready:
       final outside =
           location == Routes.splash ||
           location == Routes.welcome ||
-          location == Routes.onboarding ||
+          _isOnboarding(location) ||
           location == Routes.auth ||
           location.startsWith('${Routes.auth}/');
       return outside ? Routes.today : null;
   }
 }
+
+bool _isOnboarding(String location) =>
+    location == Routes.onboarding ||
+    location.startsWith('${Routes.onboarding}/');
