@@ -41,6 +41,8 @@ void main() {
   ) async {
     await startApp(tester);
 
+    await tester.ensureVisible(find.text('Design gallery'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Design gallery'));
     await tester.pumpAndSettle();
 

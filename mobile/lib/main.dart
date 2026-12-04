@@ -6,10 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 
 void main() {
-  // the font's licence (SIL OFL 1.1) must travel with it: it appears on the licences page
+  // the fonts' licences (SIL OFL 1.1) must travel with them, and the photos are credited: all of
+  // them appear on the app's licences page
   LicenseRegistry.addLicense(() async* {
-    final text = await rootBundle.loadString('assets/fonts/OFL.txt');
-    yield LicenseEntryWithLineBreaks(['Figtree font'], text);
+    yield LicenseEntryWithLineBreaks([
+      'Figtree font',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Lora font',
+    ], await rootBundle.loadString('assets/fonts/Lora-OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Photos (Unsplash License)',
+    ], await rootBundle.loadString('assets/photos/CREDITS.md'));
   });
   runApp(const ProviderScope(child: SkinCareApp()));
 }

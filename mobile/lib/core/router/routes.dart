@@ -9,6 +9,8 @@ abstract final class Routes {
 
   /// Sign up, log in, codes and password reset live under /auth (Step 4).
   static const auth = '/auth';
+  static const register = '/auth/register';
+  static const login = '/auth/login';
 
   static const today = '/today';
   static const calendar = '/calendar';

@@ -245,9 +245,12 @@ ThemeData buildAppTheme() {
   );
 }
 
-/// Text sizes of the approved design (deck slide 5). All Figtree.
+/// Text sizes of the approved design. Body and labels in Figtree; the big titles in Lora, a serif
+/// (design v2, approved 2026-12-03): `headlineLarge` (welcome, splash) and `headlineMedium` (screen
+/// titles). Both fonts are bundled (SIL OFL), never fetched at runtime.
 abstract final class AppText {
   static const family = 'Figtree';
+  static const serif = 'Lora';
 }
 
 TextTheme appTextTheme() {
@@ -260,12 +263,18 @@ TextTheme appTextTheme() {
     letterSpacing: 0,
   );
   return TextTheme(
-    // screen title, e.g. "Create your account"
-    headlineMedium: style(
-      26,
+    // big serif title, e.g. "Your daily skin ritual" on the welcome screen
+    headlineLarge: style(
       32,
-      FontWeight.w800,
-    ).copyWith(letterSpacing: -0.3),
+      38,
+      FontWeight.w400,
+    ).copyWith(fontFamily: AppText.serif),
+    // screen title, e.g. "Create your account" (serif, design v2)
+    headlineMedium: style(
+      28,
+      34,
+      FontWeight.w400,
+    ).copyWith(fontFamily: AppText.serif),
     // section title, e.g. "Your skin profile"
     titleLarge: style(20, 26, FontWeight.w700),
     // card title, e.g. "Acne"

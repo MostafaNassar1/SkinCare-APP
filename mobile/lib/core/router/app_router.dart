@@ -56,6 +56,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const WelcomeScreen(),
       ),
       GoRoute(
+        path: Routes.register,
+        builder: (context, state) =>
+            const AuthPlaceholderScreen(title: 'Create your account'),
+      ),
+      GoRoute(
+        path: Routes.login,
+        builder: (context, state) =>
+            const AuthPlaceholderScreen(title: 'Log in'),
+      ),
+      GoRoute(
         path: Routes.onboarding,
         builder: (context, state) => const OnboardingScreen(),
       ),
