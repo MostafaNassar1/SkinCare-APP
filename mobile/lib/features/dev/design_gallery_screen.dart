@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/app_logo.dart';
+import '../../core/widgets/app_tab_bar.dart';
 import '../../core/widgets/app_tag.dart';
 import '../../core/widgets/code_input.dart';
 import '../../core/widgets/icon_circle.dart';
@@ -181,6 +183,16 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
               trailing: Icon(Icons.chevron_right_rounded),
             ),
           ),
+          label('Logo and bottom bar'),
+          const Row(
+            children: [
+              AppLogo(size: 56),
+              SizedBox(width: 16),
+              AppLogo(size: 32),
+            ],
+          ),
+          const SizedBox(height: 28),
+          AppTabBar(currentIndex: 0, onTap: (_) {}),
           label('Feedback'),
           const LinearProgressIndicator(value: 0.45),
           const SizedBox(height: 12),

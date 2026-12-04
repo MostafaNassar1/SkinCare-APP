@@ -1,8 +1,16 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/app.dart';
+import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/network/backend_status.dart';
+import 'package:skincare/core/providers.dart';
+import 'package:skincare/core/theme/app_theme.dart';
+import 'package:skincare/core/widgets/app_logo.dart';
+import 'package:skincare/features/dev/connection_screen.dart';
+
+import 'support/fake_backend.dart';
 
 class ScriptedChecker extends BackendStatusChecker {
   ScriptedChecker(this.answers) : super(Dio());
@@ -13,30 +21,128 @@ class ScriptedChecker extends BackendStatusChecker {
   Future<BackendStatus> check() async => answers.removeAt(0);
 }
 
-void main() {
-  testWidgets('shows that the backend is reachable', (tester) async {
-    await tester.pumpWidget(
-      SkinCareApp(checker: ScriptedChecker([BackendStatus.connected])),
+/// The whole app on a fake backend, with a saved login or none.
+Future<FakeBackend> startApp(
+  WidgetTester tester, {
+  String? savedLogin,
+  Map<String, Object?>? profile,
+}) async {
+  final backend = FakeBackend()
+    ..on(
+      'POST /auth/refresh',
+      const FakeAnswer(200, {
+        'access_token': 'a2',
+        'refresh_token': 'r2',
+        'token_type': 'bearer',
+        'expires_in': 900,
+      }),
     );
-    await tester.pumpAndSettle();
+  if (profile != null) backend.on('GET /me/profile', FakeAnswer(200, profile));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        tokenStoreProvider.overrideWithValue(MemoryTokenStore(savedLogin)),
+        httpAdapterProvider.overrideWithValue(backend),
+      ],
+      child: const SkinCareApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return backend;
+}
 
-    expect(find.text('Connected to the backend'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+const readyProfile = {
+  'id': 1,
+  'skin': {'skin_quiz_up_to_date': true},
+};
+
+void main() {
+  group('first screen', () {
+    testWidgets('no saved login: the welcome screen', (tester) async {
+      await startApp(tester);
+
+      expect(find.text('Sign up and log in arrive in Step 4.'), findsOneWidget);
+      expect(find.byType(AppLogo), findsOneWidget);
+    });
+
+    testWidgets('a saved login and an up-to-date quiz: the Today tab', (
+      tester,
+    ) async {
+      final backend = await startApp(
+        tester,
+        savedLogin: 'r1',
+        profile: readyProfile,
+      );
+
+      expect(find.text('Built in Phase 5.'), findsOneWidget);
+      expect(
+        backend.count('POST /auth/refresh'),
+        1,
+      ); // a fresh access token first
+      expect(backend.seen.last.headers['Authorization'], 'Bearer a2');
+    });
+
+    testWidgets('a saved login but the quiz is out of date: the quiz', (
+      tester,
+    ) async {
+      await startApp(
+        tester,
+        savedLogin: 'r1',
+        profile: {
+          'id': 1,
+          'skin': {'skin_quiz_up_to_date': false},
+        },
+      );
+
+      expect(find.text('The skin quiz arrives in Step 6.'), findsOneWidget);
+      expect(find.text('Today'), findsNothing); // no tabs before the quiz
+    });
   });
 
-  testWidgets('explains what to check, and tries again', (tester) async {
-    final checker = ScriptedChecker([
-      BackendStatus.unreachable,
-      BackendStatus.connected,
-    ]);
-    await tester.pumpWidget(SkinCareApp(checker: checker));
+  testWidgets('the tabs: Scan in the centre, Profile, and logging out', (
+    tester,
+  ) async {
+    await startApp(tester, savedLogin: 'r1', profile: readyProfile);
+
+    await tester.tap(find.bySemanticsLabel('Scan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Built in Phase 6.'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Cannot reach the backend'), findsOneWidget);
+    expect(find.text('Sign up and log in arrive in Step 4.'), findsOneWidget);
+  });
 
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
+  group('connection check (debug)', () {
+    Widget screen(List<BackendStatus> answers) => MaterialApp(
+      theme: buildAppTheme(),
+      home: ConnectionScreen(
+        checker: ScriptedChecker(answers),
+        baseUrl: 'http://127.0.0.1:8000',
+      ),
+    );
 
-    expect(find.text('Connected to the backend'), findsOneWidget);
+    testWidgets('shows that the backend is reachable', (tester) async {
+      await tester.pumpWidget(screen([BackendStatus.connected]));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Connected to the backend'), findsOneWidget);
+    });
+
+    testWidgets('explains what to check, and tries again', (tester) async {
+      await tester.pumpWidget(
+        screen([BackendStatus.unreachable, BackendStatus.connected]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Cannot reach the backend'), findsOneWidget);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Connected to the backend'), findsOneWidget);
+    });
   });
 }

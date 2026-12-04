@@ -1,0 +1,101 @@
+import 'package:dio/dio.dart';
+
+import 'api_exception.dart';
+
+typedef Json = Map<String, dynamic>;
+
+/// The only way the app talks to the backend. Every failure comes out as an [ApiException];
+/// login tokens are added by an interceptor on [dio] (Part 3.2).
+class ApiClient {
+  ApiClient(this.dio);
+
+  final Dio dio;
+
+  Future<Json> getMap(String path, {Map<String, Object?>? query}) async =>
+      _asMap(await send('GET', path, query: query), path);
+
+  Future<List<Object?>> getList(
+    String path, {
+    Map<String, Object?>? query,
+  }) async {
+    final data = await send('GET', path, query: query);
+    if (data is List) return data.cast<Object?>();
+    throw _unexpected(path);
+  }
+
+  /// POST, PUT, PATCH and DELETE return the answer's JSON object, or null for an empty answer
+  /// (204 No Content).
+  Future<Json?> post(
+    String path, {
+    Object? body,
+    Map<String, Object?>? query,
+  }) async =>
+      _asMapOrNull(await send('POST', path, body: body, query: query), path);
+
+  Future<Json?> put(String path, {Object? body}) async =>
+      _asMapOrNull(await send('PUT', path, body: body), path);
+
+  Future<Json?> patch(String path, {Object? body}) async =>
+      _asMapOrNull(await send('PATCH', path, body: body), path);
+
+  Future<Json?> delete(String path, {Object? body}) async =>
+      _asMapOrNull(await send('DELETE', path, body: body), path);
+
+  /// Any request; the decoded answer (Map, List, String) or null when it is empty.
+  Future<Object?> send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, Object?>? query,
+    Options? options,
+  }) async {
+    try {
+      final response = await dio.request<Object?>(
+        path,
+        data: body,
+        queryParameters: query == null ? null : _withoutNulls(query),
+        options: (options ?? Options()).copyWith(method: method),
+      );
+      final data = response.data;
+      return data is String && data.isEmpty ? null : data;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  // optional query values that are null are left out instead of being sent as "null"
+  static Map<String, Object> _withoutNulls(Map<String, Object?> query) => {
+    for (final MapEntry(:key, :value) in query.entries) key: ?value,
+  };
+
+  static Json _asMap(Object? data, String path) {
+    if (data is Json) return data;
+    throw _unexpected(path);
+  }
+
+  static Json? _asMapOrNull(Object? data, String path) {
+    if (data == null || data is Json) return data as Json?;
+    throw _unexpected(path);
+  }
+
+  static ApiException _unexpected(String path) => const ApiException(
+    code: ApiException.unexpectedResponse,
+    message: 'Something went wrong. Please try again.',
+  );
+}
+
+/// The Dio every ApiClient uses: JSON both ways, timeouts that fit a phone network.
+Dio createDio(String baseUrl) => Dio(
+  BaseOptions(
+    baseUrl: baseUrl,
+    connectTimeout: const Duration(seconds: 10),
+    // a face scan can take ~20 s on the laptop when two arrive together; the scan call raises it
+    receiveTimeout: const Duration(seconds: 30),
+    sendTimeout: const Duration(seconds: 30),
+    contentType: Headers.jsonContentType,
+    responseType: ResponseType.json,
+    headers: {'Accept': 'application/json'},
+    // errors are read from the answer (status >= 400 still raises, with the answer attached)
+    validateStatus: (status) => status != null && status < 400,
+  ),
+);

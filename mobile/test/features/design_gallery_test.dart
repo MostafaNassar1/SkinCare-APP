@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:skincare/app.dart';
-import 'package:skincare/core/network/backend_status.dart';
 import 'package:skincare/core/theme/app_theme.dart';
 import 'package:skincare/features/dev/design_gallery_screen.dart';
 
-import '../app_test.dart' show ScriptedChecker;
+import '../app_test.dart' show startApp;
 
 void main() {
   testWidgets(
@@ -38,13 +36,10 @@ void main() {
     },
   );
 
-  testWidgets('the gallery opens from the connection screen in debug builds', (
+  testWidgets('the gallery opens from the welcome screen in debug builds', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      SkinCareApp(checker: ScriptedChecker([BackendStatus.connected])),
-    );
-    await tester.pumpAndSettle();
+    await startApp(tester);
 
     await tester.tap(find.text('Design gallery'));
     await tester.pumpAndSettle();

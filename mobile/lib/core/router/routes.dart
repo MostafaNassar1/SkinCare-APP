@@ -1,0 +1,63 @@
+import '../auth/profile_gate.dart';
+import '../auth/session_manager.dart';
+
+/// Every path of the app in one place.
+abstract final class Routes {
+  static const splash = '/splash';
+  static const welcome = '/welcome';
+  static const onboarding = '/onboarding';
+
+  /// Sign up, log in, codes and password reset live under /auth (Step 4).
+  static const auth = '/auth';
+
+  static const today = '/today';
+  static const calendar = '/calendar';
+  static const scan = '/scan';
+  static const map = '/map';
+  static const profile = '/profile';
+
+  /// Debug builds only.
+  static const devGallery = '/dev/gallery';
+  static const devConnection = '/dev/connection';
+
+  static const tabs = [today, calendar, scan, map, profile];
+}
+
+/// Where the app must be, given the login and the skin profile; null = stay where it is.
+///
+/// - reading the saved login (and, once signed in, the skin profile): the splash screen;
+/// - signed out: the welcome screen, or a sign-up / login screen under /auth;
+/// - signed in without an up-to-date skin quiz: the quiz (onboarding);
+/// - signed in and ready: the tabs (Today first), never the welcome or login screens again.
+/// Debug pages (/dev) are reachable in every state.
+String? appRedirect(String location, SessionStatus session, GateState gate) {
+  if (location.startsWith('/dev/')) return null;
+  if (session == SessionStatus.unknown) {
+    return location == Routes.splash ? null : Routes.splash;
+  }
+
+  if (session == SessionStatus.signedOut) {
+    final public =
+        location == Routes.welcome ||
+        location == Routes.auth ||
+        location.startsWith('${Routes.auth}/');
+    return public ? null : Routes.welcome;
+  }
+
+  // signed in
+  switch (gate) {
+    case GateState.idle:
+    case GateState.loading:
+      return location == Routes.splash ? null : Routes.splash;
+    case GateState.needsQuiz:
+      return location == Routes.onboarding ? null : Routes.onboarding;
+    case GateState.ready:
+      final outside =
+          location == Routes.splash ||
+          location == Routes.welcome ||
+          location == Routes.onboarding ||
+          location == Routes.auth ||
+          location.startsWith('${Routes.auth}/');
+      return outside ? Routes.today : null;
+  }
+}
