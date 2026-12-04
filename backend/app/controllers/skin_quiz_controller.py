@@ -6,13 +6,20 @@ from app.core.exceptions import AppError
 from app.models import User
 from app.repositories import user_repository
 from app.schemas.skin_quiz import (
+    FoundConcernOut,
     QuizOptionOut,
     QuizQuestionOut,
     SkinQuizAnswers,
     SkinQuizOut,
     SkinQuizResultOut,
+    SkinSummaryOut,
 )
-from app.services import referral_service, routine_safety_service, skin_quiz_service
+from app.services import (
+    referral_service,
+    routine_safety_service,
+    skin_quiz_service,
+    skin_summary_service,
+)
 
 
 def get_quiz() -> SkinQuizOut:
@@ -64,4 +71,20 @@ def submit_answers(db: Session, user: User, data: SkinQuizAnswers) -> SkinQuizRe
         completed_at=profile.skin_quiz_completed_at,
         oil_score=result.oil_score,
         dry_score=result.dry_score,
+        summary=_summary_out(skin_summary_service.summarize(db, user)),
+    )
+
+
+def _summary_out(summary: skin_summary_service.SkinSummary) -> SkinSummaryOut:
+    return SkinSummaryOut(
+        skin_type_label=summary.skin_type_label,
+        skin_type_description=summary.skin_type_description,
+        skin_tone_label=summary.skin_tone_label,
+        skin_tone_description=summary.skin_tone_description,
+        concerns=[
+            FoundConcernOut(name=c.name, display_name=c.display_name, severity=c.severity)
+            for c in summary.concerns
+        ],
+        dermatologist_message=summary.dermatologist_message,
+        changing_spot_warning=summary.changing_spot_warning,
     )

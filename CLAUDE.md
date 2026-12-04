@@ -662,3 +662,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     refused (409). **Open item:** `/auth/google` took 6-11 s on the dev laptop (server-side;
     key download measured 0.06-0.66 s, so the cause is not found; student's decision 2026-12-04: re-check on the
     real phone + hosted server in Phase 6). 145 Flutter tests.
+    PR #27 squash-merged 2026-12-04, tag `phase4-step5`.
+  - Step 6 (onboarding, branch `mostafa/feature/phase4-step6-onboarding`): 6.1 backend: `POST /me/skin-quiz` also returns
+    `summary` (`services/skin_summary_service.py`: skin type label + description, skin tone "Type N" + why it is asked,
+    the quiz's concerns with database display names, most severe first, `dermatologist_message` when one is severe,
+    `changing_spot_warning`), so the app hard-codes no result text (texts to be checked by the student).
