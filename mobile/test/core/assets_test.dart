@@ -1,9 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/theme/app_images.dart';
+import 'package:skincare/core/widgets/google_mark.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test("Google's G is bundled, with where it came from", () async {
+    final data = await rootBundle.load(GoogleMark.asset);
+    expect(data.lengthInBytes, greaterThan(1000));
+    final readme = File('assets/brand/README.md').readAsStringSync();
+    expect(readme, contains('google_g.png'));
+    expect(readme, contains('signin-assets.zip'));
+  });
 
   test('every photo the app uses is bundled', () async {
     for (final path in AppImages.all) {

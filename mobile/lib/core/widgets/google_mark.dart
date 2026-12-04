@@ -1,31 +1,23 @@
 import 'package:flutter/material.dart';
 
-/// A plain "G" until Step 5 adds Google sign-in (with Google's own button rules).
+/// Google's official "G" (assets/brand/README.md): used only inside the "Continue with Google"
+/// button, unchanged and at its own proportions, as Google's branding guidelines require.
 class GoogleMark extends StatelessWidget {
-  const GoogleMark({super.key});
+  const GoogleMark({super.key, this.size = 20});
+
+  static const asset = 'assets/brand/google_g.png';
+
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     // decoration: the button's own text says "Continue with Google"
-    return ExcludeSemantics(child: _mark());
-  }
-
-  Widget _mark() {
-    return Container(
-      width: 22,
-      height: 22,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF3D6FD9), width: 2),
-      ),
-      child: const Text(
-        'G',
-        style: TextStyle(
-          color: Color(0xFF3D6FD9),
-          fontWeight: FontWeight.w800,
-          fontSize: 12,
-        ),
+    return ExcludeSemantics(
+      child: Image.asset(
+        asset,
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }

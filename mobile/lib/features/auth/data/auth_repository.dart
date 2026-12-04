@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/session_manager.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
+import 'google_account_picker.dart';
 
 /// The backend's answer when a 6-digit code was emailed (sign-up, "Resend code").
 class CodeSent {
@@ -35,10 +36,11 @@ class CodeSent {
 ///
 /// All of them are PUBLIC requests: they never carry or renew the login (see AuthInterceptor).
 class AuthRepository {
-  AuthRepository(this._api, this._session);
+  AuthRepository(this._api, this._session, this._google);
 
   final ApiClient _api;
   final SessionManager _session;
+  final GoogleAccountPicker _google;
 
   /// Creates an UNVERIFIED account and emails a code. No login yet.
   Future<CodeSent> register({
@@ -107,6 +109,8 @@ class AuthRepository {
   Future<void> logout() async {
     final refreshToken = _session.refreshTokenForLogout;
     await _session.signOutLocally();
+    // so "Continue with Google" shows the account sheet again (another account may be chosen)
+    await _google.signOut();
     if (refreshToken == null) return;
     try {
       await _api.post(
@@ -119,6 +123,19 @@ class AuthRepository {
     }
   }
 
+  /// "Continue with Google": Google's ID token → logged in (new account, existing account, or a
+  /// password account linked: the backend decides, see google_auth_controller.py). Returns
+  /// whether the account is new to the app. Throws ApiException like the other calls.
+  Future<bool> google(String idToken) async {
+    final answer = await _api.post(
+      '/auth/google',
+      body: {'id_token': idToken},
+      public: true,
+    );
+    await _session.signIn(TokenPair.fromJson(answer!));
+    return answer['is_new_user'] == true;
+  }
+
   Future<void> _signInWith(String path, Json body) async {
     final answer = await _api.post(path, body: body, public: true);
     // the refresh token is saved on the phone before the app uses the login
@@ -127,6 +144,9 @@ class AuthRepository {
 }
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) =>
-      AuthRepository(ref.watch(apiClientProvider), ref.watch(sessionProvider)),
+  (ref) => AuthRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(sessionProvider),
+    ref.watch(googleAccountPickerProvider),
+  ),
 );

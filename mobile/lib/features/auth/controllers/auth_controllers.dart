@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/auth_repository.dart';
+import '../data/google_account_picker.dart';
 import 'auth_form.dart';
 
 /// The controllers of the account screens: they check the form, call [AuthRepository], and turn
@@ -439,4 +440,63 @@ class ResetPasswordController extends Notifier<CodeState> {
 final resetPasswordControllerProvider = NotifierProvider.autoDispose
     .family<ResetPasswordController, CodeState, String>(
       ResetPasswordController.new,
+    );
+
+// ---------------------------------------------------------------- continue with Google
+
+class GoogleSignInController extends Notifier<AuthFormState> {
+  @override
+  AuthFormState build() => const AuthFormState();
+
+  /// true = logged in (the router moves on: the quiz for a new account, else the tabs).
+  /// Closing Google's sheet is not an error: nothing is shown.
+  Future<bool> signIn() async {
+    if (state.busy) return false;
+    state = state.asBusy();
+    try {
+      final idToken = await ref.read(googleAccountPickerProvider).pickIdToken();
+      if (idToken == null) {
+        if (ref.mounted) state = const AuthFormState();
+        return false;
+      }
+      await ref.read(authRepositoryProvider).google(idToken);
+      if (ref.mounted) state = const AuthFormState();
+      return true;
+    } on GooglePickerException catch (failure) {
+      if (ref.mounted) state = AuthFormState(message: failure.message);
+      return false;
+    } on ApiException catch (failure) {
+      if (ref.mounted) state = googleErrorFor(failure);
+      return false;
+    }
+  }
+
+  /// The message has been shown (e.g. in a snack bar).
+  void dismiss() {
+    if (!state.busy) state = const AuthFormState();
+  }
+}
+
+/// The backend's Google answers (app/services/google_auth_service.py and
+/// controllers/google_auth_controller.py) in words for the user.
+AuthFormState googleErrorFor(ApiException failure) => switch (failure.code) {
+  'google_account_mismatch' => const AuthFormState(
+    message:
+        'This email is already linked to a different Google account. Use that '
+        'Google account, or log in with your email and password.',
+  ),
+  'google_email_not_verified' => const AuthFormState(
+    message:
+        "This Google account's email is not verified, so it can't be used here. "
+        'You can sign up with your email instead.',
+  ),
+  'invalid_google_token' => const AuthFormState(
+    message: 'Google sign-in failed. Please try again.',
+  ),
+  _ => formErrorFor(failure),
+};
+
+final googleSignInControllerProvider =
+    NotifierProvider.autoDispose<GoogleSignInController, AuthFormState>(
+      GoogleSignInController.new,
     );
