@@ -602,3 +602,22 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Serif titles = Lora (OFL, bundled); body Figtree. Cream #F6F1E9 for decoration. New screens: splash, routine
     saved, Skin tips (fixed general tips, text to be checked by the student), No scans yet, Today top + steps. App
     name stays "SkinCare" for now (renaming discussed 2026-12-03, no name chosen; the package id never changes).
+  - Step 3 (core, 2026-12-03/04, branch `mostafa/feature/phase4-step3-core`): `lib/core/network/` ApiClient
+    (getMap/getList/post/put/patch/delete/send) + ApiException (backend `code`/`message`/`details`/request id; app codes
+    network_unavailable / timeout / cancelled / insecure_connection / unexpected_response; `isConnectionProblem`;
+    HTML pages never shown). `lib/core/auth/`: TokenStore (SecureTokenStore = flutter_secure_storage, AES-GCM key in
+    the Android Keystore; MemoryTokenStore for tests), SessionManager (ChangeNotifier: refresh token saved BEFORE use,
+    access token in memory, renewed 30 s early, ONE shared refresh, a late refresh answer after a logout is thrown
+    away, signs out ONLY on `invalid_refresh_token` / `account_disabled`, `signOutLocally` works offline),
+    AuthInterceptor (Bearer token; 401 + code `unauthorized` → one refresh + one retry, reuses a token another request
+    already got; any other 401 such as invalid_credentials / invalid_google_token is just an answer). ProfileGate
+    (after sign-in GET /me/profile → `skin_quiz_up_to_date`; offline = let in). `lib/core/router/`: `appRedirect`
+    (unknown → /splash; signed out → /welcome or /auth/*; signed in: loading → /splash, needsQuiz → /onboarding,
+    ready → tabs, never back to /welcome or /auth; /dev/* always), go_router StatefulShellRoute with 5 tabs
+    (`AppTabBar`: Scan = raised centre circle). Riverpod providers in `lib/core/providers.dart` (tests override
+    `tokenStoreProvider` + `httpAdapterProvider`). Logo = `AppLogo` using `assets/logo/leaves.png` (the app icon's
+    leaves, redrawn at 829 px: identical to the icon). Placeholders: welcome (Step 4), onboarding (Step 6), tabs.
+    Debug pages /dev/connection, /dev/gallery. Tests: `test/support/fake_backend.dart` (scripted or `serve`d answers,
+    delays); session logic checked with 9 deliberate breaks (all caught). 75 Flutter tests. Emulator: scripted runs
+    use `-no-window`; for the student, `Desktop\Start Emulator (Pixel 9a).cmd` resets the window to fit a 1280x720
+    screen (the emulator rewrites `emulator-user.ini` on every exit, even read-only).
