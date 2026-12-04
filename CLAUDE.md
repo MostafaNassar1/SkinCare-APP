@@ -657,6 +657,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (`assets/brand/google_g.png` cut unchanged from Google's signin-assets.zip, source + rules in
     `assets/brand/README.md`); text font stays Figtree (guidelines suggest Google Sans). The quiz placeholder has
     "Log out". Real run with the student's Google account on a DB copy: new account (provider google, no password),
-    logout, sign in again = same account. **Open item:** `/auth/google` took 6-11 s on the dev laptop (server-side;
+    logout, sign in again = same account; then email sign-up with the SAME Gmail + code → Google sign-in LINKED it
+    (one account, password kept, google_sub set, no duplicate), password login still works, a registered email is
+    refused (409). **Open item:** `/auth/google` took 6-11 s on the dev laptop (server-side;
     key download measured 0.06-0.66 s, so the cause is not found; student's decision 2026-12-04: re-check on the
     real phone + hosted server in Phase 6). 145 Flutter tests.
