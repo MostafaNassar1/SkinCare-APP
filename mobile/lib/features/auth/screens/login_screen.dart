@@ -5,11 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/google_mark.dart';
 import '../../../core/widgets/tone.dart';
 import '../controllers/auth_controllers.dart';
 import '../controllers/auth_form.dart';
 import 'auth_widgets.dart';
+import '../widgets/google_sign_in_button.dart';
 
 /// What another screen may hand to the login screen (e.g. "already verified, log in").
 class LoginPrefill {
@@ -121,19 +121,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 20),
           const _OrDivider(),
           const SizedBox(height: 20),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.ink,
-              side: const BorderSide(color: AppColors.line, width: 1.5),
-            ),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Google sign-in arrives in Step 5.'),
-              ),
-            ),
-            icon: const GoogleMark(),
-            label: const Text('Continue with Google'),
-          ),
+          const GoogleSignInButton(),
         ],
         bottom: const [],
       ),

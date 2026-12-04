@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/providers.dart';
+import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/auth/screens/login_screen.dart';
 import 'package:skincare/features/auth/screens/password_reset_screens.dart';
 import 'package:skincare/features/auth/screens/register_screen.dart';
 import 'package:skincare/features/auth/screens/verify_email_screen.dart';
 
 import '../../support/fake_backend.dart';
+import '../../support/fake_google.dart';
 import 'auth_test_support.dart';
 
 /// The whole app, signed out, on a fake backend the test has already scripted.
@@ -17,13 +19,16 @@ Future<MemoryTokenStore> openApp(
   WidgetTester tester,
   FakeBackend backend, {
   DateTime Function()? clock,
+  FakeGooglePicker? google,
 }) async {
   final store = MemoryTokenStore();
+  google ??= FakeGooglePicker();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         tokenStoreProvider.overrideWithValue(store),
         httpAdapterProvider.overrideWithValue(backend),
+        googleAccountPickerProvider.overrideWithValue(google),
         if (clock != null) clockProvider.overrideWithValue(clock),
       ],
       child: const SkinCareApp(),

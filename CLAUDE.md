@@ -642,3 +642,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     laptop: use `-h 127.0.0.1` (localhost = ::1 is refused). 132 Flutter tests.
     **Privacy notice (the student's decision, 2026-12-04):** no "you accept the terms and privacy notice" line yet
     (none exists); written in Phase 6 with the scan consent, stating what each piece of data is used for.
+    PR #26 squash-merged 2026-12-04, tag `phase4-step4`.

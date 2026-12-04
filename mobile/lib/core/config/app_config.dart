@@ -9,6 +9,16 @@ class AppConfig {
 
   static const String _defaultBaseUrl = 'http://127.0.0.1:8000';
 
+  /// The backend's Google "Web" client ID (backend GOOGLE_CLIENT_IDS): Google writes it as the
+  /// audience of the ID tokens, which is what the backend checks. A client ID is public (it ships
+  /// inside every app that uses Google sign-in); only a client SECRET is private, and none is used.
+  /// The Android client (package + signing fingerprint) is registered in the same Google Cloud
+  /// project; nothing of it is needed here. Empty = the Google button explains it is not set up.
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '234927050582-sa712agtprbdgkjjhnmg1nss3cfeo059.apps.googleusercontent.com',
+  );
+
   static final String apiBaseUrl = checkBaseUrl(
     const String.fromEnvironment('API_BASE_URL', defaultValue: _defaultBaseUrl),
     isRelease: kReleaseMode,
