@@ -33,6 +33,11 @@ SKIN_TYPES = {
     ),
 }
 
+def skin_type_label(skin_type: str | None) -> str | None:
+    """The word the app shows for a skin type code ("combination" -> "Combination")."""
+    return SKIN_TYPES[skin_type][0] if skin_type in SKIN_TYPES else None
+
+
 SKIN_TONE_DESCRIPTION = (
     "Type {scale} of 6 on the Fitzpatrick scale, from how your skin reacts to the sun. It helps us "
     "check that the photo analysis works equally well for every skin tone."

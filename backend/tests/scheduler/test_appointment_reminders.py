@@ -139,3 +139,20 @@ def test_the_time_is_shown_in_the_users_time_zone(db: Session, app_user: User, h
     run_due(db, AT - timedelta(hours=1))
 
     assert saved(db, app_user)[0].message == "With Dr. Haddad at Test Hospital, today at 3:00 PM."
+
+
+def test_no_reminders_when_the_user_turned_them_off(
+    db: Session, client, app_user, user_headers, hospital
+):
+    """The "Appointment reminders" switch (migration 0019); routine reminders are not affected."""
+    client.patch("/me/reminders", headers=user_headers, json={"appointment_reminders": False})
+    add_appointment(db, app_user, hospital)
+
+    summary = run_due(db, AT - timedelta(hours=23, minutes=55))
+
+    assert summary.appointment_reminders == 0
+    assert saved(db, app_user) == []
+
+    # turned on again: the next reminder comes
+    client.patch("/me/reminders", headers=user_headers, json={"appointment_reminders": True})
+    assert run_due(db, AT - timedelta(hours=1, minutes=58)).appointment_reminders == 1

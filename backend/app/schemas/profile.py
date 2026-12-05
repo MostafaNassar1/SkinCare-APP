@@ -25,6 +25,7 @@ def age_on(birth: date, today: date) -> int:
 
 class SkinProfileOut(BaseModel):
     skin_type: Literal[SKIN_TYPES] | None  # set by the skin quiz
+    skin_type_label: str | None  # shown in the app, e.g. "Combination" (skin_summary_service)
     fitzpatrick_scale: int | None  # skin tone type 1-6, from the skin quiz
     skin_quiz_completed_at: datetime | None
     skin_quiz_up_to_date: bool  # False = never taken, or questions were added since: ask again

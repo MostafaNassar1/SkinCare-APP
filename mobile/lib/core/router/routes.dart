@@ -27,6 +27,16 @@ abstract final class Routes {
   static const map = '/map';
   static const profile = '/profile';
 
+  /// Opened from the Profile tab, full screen above the tabs (Step 7).
+  static const profileEdit = '/profile/edit';
+  static const profileReminders = '/profile/reminders';
+  static const profileAllergies = '/profile/allergies';
+  static const profileQuiz = '/profile/quiz';
+  static const profileQuizResult = '/profile/quiz/result';
+  static const profilePassword = '/profile/password';
+  static const profilePasswordNew = '/profile/password/new';
+  static const profileDelete = '/profile/delete';
+
   /// Debug builds only.
   static const devGallery = '/dev/gallery';
   static const devConnection = '/dev/connection';

@@ -266,7 +266,6 @@ void main() {
   );
 
   group('every onboarding screen fits a small phone (360 x 640)', () {
-
     testWidgets('quiz, result, allergies, forecast', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;

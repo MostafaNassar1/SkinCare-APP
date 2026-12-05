@@ -66,7 +66,10 @@ void main() {
         isNull,
       );
       // the screens after the quiz (result, allergies) are part of onboarding
-      for (final page in [Routes.onboardingResult, Routes.onboardingAllergies]) {
+      for (final page in [
+        Routes.onboardingResult,
+        Routes.onboardingAllergies,
+      ]) {
         expect(
           appRedirect(page, signedIn, GateState.needsQuiz),
           isNull,

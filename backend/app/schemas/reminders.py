@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, field_serializer, field_validator
 class RemindersOut(BaseModel):
     enabled: bool  # routine reminders
     daily_forecast: bool  # the 11:00 skin forecast push
+    appointment_reminders: bool  # 24 h and 2 h before a recorded appointment
     morning_time: time  # in the user's time zone
     evening_time: time
 
@@ -21,6 +22,7 @@ class RemindersUpdate(BaseModel):
 
     enabled: bool | None = None
     daily_forecast: bool | None = None
+    appointment_reminders: bool | None = None
     morning_time: time | None = None
     evening_time: time | None = None
 
@@ -33,7 +35,7 @@ class RemindersUpdate(BaseModel):
             raise ValueError("Send the local time without a time zone, e.g. 21:00")
         return value.replace(second=0, microsecond=0)
 
-    @field_validator("enabled", "daily_forecast")
+    @field_validator("enabled", "daily_forecast", "appointment_reminders")
     @classmethod
     def switch_not_empty(cls, value: bool | None) -> bool:
         if value is None:

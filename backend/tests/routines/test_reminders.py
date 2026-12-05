@@ -15,6 +15,7 @@ def test_default_reminders_are_8_am_and_9_pm(client: TestClient, user_headers):
     assert response.json() == {
         "enabled": True,
         "daily_forecast": True,
+        "appointment_reminders": True,
         "morning_time": "08:00",
         "evening_time": "21:00",
     }
@@ -29,12 +30,14 @@ def test_change_times_and_turn_off(client: TestClient, user_headers):
             "evening_time": "22:15:45",
             "enabled": False,
             "daily_forecast": False,
+            "appointment_reminders": False,
         },
     ).json()
 
     assert body == {
         "enabled": False,
         "daily_forecast": False,
+        "appointment_reminders": False,
         "morning_time": "07:30",
         "evening_time": "22:15",
     }
@@ -46,6 +49,7 @@ def test_only_sent_fields_change(client: TestClient, user_headers):
     assert body.json() == {
         "enabled": True,
         "daily_forecast": True,
+        "appointment_reminders": True,
         "morning_time": "08:00",
         "evening_time": "20:00",
     }
@@ -60,6 +64,7 @@ def test_only_sent_fields_change(client: TestClient, user_headers):
         {"morning_time": None},
         {"enabled": None},
         {"daily_forecast": None},
+        {"appointment_reminders": None},
         {"evening_time": "21:00+02:00"},  # time zone comes from the profile
         {"snooze": True},  # unknown field
     ],

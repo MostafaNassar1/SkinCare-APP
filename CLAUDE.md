@@ -155,7 +155,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
   `0017` = oiliness cleanse rule (CeraVe Foaming, then Effaclar gel: in the approved matrix but no rule used
   it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
-  `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer).
+  `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer). `0019` =
+  user_profiles.appointment_reminders_enabled (default true; the scheduler skips appointment reminders when off).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -691,3 +692,44 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (version 3), the 2 allergies and the note; restart → refresh + profile → Today directly; 0 server errors. Emulator
     note: Google Password Manager / "Use strong password?" sheets pop up on the sign-up fields (autofill hints): close
     them, never save to the student's account.
+    PR #28 squash-merged 2026-12-04, tag `phase4-step6`.
+  - Step 7 (profile, branch `mostafa/feature/phase4-step7-profile`, screens 14-18 of deck v2). Decisions (2026-12-05):
+    a working "Appointment reminders" switch (the approved deck has it; until now always sent) = migration 0019 +
+    `appointment_reminders` in `GET/PATCH /me/reminders`; packages `flutter_timezone` (phone's IANA zone, sent as
+    the profile time zone) and `geolocator` (forecast location now, the Phase 5 map later). The location is shown as
+    "saved (about 1 km)", not a place name (that would need another online service). Password: "Add a password"
+    (Google-only) / "Change password" (email) both use the existing forgot → reset code flow.
+    7.1 done: backend 1,143 tests (switch + `skin.skin_type_label` in GET /me/profile, from
+    `skin_summary_service.skin_type_label`). App: `lib/core/device/` (`DeviceTimeZone` = flutter_timezone,
+    `DeviceLocation` = geolocator, APPROXIMATE location only: `ACCESS_COARSE_LOCATION` in the main manifest, low
+    accuracy, 20 s limit; `LocationProblem` serviceOff / denied / deniedForever / failed + the right settings page;
+    tests use `test/support/fake_device.dart`). ProfileGate sends the phone's zone (PATCH /me/profile {timezone})
+    when it differs, quietly. `features/profile/data/profile_repository.dart` (Profile, Reminders, ClockTime,
+    SavedLocation = saved or not, never a place name) + `controllers/profile_controllers.dart`: ProfileController
+    (profile + allergy names + reminders; quiet `refresh()`; `setPregnant`), EditProfileController (server rules
+    first: name, phone pattern, age 13+, notes 1,000; sends ONLY changed fields, emptied = null; no change = no
+    request), RemindersController (switches move at once, a refusal puts back ONLY its own setting; a success keeps
+    the screen, never the answer, since two answers can arrive in either order: a test found that; morning < 12:00,
+    evening >= 12:00; `updateLocation`), DeleteAccountController (password, or Google sheet for Google-only; 403
+    `reauthentication_failed` by code; success = `signOutLocally` + Google sign-out, no /auth/logout). Password
+    screens reuse ForgotPasswordController / ResetPasswordController. `AuthHarness(overrides: [...])`. 204 Flutter
+    tests (8 deliberate breaks caught).
+    7.2 screens 14-18 in `features/profile/screens/` (profile_screen, edit_profile_screen, reminders_screen,
+    account_screens = password intro + delete, profile_widgets = SettingsCard/SettingsRow, `dayText`, gender labels,
+    `appVersionLabel` checked against pubspec by a test). Routes `/profile/edit|reminders|allergies|quiz|quiz/result|
+    password|password/new|delete` are children of /profile opened on the ROOT navigator (above the tabs, no tab bar);
+    the Profile passes itself in `extra` (missing = the Profile tab). Reused with options: `SkinQuizScreen(retake:
+    true)` (back arrow, no Log out), `SkinResultScreen(onDone:)` ("Done" → refresh + /profile), `AllergiesScreen(onSaved:
+    pop)`, `ResetPasswordScreen(onSaved:, saveLabel:)` ("Password saved. Your other phones were logged out."). Edit
+    profile asks "Discard your changes?" on back; pregnancy = bottom sheet (scroll-controlled: the default half-height
+    sheet overflowed, found by a test); licences via `showLicensePage`; the old placeholder Log out is gone (logout is
+    on the Profile tab). Test helper `test/support/profile_answers.dart` (`profileJson`, `serveProfileTab`). 227 Flutter
+    tests (7 deliberate breaks caught).
+    7.3 real run (2026-12-05, temporary copy `skincare_app_run73`, console emails, dropped after): edit profile (only
+    changed fields in the DB), reminders + times + 3 switches, location (stored rounded), phone time-zone change synced,
+    allergies, quiz retake, pregnancy, change password by code, delete with a wrong then the right password (cascade
+    checked, email printed); 0 server errors. Fixed: location = Android's own LocationManager (`forceLocationManager`,
+    no Google "Location Accuracy" prompt) + last known position as fallback (~25 s on the emulator: re-check on the
+    real phone in Phase 6); pregnancy sheet and licences open on the root navigator (were under the tab bar); whole
+    rows toggle switches / open the time picker; pull-to-refresh on the Profile tab; gender box same style as the
+    others; reset screen in the profile says where the code went. 229 Flutter tests.
