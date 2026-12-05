@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- the app talks to the backend -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- the daily skin forecast (and the Phase 5 map) need only the area: APPROXIMATE location, never
+         precise; the server rounds it to about 1 km anyway. Asked the first time it is used. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
     <application
         android:label="SkinCare"

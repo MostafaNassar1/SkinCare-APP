@@ -12,13 +12,15 @@ import '../../support/fake_google.dart';
 /// A ProviderContainer wired to a [FakeBackend], phone storage in memory and a clock the test
 /// moves by hand.
 class AuthHarness {
-  AuthHarness() {
+  /// [overrides]: more replaced providers (e.g. the phone's location in the profile tests).
+  AuthHarness({List<Override> overrides = const []}) {
     container = ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(store),
         httpAdapterProvider.overrideWithValue(backend),
         googleAccountPickerProvider.overrideWithValue(google),
         clockProvider.overrideWithValue(() => now),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);

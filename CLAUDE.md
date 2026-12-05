@@ -699,4 +699,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     the profile time zone) and `geolocator` (forecast location now, the Phase 5 map later). The location is shown as
     "saved (about 1 km)", not a place name (that would need another online service). Password: "Add a password"
     (Google-only) / "Change password" (email) both use the existing forgot → reset code flow.
-    7.1 backend done: 1,142 backend tests (the switch test checked with a deliberate break).
+    7.1 done: backend 1,143 tests (switch + `skin.skin_type_label` in GET /me/profile, from
+    `skin_summary_service.skin_type_label`). App: `lib/core/device/` (`DeviceTimeZone` = flutter_timezone,
+    `DeviceLocation` = geolocator, APPROXIMATE location only: `ACCESS_COARSE_LOCATION` in the main manifest, low
+    accuracy, 20 s limit; `LocationProblem` serviceOff / denied / deniedForever / failed + the right settings page;
+    tests use `test/support/fake_device.dart`). ProfileGate sends the phone's zone (PATCH /me/profile {timezone})
+    when it differs, quietly. `features/profile/data/profile_repository.dart` (Profile, Reminders, ClockTime,
+    SavedLocation = saved or not, never a place name) + `controllers/profile_controllers.dart`: ProfileController
+    (profile + allergy names + reminders; quiet `refresh()`; `setPregnant`), EditProfileController (server rules
+    first: name, phone pattern, age 13+, notes 1,000; sends ONLY changed fields, emptied = null; no change = no
+    request), RemindersController (switches move at once, a refusal puts back ONLY its own setting; a success keeps
+    the screen, never the answer, since two answers can arrive in either order: a test found that; morning < 12:00,
+    evening >= 12:00; `updateLocation`), DeleteAccountController (password, or Google sheet for Google-only; 403
+    `reauthentication_failed` by code; success = `signOutLocally` + Google sign-out, no /auth/logout). Password
+    screens reuse ForgotPasswordController / ResetPasswordController. `AuthHarness(overrides: [...])`. 204 Flutter
+    tests (8 deliberate breaks caught).

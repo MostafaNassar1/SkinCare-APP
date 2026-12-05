@@ -14,6 +14,7 @@ import '../../features/onboarding/screens/onboarding_screens.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/start/start_screens.dart';
 import '../auth/profile_gate.dart';
+import '../device/device_time_zone.dart';
 import '../providers.dart';
 import 'routes.dart';
 
@@ -21,6 +22,7 @@ final profileGateProvider = Provider<ProfileGate>((ref) {
   final gate = ProfileGate(
     ref.watch(sessionProvider),
     ref.watch(apiClientProvider),
+    timeZone: ref.watch(deviceTimeZoneProvider),
   );
   ref.onDispose(gate.dispose);
   return gate;
