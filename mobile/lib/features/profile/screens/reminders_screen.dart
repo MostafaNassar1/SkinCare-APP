@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/device/device_location.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/tone.dart';
+import '../../auth/screens/auth_widgets.dart';
+import '../controllers/profile_controllers.dart';
+import '../data/profile_repository.dart';
+import 'profile_widgets.dart';
+
+/// Screen 16: routine reminder times, the 11:00 forecast (with the saved location), appointment
+/// reminders. Every switch is saved at once.
+class RemindersScreen extends ConsumerWidget {
+  const RemindersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(remindersControllerProvider);
+    final controller = ref.read(remindersControllerProvider.notifier);
+    ref.listen(remindersControllerProvider, (_, now) {
+      if (now.message != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(now.message!)));
+        controller.messageShown();
+      }
+    });
+
+    final reminders = state.reminders;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Reminders and forecast')),
+      body: SafeArea(
+        top: false,
+        child: state.loading
+            ? const Center(child: CircularProgressIndicator())
+            : reminders == null
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: loadFailed(state.loadError!, controller.load),
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  SettingsCard(
+                    children: [
+                      SettingsRow(
+                        icon: Icons.alarm_rounded,
+                        title: 'Routine reminders',
+                        subtitle: 'Only the steps you have not done yet',
+                        trailing: Switch(
+                          value: reminders.routine,
+                          onChanged: controller.setRoutine,
+                        ),
+                      ),
+                      _TimeRow(
+                        label: 'Morning',
+                        time: reminders.morning,
+                        enabled: reminders.routine,
+                        onPicked: controller.setMorning,
+                      ),
+                      _TimeRow(
+                        label: 'Evening',
+                        time: reminders.evening,
+                        enabled: reminders.routine,
+                        onPicked: controller.setEvening,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SettingsCard(
+                    children: [
+                      SettingsRow(
+                        icon: Icons.wb_cloudy_outlined,
+                        title: 'Daily skin forecast',
+                        subtitle: 'Every day at 11:00, with your local weather',
+                        trailing: Switch(
+                          value: reminders.dailyForecast,
+                          onChanged: controller.setDailyForecast,
+                        ),
+                      ),
+                      _LocationRow(state: state, controller: controller),
+                    ],
+                  ),
+                  if (state.locationMessage != null) ...[
+                    const SizedBox(height: 12),
+                    _LocationProblemCard(state: state, controller: controller),
+                  ],
+                  const SizedBox(height: 16),
+                  SettingsCard(
+                    children: [
+                      SettingsRow(
+                        icon: Icons.event_available_rounded,
+                        tone: Tone.grey,
+                        title: 'Appointment reminders',
+                        subtitle: '24 hours and 2 hours before',
+                        trailing: Switch(
+                          value: reminders.appointments,
+                          onChanged: controller.setAppointments,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _TimeRow extends StatelessWidget {
+  const _TimeRow({
+    required this.label,
+    required this.time,
+    required this.enabled,
+    required this.onPicked,
+  });
+
+  final String label;
+  final ClockTime time;
+  final bool enabled;
+  final Future<bool> Function(ClockTime) onPicked;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: time.hour, minute: time.minute),
+      helpText: '$label reminder',
+      builder: (context, child) => MediaQuery(
+        // "21:00" as everywhere else in the app
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked != null) await onPicked(ClockTime(picked.hour, picked.minute));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsRow(
+      title: label,
+      trailing: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(88, 44),
+          shape: const StadiumBorder(),
+        ),
+        onPressed: enabled ? () => _pick(context) : null,
+        child: Text(
+          time.text,
+          semanticsLabel: '$label reminder at ${time.text}',
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationRow extends StatelessWidget {
+  const _LocationRow({required this.state, required this.controller});
+
+  final RemindersState state;
+  final RemindersController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final saved = state.location?.saved ?? false;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 8, 6),
+      child: Row(
+        children: [
+          const ExcludeSemantics(
+            child: Icon(Icons.location_on_outlined, color: AppColors.muted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              saved
+                  ? 'Location saved (about 1 km)'
+                  : 'No location yet: the forecast needs your area',
+              style: text.bodyMedium!.copyWith(color: AppColors.muted),
+            ),
+          ),
+          if (state.locating)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+            )
+          else
+            TextButton(
+              onPressed: controller.updateLocation,
+              child: Text(saved ? 'Update' : 'Add'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why no position came, and the settings page that fixes it.
+class _LocationProblemCard extends StatelessWidget {
+  const _LocationProblemCard({required this.state, required this.controller});
+
+  final RemindersState state;
+  final RemindersController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = state.locationProblem;
+    final settings =
+        problem == LocationProblem.serviceOff ||
+        problem == LocationProblem.deniedForever;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NoteCard(
+          message: state.locationMessage!,
+          icon: Icons.location_off_outlined,
+          tone: Tone.warn,
+        ),
+        if (settings)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: controller.openLocationSettings,
+              child: const Text('Open settings'),
+            ),
+          ),
+      ],
+    );
+  }
+}

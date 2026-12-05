@@ -70,7 +70,10 @@ Widget _loadFailed(ApiException failure, VoidCallback retry) => ErrorState(
 // ---------------------------------------------------------------- 8 skin quiz
 
 class SkinQuizScreen extends ConsumerWidget {
-  const SkinQuizScreen({super.key});
+  const SkinQuizScreen({super.key, this.retake = false});
+
+  /// Retaken from the profile: a back arrow instead of "Log out", then the profile's result page.
+  final bool retake;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,7 +85,11 @@ class SkinQuizScreen extends ConsumerWidget {
 
     Future<void> submit() async {
       if (await quiz.submit() && context.mounted) {
-        unawaited(context.push(Routes.onboardingResult));
+        unawaited(
+          context.push(
+            retake ? Routes.profileQuizResult : Routes.onboardingResult,
+          ),
+        );
       }
     }
 
@@ -95,7 +102,7 @@ class SkinQuizScreen extends ConsumerWidget {
       child: _Page(
         appBar: AppBar(
           leading: first
-              ? null
+              ? (retake ? const BackButton() : null)
               : IconButton(
                   tooltip: 'Previous question',
                   icon: const Icon(Icons.arrow_back_rounded),
@@ -105,7 +112,7 @@ class SkinQuizScreen extends ConsumerWidget {
           title: const Text('Skin quiz'),
           actions: [
             // a way out before the quiz (e.g. the wrong Google account was chosen)
-            if (first)
+            if (first && !retake)
               TextButton(
                 onPressed: () => ref.read(authRepositoryProvider).logout(),
                 child: const Text('Log out'),
@@ -267,7 +274,10 @@ class _AnswerCard extends StatelessWidget {
 // ---------------------------------------------------------------- 9 your skin profile
 
 class SkinResultScreen extends ConsumerWidget {
-  const SkinResultScreen({super.key});
+  const SkinResultScreen({super.key, this.onDone});
+
+  /// Retaken from the profile: "Done" runs this instead of going on to the allergies.
+  final void Function(BuildContext context)? onDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -275,7 +285,9 @@ class SkinResultScreen extends ConsumerWidget {
     if (result == null) {
       // opened without a saved quiz (e.g. an old link): back to the quiz
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) context.go(Routes.onboarding);
+        if (context.mounted) {
+          context.go(onDone == null ? Routes.onboarding : Routes.profileQuiz);
+        }
       });
       return const Scaffold();
     }
@@ -351,17 +363,25 @@ class SkinResultScreen extends ConsumerWidget {
               ],
             ),
           ),
-        const SizedBox(height: 16),
-        Text(
-          'You can retake the quiz any time from your profile.',
-          style: text.bodyMedium!.copyWith(color: AppColors.muted),
-        ),
+        if (onDone == null) ...[
+          const SizedBox(height: 16),
+          Text(
+            'You can retake the quiz any time from your profile.',
+            style: text.bodyMedium!.copyWith(color: AppColors.muted),
+          ),
+        ],
       ],
       bottom: [
-        FilledButton(
-          onPressed: () => context.push(Routes.onboardingAllergies),
-          child: const Text('Continue'),
-        ),
+        if (onDone != null)
+          FilledButton(
+            onPressed: () => onDone!(context),
+            child: const Text('Done'),
+          )
+        else
+          FilledButton(
+            onPressed: () => context.push(Routes.onboardingAllergies),
+            child: const Text('Continue'),
+          ),
       ],
     );
   }

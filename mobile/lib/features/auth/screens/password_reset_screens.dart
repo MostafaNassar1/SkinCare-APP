@@ -101,9 +101,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
 /// Screen 7: the code + a new password → saved, every other phone logged out, this one logged in.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
-  const ResetPasswordScreen({super.key, required this.email});
+  const ResetPasswordScreen({
+    super.key,
+    required this.email,
+    this.onSaved,
+    this.saveLabel = 'Save and log in',
+  });
 
   final String email;
+
+  /// From the profile (already signed in): what happens once the password is saved. Without it
+  /// the router moves on by itself (the login flow).
+  final void Function(BuildContext context)? onSaved;
+  final String saveLabel;
 
   @override
   ConsumerState<ResetPasswordScreen> createState() =>
@@ -128,8 +138,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final saved = await ref
         .read(_provider.notifier)
         .reset(code: _code, newPassword: _password.text);
-    if (saved) TextInput.finishAutofillContext();
-    // the router moves on by itself
+    if (!saved) return;
+    TextInput.finishAutofillContext();
+    // signing in: the router moves on by itself; from the profile: the caller decides
+    if (mounted) widget.onSaved?.call(context);
   }
 
   @override
@@ -144,7 +156,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         subtitle: state.notice == null ? null : Text(state.notice!),
         bottom: [
           BusyButton(
-            label: 'Save and log in',
+            label: widget.saveLabel,
             busy: state.form.busy,
             onPressed: _save,
           ),

@@ -14,6 +14,7 @@ import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import 'support/fake_backend.dart';
 import 'support/fake_google.dart';
+import 'support/profile_answers.dart';
 
 class ScriptedChecker extends BackendStatusChecker {
   ScriptedChecker(this.answers) : super(Dio());
@@ -41,7 +42,7 @@ Future<FakeBackend> startApp(
         'expires_in': 900,
       }),
     );
-  if (profile != null) backend.on('GET /me/profile', FakeAnswer(200, profile));
+  if (profile != null) serveProfileTab(backend, profile: profile);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -56,10 +57,7 @@ Future<FakeBackend> startApp(
   return backend;
 }
 
-const readyProfile = {
-  'id': 1,
-  'skin': {'skin_quiz_up_to_date': true},
-};
+final readyProfile = profileJson();
 
 void main() {
   group('first screen', () {
@@ -114,6 +112,8 @@ void main() {
     expect(find.text('Built in Phase 6.'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Log out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();

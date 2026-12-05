@@ -13,6 +13,7 @@ import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
+import '../../support/profile_answers.dart';
 import 'auth_test_support.dart';
 
 /// The whole app, signed out, on a fake backend the test has already scripted.
@@ -39,10 +40,8 @@ Future<MemoryTokenStore> openApp(
   return store;
 }
 
-Map<String, Object?> profile({required bool quizDone}) => {
-  'id': 7,
-  'skin': {'skin_quiz_up_to_date': quizDone},
-};
+Map<String, Object?> profile({required bool quizDone}) =>
+    profileJson(quizUpToDate: quizDone);
 
 Finder field(String label) => find.byKey(ValueKey('field-$label'));
 final codeField = find.byKey(const ValueKey('code-field'));
@@ -326,8 +325,8 @@ void main() {
   ) async {
     final backend = FakeBackend()
       ..on('POST /auth/login', FakeAnswer(200, tokens()))
-      ..on('GET /me/profile', FakeAnswer(200, profile(quizDone: true)))
       ..on('POST /auth/logout', const FakeAnswer(204));
+    serveProfileTab(backend, profile: profile(quizDone: true));
     final store = await openApp(tester, backend);
     await tapText(tester, 'Log in');
     await tester.enterText(field('Email'), 'lea@example.com');

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,12 @@ import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/dev/connection_screen.dart';
 import '../../features/dev/design_gallery_screen.dart';
 import '../../features/onboarding/screens/onboarding_screens.dart';
+import '../../features/profile/controllers/profile_controllers.dart';
+import '../../features/profile/data/profile_repository.dart';
+import '../../features/profile/screens/account_screens.dart';
+import '../../features/profile/screens/edit_profile_screen.dart';
+import '../../features/profile/screens/profile_screen.dart';
+import '../../features/profile/screens/reminders_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/start/start_screens.dart';
 import '../auth/profile_gate.dart';
@@ -49,7 +57,32 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 
+  // the profile's screens open above the tabs (no tab bar), as in the deck
+  final rootKey = GlobalKey<NavigatorState>();
+
+  GoRoute above(String path, Widget Function(GoRouterState state) build) =>
+      GoRoute(
+        // a child path is relative to /profile
+        path: path.substring(Routes.profile.length + 1),
+        parentNavigatorKey: rootKey,
+        builder: (context, state) => build(state),
+      );
+
+  /// The screen needs the profile the tab already read (passed in `extra`); without it (e.g. an
+  /// old link) the Profile tab is shown.
+  Widget withProfile(GoRouterState state, Widget Function(Profile) build) =>
+      switch (state.extra) {
+        final Profile profile => build(profile),
+        _ => const ProfileScreen(),
+      };
+
+  void backToProfile(BuildContext context) {
+    unawaited(ref.read(profileControllerProvider.notifier).refresh());
+    context.go(Routes.profile);
+  }
+
   final router = GoRouter(
+    navigatorKey: rootKey,
     initialLocation: Routes.splash,
     refreshListenable: Listenable.merge([session, gate]),
     redirect: (context, state) =>
@@ -125,11 +158,72 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           tab(Routes.scan, 'Scan', Icons.photo_camera_rounded, 'Phase 6'),
           tab(Routes.map, 'Map', Icons.location_on_rounded, 'Phase 5'),
-          tab(
-            Routes.profile,
-            'Profile',
-            Icons.person_rounded,
-            'Phase 4, Step 7',
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.profile,
+                builder: (context, state) => const ProfileScreen(),
+                routes: [
+                  above(
+                    Routes.profileEdit,
+                    (state) => withProfile(
+                      state,
+                      (profile) => EditProfileScreen(profile: profile),
+                    ),
+                  ),
+                  above(
+                    Routes.profileReminders,
+                    (state) => const RemindersScreen(),
+                  ),
+                  above(
+                    Routes.profileAllergies,
+                    (state) => AllergiesScreen(onSaved: (c) => c.pop()),
+                  ),
+                  above(
+                    Routes.profileQuiz,
+                    (state) => const SkinQuizScreen(retake: true),
+                  ),
+                  above(
+                    Routes.profileQuizResult,
+                    (state) => SkinResultScreen(onDone: backToProfile),
+                  ),
+                  above(
+                    Routes.profilePassword,
+                    (state) => withProfile(
+                      state,
+                      (profile) => PasswordIntroScreen(profile: profile),
+                    ),
+                  ),
+                  above(
+                    Routes.profilePasswordNew,
+                    (state) => switch (state.extra) {
+                      final String email => ResetPasswordScreen(
+                        email: email,
+                        saveLabel: 'Save password',
+                        onSaved: (context) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Password saved. Your other phones were logged out.',
+                              ),
+                            ),
+                          );
+                          backToProfile(context);
+                        },
+                      ),
+                      _ => const ProfileScreen(),
+                    },
+                  ),
+                  above(
+                    Routes.profileDelete,
+                    (state) => withProfile(
+                      state,
+                      (profile) => DeleteAccountScreen(profile: profile),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),

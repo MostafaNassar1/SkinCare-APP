@@ -714,3 +714,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `reauthentication_failed` by code; success = `signOutLocally` + Google sign-out, no /auth/logout). Password
     screens reuse ForgotPasswordController / ResetPasswordController. `AuthHarness(overrides: [...])`. 204 Flutter
     tests (8 deliberate breaks caught).
+    7.2 screens 14-18 in `features/profile/screens/` (profile_screen, edit_profile_screen, reminders_screen,
+    account_screens = password intro + delete, profile_widgets = SettingsCard/SettingsRow, `dayText`, gender labels,
+    `appVersionLabel` checked against pubspec by a test). Routes `/profile/edit|reminders|allergies|quiz|quiz/result|
+    password|password/new|delete` are children of /profile opened on the ROOT navigator (above the tabs, no tab bar);
+    the Profile passes itself in `extra` (missing = the Profile tab). Reused with options: `SkinQuizScreen(retake:
+    true)` (back arrow, no Log out), `SkinResultScreen(onDone:)` ("Done" → refresh + /profile), `AllergiesScreen(onSaved:
+    pop)`, `ResetPasswordScreen(onSaved:, saveLabel:)` ("Password saved. Your other phones were logged out."). Edit
+    profile asks "Discard your changes?" on back; pregnancy = bottom sheet (scroll-controlled: the default half-height
+    sheet overflowed, found by a test); licences via `showLicensePage`; the old placeholder Log out is gone (logout is
+    on the Profile tab). Test helper `test/support/profile_answers.dart` (`profileJson`, `serveProfileTab`). 227 Flutter
+    tests (7 deliberate breaks caught).
