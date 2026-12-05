@@ -155,7 +155,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   scan_photo_deletions + trigger. `0015` = referrals + routine_step_pauses. `0016` = routine_step_pauses.reason.
   `0017` = oiliness cleanse rule (CeraVe Foaming, then Effaclar gel: in the approved matrix but no rule used
   it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
-  `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer).
+  `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer). `0019` =
+  user_profiles.appointment_reminders_enabled (default true; the scheduler skips appointment reminders when off).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -691,3 +692,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (version 3), the 2 allergies and the note; restart → refresh + profile → Today directly; 0 server errors. Emulator
     note: Google Password Manager / "Use strong password?" sheets pop up on the sign-up fields (autofill hints): close
     them, never save to the student's account.
+    PR #28 squash-merged 2026-12-04, tag `phase4-step6`.
+  - Step 7 (profile, branch `mostafa/feature/phase4-step7-profile`, screens 14-18 of deck v2). Decisions (2026-12-05):
+    a working "Appointment reminders" switch (the approved deck has it; until now always sent) = migration 0019 +
+    `appointment_reminders` in `GET/PATCH /me/reminders`; packages `flutter_timezone` (phone's IANA zone, sent as
+    the profile time zone) and `geolocator` (forecast location now, the Phase 5 map later). The location is shown as
+    "saved (about 1 km)", not a place name (that would need another online service). Password: "Add a password"
+    (Google-only) / "Change password" (email) both use the existing forgot → reset code flow.
+    7.1 backend done: 1,142 backend tests (the switch test checked with a deliberate break).

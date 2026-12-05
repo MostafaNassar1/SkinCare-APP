@@ -1,9 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Appointment, User
+from app.models import Appointment, User, UserProfile
 
 
 def create(
@@ -81,16 +81,19 @@ def list_scheduled_between(
 ) -> list[tuple[Appointment, User]]:
     """Scheduled appointments of active users after `start` and before `end`, with the place and
     the user (for the time zone): the ones the scheduler may remind about. One starting exactly
-    at `start` is already too late for a reminder."""
+    at `start` is already too late for a reminder. Users who turned appointment reminders off are
+    left out (no profile row yet = the default, on)."""
     return list(
         db.execute(
             select(Appointment, User)
             .join(User, User.id == Appointment.user_id)
+            .outerjoin(UserProfile, UserProfile.user_id == User.id)
             .where(
                 Appointment.status == "scheduled",
                 Appointment.requested_datetime > start,
                 Appointment.requested_datetime < end,
                 User.is_active,
+                func.coalesce(UserProfile.appointment_reminders_enabled, True),
             )
             .options(selectinload(Appointment.clinic))
             .order_by(Appointment.requested_datetime)

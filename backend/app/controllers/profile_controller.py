@@ -76,6 +76,7 @@ def get_reminders(db: Session, user: User) -> RemindersOut:
     return RemindersOut(
         enabled=profile.routine_reminders_enabled,
         daily_forecast=profile.daily_forecast_enabled,
+        appointment_reminders=profile.appointment_reminders_enabled,
         morning_time=profile.morning_reminder_time,
         evening_time=profile.evening_reminder_time,
     )
@@ -86,6 +87,7 @@ def update_reminders(db: Session, user: User, data: RemindersUpdate) -> Reminder
     columns = {
         "enabled": "routine_reminders_enabled",
         "daily_forecast": "daily_forecast_enabled",
+        "appointment_reminders": "appointment_reminders_enabled",
         "morning_time": "morning_reminder_time",
         "evening_time": "evening_reminder_time",
     }
