@@ -161,6 +161,8 @@ class _ProfileList extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
               onTap: () => showLicensePage(
                 context: context,
+                // above the tab bar, like the other profile screens
+                useRootNavigator: true,
                 applicationName: 'SkinCare',
                 applicationVersion: appVersionLabel,
                 applicationIcon: const Padding(
@@ -203,6 +205,8 @@ class _ProfileList extends ConsumerWidget {
     final choice = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
+      // above the tab bar, which would otherwise cover its bottom
+      useRootNavigator: true,
       // as tall as its text needs (large fonts, small phones), scrolling beyond the screen
       isScrollControlled: true,
       builder: (context) => _PregnancySheet(current: profile.pregnant),
@@ -228,7 +232,11 @@ class _Header extends StatelessWidget {
             backgroundColor: AppColors.teal,
             child: Text(
               profile.initial,
-              style: text.headlineMedium!.copyWith(color: Colors.white),
+              style: text.titleLarge!.copyWith(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),

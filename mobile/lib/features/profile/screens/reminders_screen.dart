@@ -47,6 +47,7 @@ class RemindersScreen extends ConsumerWidget {
                         icon: Icons.alarm_rounded,
                         title: 'Routine reminders',
                         subtitle: 'Only the steps you have not done yet',
+                        onTap: () => controller.setRoutine(!reminders.routine),
                         trailing: Switch(
                           value: reminders.routine,
                           onChanged: controller.setRoutine,
@@ -73,6 +74,9 @@ class RemindersScreen extends ConsumerWidget {
                         icon: Icons.wb_cloudy_outlined,
                         title: 'Daily skin forecast',
                         subtitle: 'Every day at 11:00, with your local weather',
+                        onTap: () => controller.setDailyForecast(
+                          !reminders.dailyForecast,
+                        ),
                         trailing: Switch(
                           value: reminders.dailyForecast,
                           onChanged: controller.setDailyForecast,
@@ -93,6 +97,8 @@ class RemindersScreen extends ConsumerWidget {
                         tone: Tone.grey,
                         title: 'Appointment reminders',
                         subtitle: '24 hours and 2 hours before',
+                        onTap: () =>
+                            controller.setAppointments(!reminders.appointments),
                         trailing: Switch(
                           value: reminders.appointments,
                           onChanged: controller.setAppointments,
@@ -138,6 +144,8 @@ class _TimeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsRow(
       title: label,
+      // the whole row opens the picker, not only the time button
+      onTap: enabled ? () => _pick(context) : null,
       trailing: OutlinedButton(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(88, 44),

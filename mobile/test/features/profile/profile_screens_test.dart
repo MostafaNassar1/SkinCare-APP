@@ -248,6 +248,28 @@ void main() {
       expect(tester.widget<Switch>(find.byType(Switch).last).value, isFalse);
     });
 
+    testWidgets('tapping the row flips its switch too', (tester) async {
+      final app = await openProfile(tester);
+      app.backend.on(
+        'PATCH /me/reminders',
+        FakeAnswer(200, remindersJson(forecast: false)),
+      );
+      await tap(tester, 'Reminders and forecast');
+
+      await tap(tester, 'Daily skin forecast');
+
+      expect(app.lastBody('PATCH /me/reminders'), {'daily_forecast': false});
+    });
+
+    testWidgets('tapping a time row opens the 24-hour picker', (tester) async {
+      await openProfile(tester);
+      await tap(tester, 'Reminders and forecast');
+
+      await tap(tester, 'Morning');
+
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+    });
+
     testWidgets('a refused switch goes back, with the message', (tester) async {
       final app = await openProfile(tester);
       app.backend.on('PATCH /me/reminders', const FakeAnswer.unreachable());
@@ -372,6 +394,10 @@ void main() {
     expect(find.byType(PasswordIntroScreen), findsOneWidget);
     expect(find.text('To aya@example.com'), findsOneWidget);
     await tap(tester, 'Send me a code');
+    expect(
+      find.text('We sent a 6-digit code to aya@example.com.'),
+      findsOneWidget,
+    );
     expect(app.lastBody('POST /auth/forgot-password'), {
       'email': 'aya@example.com',
     });

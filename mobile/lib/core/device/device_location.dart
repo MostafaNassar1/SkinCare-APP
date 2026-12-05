@@ -59,12 +59,30 @@ class PluginDeviceLocation implements DeviceLocation {
         case LocationPermission.unableToDetermine:
           break;
       }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low, // network / Wi-Fi, no GPS needed
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
+      Position? position;
+      try {
+        // The PERMISSION is what keeps it approximate: with "approximate location" only, Android
+        // blurs every position to about 2 km whatever accuracy is asked. Android's own location
+        // service is used, not Google Play services: Play services showed Google's "Location
+        // Accuracy" consent on every request, and its network positions failed without it (found
+        // in the 7.3 real run).
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: AndroidSettings(
+            forceLocationManager: true,
+            accuracy: LocationAccuracy.high,
+            timeLimit: const Duration(seconds: 20),
+          ),
+        );
+      } on Exception {
+        // no fresh fix in time (indoors...): the phone's last known position is good enough
+        // for the weather of the area
+        position = await Geolocator.getLastKnownPosition(
+          forceAndroidLocationManager: true,
+        );
+      }
+      if (position == null) {
+        throw const LocationUnavailable(LocationProblem.failed);
+      }
       return (latitude: position.latitude, longitude: position.longitude);
     } on LocationUnavailable {
       rethrow;

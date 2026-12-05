@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_tag.dart';
 import '../../../core/widgets/tone.dart';
 import '../../auth/screens/auth_widgets.dart';
@@ -180,7 +181,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   },
                   decoration: box(
                     error: errors[ProfileField.phone],
-                    hint: '+961 70 123 456',
+                    hint: 'e.g. +961 70 123 456',
                   ),
                 ),
               ),
@@ -221,9 +222,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   key: const ValueKey('field-gender'),
                   initialValue: _gender,
                   isExpanded: true,
+                  // the same text style as the other boxes (a dropdown uses a bolder one)
+                  style: text.bodyLarge,
                   decoration: box(hint: 'Not set'),
                   items: [
-                    const DropdownMenuItem(child: Text('Not set')),
+                    DropdownMenuItem(
+                      child: Text(
+                        'Not set',
+                        style: text.bodyLarge!.copyWith(color: AppColors.muted),
+                      ),
+                    ),
                     for (final MapEntry(:key, :value) in {
                       ...genderLabels,
                       // a code this version does not know stays selectable

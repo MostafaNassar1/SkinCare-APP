@@ -153,7 +153,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     return AutofillGroup(
       child: AuthScaffold(
         title: 'Choose a new password',
-        subtitle: state.notice == null ? null : Text(state.notice!),
+        // from the profile the user is signed in: no "if an account exists" wording
+        subtitle: widget.onSaved != null
+            ? Text('We sent a 6-digit code to ${widget.email}.')
+            : state.notice == null
+            ? null
+            : Text(state.notice!),
         bottom: [
           BusyButton(
             label: widget.saveLabel,

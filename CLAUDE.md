@@ -725,3 +725,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     sheet overflowed, found by a test); licences via `showLicensePage`; the old placeholder Log out is gone (logout is
     on the Profile tab). Test helper `test/support/profile_answers.dart` (`profileJson`, `serveProfileTab`). 227 Flutter
     tests (7 deliberate breaks caught).
+    7.3 real run (2026-12-05, temporary copy `skincare_app_run73`, console emails, dropped after): edit profile (only
+    changed fields in the DB), reminders + times + 3 switches, location (stored rounded), phone time-zone change synced,
+    allergies, quiz retake, pregnancy, change password by code, delete with a wrong then the right password (cascade
+    checked, email printed); 0 server errors. Fixed: location = Android's own LocationManager (`forceLocationManager`,
+    no Google "Location Accuracy" prompt) + last known position as fallback (~25 s on the emulator: re-check on the
+    real phone in Phase 6); pregnancy sheet and licences open on the root navigator (were under the tab bar); whole
+    rows toggle switches / open the time picker; pull-to-refresh on the Profile tab; gender box same style as the
+    others; reset screen in the profile says where the code went. 229 Flutter tests.

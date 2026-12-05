@@ -156,7 +156,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                       header: true,
                       child: Text(
                         'This cannot be undone',
-                        style: text.headlineSmall,
+                        style: text.headlineSmall!.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
