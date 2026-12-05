@@ -15,6 +15,7 @@ from app.services import (
     google_auth_service,
     routine_safety_service,
     skin_quiz_service,
+    skin_summary_service,
 )
 from app.services.email_templates import account_deleted_email
 
@@ -39,6 +40,7 @@ def get_profile(db: Session, user: User) -> ProfileOut:
         created_at=user.created_at,
         skin=SkinProfileOut(
             skin_type=profile.skin_type,
+            skin_type_label=skin_summary_service.skin_type_label(profile.skin_type),
             fitzpatrick_scale=profile.fitzpatrick_scale,
             skin_quiz_completed_at=profile.skin_quiz_completed_at,
             skin_quiz_up_to_date=skin_quiz_service.is_up_to_date(profile.skin_quiz_answers),

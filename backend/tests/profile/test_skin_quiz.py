@@ -97,6 +97,17 @@ def test_skin_type(client: TestClient, user_headers, answers, skin_type):
     assert response.json()["skin_type"] == skin_type
 
 
+def test_profile_shows_the_skin_type_label_after_the_quiz(
+    client: TestClient, user_headers
+):
+    submit(client, user_headers, after_washing="all_shiny", midday_shine="everywhere",
+           pores="nose_and_cheeks")  # fmt: skip
+    skin = client.get("/me/profile", headers=user_headers).json()["skin"]
+
+    assert skin["skin_type"] == "oily"
+    assert skin["skin_type_label"] == "Oily"
+
+
 @pytest.mark.parametrize("fitzpatrick", [1, 2, 3, 4, 5, 6])
 def test_sun_answer_gives_the_fitzpatrick_type(client: TestClient, user_headers, fitzpatrick):
     body = submit(client, user_headers, sun=f"type_{fitzpatrick}").json()

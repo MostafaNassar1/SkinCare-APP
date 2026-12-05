@@ -44,6 +44,7 @@ def test_new_profile_has_sensible_defaults(client: TestClient, user_headers, app
     assert body["has_password"] is True
     assert body["skin"] == {
         "skin_type": None,
+        "skin_type_label": None,
         "fitzpatrick_scale": None,
         "skin_quiz_completed_at": None,
         "skin_quiz_up_to_date": False,
