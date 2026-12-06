@@ -788,4 +788,6 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     open inbox too (`pushArrivals`); the bell's bare number was its screen-reader name (ExcludeSemantics). Known
     (Android): tapping a collapsed GROUP of notifications opens the app without saying which one (no read mark; the
     bell shows it). The launcher's emulator boots from its snapshot: an app installed in a `-no-snapshot-save` run is
-    gone there (reinstall). 264 Flutter tests (3 new ones fail on the old code).
+    gone there (reinstall). 264 Flutter tests (3 new ones fail on the old code). After a demo, the student chose
+    unread rows on teal mist (read = white; the first light grey was hardly visible); opening the inbox still marks
+    nothing read (only a tap or "Mark all read", the student's decision 2026-12-06).

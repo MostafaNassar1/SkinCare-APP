@@ -9,7 +9,8 @@ import '../../../core/widgets/tone.dart';
 import '../controllers/notifications_controllers.dart';
 import '../data/notifications_repository.dart';
 
-/// Screen 13 of deck v2: the inbox, newest first, unread ones tinted with a dot.
+/// Screen 13 of deck v2: the inbox, newest first; unread ones on teal mist with a dot, read ones white
+/// (the student chose teal mist on 2026-12-06: the first light grey was hardly visible).
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -144,7 +145,7 @@ class _NotificationRow extends StatelessWidget {
       button: unread,
       label: unread ? 'Unread' : null,
       child: Material(
-        color: unread ? AppColors.background : AppColors.surface,
+        color: unread ? AppColors.mist : AppColors.surface,
         child: InkWell(
           onTap: onTap,
           child: Padding(
