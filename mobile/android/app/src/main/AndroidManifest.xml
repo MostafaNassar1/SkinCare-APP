@@ -4,6 +4,9 @@
     <!-- the daily skin forecast (and the Phase 5 map) need only the area: APPROXIMATE location, never
          precise; the server rounds it to about 1 km anyway. Asked the first time it is used. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- push notifications (reminders, forecast, badges, appointments); Android 13+ asks the user,
+         at the moment it is first needed (Reminders screen or the card on Today) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
         android:label="SkinCare"
@@ -34,6 +37,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Firebase pushes shown by Android while the app is closed: the white leaves, teal, and
+             the "Other" category when a push names none (lib/core/push/push_channels.dart) -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_color" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="general" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

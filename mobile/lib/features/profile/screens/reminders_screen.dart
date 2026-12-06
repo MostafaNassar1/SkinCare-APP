@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/device/device_location.dart';
+import '../../../core/push/push_permission.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/tone.dart';
 import '../../auth/screens/auth_widgets.dart';
+import '../../notifications/widgets/notification_widgets.dart';
 import '../controllers/profile_controllers.dart';
 import '../data/profile_repository.dart';
 import 'profile_widgets.dart';
 
 /// Screen 16: routine reminder times, the 11:00 forecast (with the saved location), appointment
-/// reminders. Every switch is saved at once.
+/// reminders. Every switch is saved at once. Turning one on asks Android for notifications the
+/// first time (the student's decision: asked when first needed); a card says when they are off.
 class RemindersScreen extends ConsumerWidget {
   const RemindersScreen({super.key});
 
@@ -27,6 +30,19 @@ class RemindersScreen extends ConsumerWidget {
     });
 
     final reminders = state.reminders;
+    final pushOff = ref.watch(pushPermissionProvider).off;
+
+    /// a reminder switched on is only useful if the phone may show it
+    void turned(bool on, Future<bool> Function(bool) save) {
+      save(on);
+      if (on) ref.read(pushPermissionProvider.notifier).ask();
+    }
+
+    final anyOn =
+        reminders != null &&
+        (reminders.routine ||
+            reminders.dailyForecast ||
+            reminders.appointments);
     return Scaffold(
       appBar: AppBar(title: const Text('Reminders and forecast')),
       body: SafeArea(
@@ -41,16 +57,21 @@ class RemindersScreen extends ConsumerWidget {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
+                  if (pushOff && anyOn) ...[
+                    const NotificationsOffCard(),
+                    const SizedBox(height: 16),
+                  ],
                   SettingsCard(
                     children: [
                       SettingsRow(
                         icon: Icons.alarm_rounded,
                         title: 'Routine reminders',
                         subtitle: 'Only the steps you have not done yet',
-                        onTap: () => controller.setRoutine(!reminders.routine),
+                        onTap: () =>
+                            turned(!reminders.routine, controller.setRoutine),
                         trailing: Switch(
                           value: reminders.routine,
-                          onChanged: controller.setRoutine,
+                          onChanged: (on) => turned(on, controller.setRoutine),
                         ),
                       ),
                       _TimeRow(
@@ -74,12 +95,14 @@ class RemindersScreen extends ConsumerWidget {
                         icon: Icons.wb_cloudy_outlined,
                         title: 'Daily skin forecast',
                         subtitle: 'Every day at 11:00, with your local weather',
-                        onTap: () => controller.setDailyForecast(
+                        onTap: () => turned(
                           !reminders.dailyForecast,
+                          controller.setDailyForecast,
                         ),
                         trailing: Switch(
                           value: reminders.dailyForecast,
-                          onChanged: controller.setDailyForecast,
+                          onChanged: (on) =>
+                              turned(on, controller.setDailyForecast),
                         ),
                       ),
                       _LocationRow(state: state, controller: controller),
@@ -97,11 +120,14 @@ class RemindersScreen extends ConsumerWidget {
                         tone: Tone.grey,
                         title: 'Appointment reminders',
                         subtitle: '24 hours and 2 hours before',
-                        onTap: () =>
-                            controller.setAppointments(!reminders.appointments),
+                        onTap: () => turned(
+                          !reminders.appointments,
+                          controller.setAppointments,
+                        ),
                         trailing: Switch(
                           value: reminders.appointments,
-                          onChanged: controller.setAppointments,
+                          onChanged: (on) =>
+                              turned(on, controller.setAppointments),
                         ),
                       ),
                     ],

@@ -756,3 +756,25 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (ticks and scans: FastAPI BackgroundTasks, after the answer; the background deletes dead phones in its own
     session, `open_session`). Tests: `fake_fcm` fixture (tests/conftest.py + tests/push_fake.py), 4 deliberate
     breaks caught. 1,174 backend tests.
+    8.3 app (2026-12-06): packages firebase_core 5.2, firebase_messaging 17.1, flutter_local_notifications 23 (BSD) +
+    Gradle plugin `com.google.gms.google-services` 4.4.4; manifest POST_NOTIFICATIONS + Firebase defaults (icon
+    `@drawable/ic_notification` = the logo's white leaves, made from assets/logo/leaves.png; teal; channel "general").
+    `lib/core/push/`: `push_channels.dart` (5 Android categories, ids = the server's CHANNELS, checked by a test),
+    `push_messaging.dart` (PushMessaging interface; FirebasePushMessaging started in main(), never throws: no Google
+    services = no pushes; shows pushes that arrive while the app is open; taps from the tray, the open app and the
+    launch), `push_registrar.dart` (signed in + allowed: POST /me/devices once per address, again on a new address,
+    after failures and on return to the app; NOBODY signed in = Firebase address deleted (`forget`), the server's next
+    push gets UNREGISTERED and removes the phone: no signed-in call at logout, an offline logout is finished at the
+    next start; DELETE /me/devices stays unused), `push_permission.dart` (asked only when needed: a reminder switch
+    turned on, or "Turn on" on the Today card; refused twice = settings page), `push_taps.dart` (a tap waits until
+    signed in + profile ready; dropped when signed out). **Registration tokens on purpose:** firebase_messaging 17
+    deprecates getToken/deleteToken for register() (Firebase Installation IDs); the server is built and checked for
+    the v1 `token` field, so the 3 calls carry `// ignore: deprecated_member_use` + reasons (moving both = future
+    work). `features/notifications/` (screen 13 inbox: newest first, pages on scroll, tinted unread rows with a dot,
+    "Mark all read", tap = read; server titles shown without their leading emoji since the icon shows the kind;
+    `NotificationBell` with the unread number; `TurnOnNotificationsCard` (Today) and `NotificationsOffCard`
+    (Reminders) in `widgets/`). Route `/notifications` above the tabs; a tapped push marks it read and opens the inbox
+    (Phase 5: the matching screen). `TodayTab` placeholder has the bell + card. app.dart: registrar, taps, pushes
+    while open (`pushArrivalsProvider`), return to the app (permission, address, bell), bell reset at sign-out.
+    Tests: `test/support/fake_push.dart` (FakePush, in every harness: allowed, no address), push_test (15),
+    notifications_test (17); 5 deliberate breaks caught. 261 Flutter tests.

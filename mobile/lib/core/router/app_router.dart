@@ -12,6 +12,7 @@ import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/dev/connection_screen.dart';
 import '../../features/dev/design_gallery_screen.dart';
+import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/onboarding/screens/onboarding_screens.dart';
 import '../../features/profile/controllers/profile_controllers.dart';
 import '../../features/profile/data/profile_repository.dart';
@@ -20,6 +21,7 @@ import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/reminders_screen.dart';
 import '../../features/shell/main_shell.dart';
+import '../../features/shell/today_tab.dart';
 import '../../features/start/start_screens.dart';
 import '../auth/profile_gate.dart';
 import '../device/device_time_zone.dart';
@@ -146,10 +148,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.onboardingReady,
         builder: (context, state) => const OnboardingReadyScreen(),
       ),
+      GoRoute(
+        path: Routes.notifications,
+        builder: (context, state) => const NotificationsScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => MainShell(shell: shell),
         branches: [
-          tab(Routes.today, 'Today', Icons.wb_sunny_rounded, 'Phase 5'),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.today,
+                builder: (context, state) => const TodayTab(),
+              ),
+            ],
+          ),
           tab(
             Routes.calendar,
             'Calendar',

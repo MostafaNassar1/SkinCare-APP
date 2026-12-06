@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/providers.dart';
+import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/auth/screens/login_screen.dart';
 import 'package:skincare/features/auth/screens/password_reset_screens.dart';
@@ -13,6 +14,7 @@ import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
+import '../../support/fake_push.dart';
 import '../../support/profile_answers.dart';
 import 'auth_test_support.dart';
 
@@ -31,6 +33,7 @@ Future<MemoryTokenStore> openApp(
         tokenStoreProvider.overrideWithValue(store),
         httpAdapterProvider.overrideWithValue(backend),
         googleAccountPickerProvider.overrideWithValue(google),
+        pushMessagingProvider.overrideWithValue(FakePush()),
         if (clock != null) clockProvider.overrideWithValue(clock),
       ],
       child: const SkinCareApp(),

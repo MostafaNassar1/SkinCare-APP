@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/providers.dart';
+import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/core/theme/app_images.dart';
 import 'package:skincare/core/widgets/message_card.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
@@ -11,6 +12,7 @@ import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
+import '../../support/fake_push.dart';
 import 'onboarding_test.dart'
     show ingredient, ingredientsJson, quizJson, resultJson;
 
@@ -51,6 +53,7 @@ Future<void> openOnQuiz(WidgetTester tester, FakeBackend backend) async {
         tokenStoreProvider.overrideWithValue(MemoryTokenStore('r1')),
         httpAdapterProvider.overrideWithValue(backend),
         googleAccountPickerProvider.overrideWithValue(FakeGooglePicker()),
+        pushMessagingProvider.overrideWithValue(FakePush()),
       ],
       child: const SkinCareApp(),
     ),
