@@ -791,3 +791,12 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     gone there (reinstall). 264 Flutter tests (3 new ones fail on the old code). After a demo, the student chose
     unread rows on teal mist (read = white; the first light grey was hardly visible); opening the inbox still marks
     nothing read (only a tap or "Mark all read", the student's decision 2026-12-06).
+    PR #30 squash-merged 2026-12-06, tag `phase4-step8`.
+  - Step 9 (integration, branch `mostafa/feature/phase4-step9-integration`). 9.1 journey tests (2026-12-06):
+    `mobile/test/journeys/` = 7 whole-app journeys (real app, screen by screen) on a `PretendServer` that REMEMBERS
+    (accounts, codes, rotating refresh tokens with reuse = session ended, quiz version, allergies, profile, devices
+    moving to the last account, inbox; `notify()` pushes to `Phone`s and removes addresses Firebase no longer knows).
+    `Phone` = its own MemoryTokenStore + `JourneyPush` (like real Firebase: a deleted address is replaced by a NEW one
+    when asked again; the plain FakePush keeps none). Journeys: new email user (+ Turn on, restart), Google (+ logout,
+    same account), quiz version raised, password reset on another phone, offline start, two accounts on one phone,
+    tap from a closed app. 8 deliberate breaks of the app all caught. 271 Flutter tests.
