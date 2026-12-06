@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.controllers import routine_controller
@@ -56,9 +56,9 @@ def mark_product_ready(step_id: int, user: CurrentUser, db: DB):
 
 
 @router.post("/steps/{step_id}/log", response_model=StepLogOut)
-def log_step(step_id: int, user: CurrentUser, db: DB):
+def log_step(step_id: int, user: CurrentUser, db: DB, background: BackgroundTasks):
     """Mark a step as done today; returns the updated day and any badge earned by it."""
-    return routine_controller.log_step(db, user, step_id)
+    return routine_controller.log_step(db, user, step_id, background)
 
 
 @router.delete("/steps/{step_id}/log", response_model=StepLogOut)

@@ -37,6 +37,9 @@ abstract final class Routes {
   static const profilePasswordNew = '/profile/password/new';
   static const profileDelete = '/profile/delete';
 
+  /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
+  static const notifications = '/notifications';
+
   /// Debug builds only.
   static const devGallery = '/dev/gallery';
   static const devConnection = '/dev/connection';

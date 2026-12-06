@@ -57,9 +57,12 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")  # Gmail App Password; SecretStr hides it in logs
     email_from_name: str = "SkinCare App"
 
-    # Push notifications: "console" prints them in the server log. Firebase (FCM) sending is added
-    # in Phase 4 with the Flutter app (decided 2026-10-17).
-    push_backend: Literal["console"] = "console"
+    # Push notifications: "console" prints them in the server log (tests, development without
+    # Firebase); "fcm" sends them through Firebase Cloud Messaging (free, Phase 4 Step 8).
+    push_backend: Literal["console", "fcm"] = "console"
+    # Key file of the service account that may ONLY send messages (role "Firebase Cloud Messaging
+    # API Admin"). Kept outside the repository and OneDrive; the project id is read from it.
+    fcm_credentials_file: str = ""
 
     # Background scheduler (APScheduler inside the backend, decided 2026-10-17): routine and
     # appointment reminders every few minutes, nightly clean-up, weekly map refresh. Off in tests,
@@ -96,6 +99,12 @@ class Settings(BaseSettings):
             self.smtp_username and self.smtp_password.get_secret_value()
         ):
             raise ValueError("EMAIL_BACKEND=smtp needs SMTP_USERNAME and SMTP_PASSWORD")
+        return self
+
+    @model_validator(mode="after")
+    def fcm_needs_credentials(self) -> "Settings":
+        if self.push_backend == "fcm" and not self.fcm_credentials_file:
+            raise ValueError("PUSH_BACKEND=fcm needs FCM_CREDENTIALS_FILE")
         return self
 
     # Google sign-in: a Google ID token is accepted only if it was issued for one of these OAuth

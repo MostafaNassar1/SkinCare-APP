@@ -1,6 +1,7 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
+from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -23,6 +24,7 @@ from app.schemas.scan import (
     WrinklesOut,
 )
 from app.services import (
+    notification_service,
     referral_service,
     scan_photo_storage,
     scan_progress_service,
@@ -62,7 +64,7 @@ def photo_refused(refusal: PhotoRefused) -> AppError:
     return AppError(422, "photo_refused", problems[0]["message"], {"problems": problems})
 
 
-def create(db: Session, user: User, data: bytes) -> NewScanOut:
+def create(db: Session, user: User, data: bytes, background: BackgroundTasks) -> NewScanOut:
     try:
         new = scan_service.run(db, user, get_analyzer(), data)
     except PhotoRefused as refusal:
@@ -73,6 +75,7 @@ def create(db: Session, user: User, data: bytes) -> NewScanOut:
     except ImageStorageError as error:
         logger.error("The scan photo could not be stored: %s", error)
         raise _unavailable() from None
+    notification_service.push_after_response(background, db, new.notifications)
     return NewScanOut(
         **_out(new.scan, _known(db)).model_dump(),
         new_achievements=[AchievementOut.model_validate(a) for a in new.achievements],

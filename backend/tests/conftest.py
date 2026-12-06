@@ -8,6 +8,7 @@ rolled back afterwards, so tests cannot affect each other.
 
 import os
 from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 # Must happen before anything from `app` is imported: the settings (and the app's engine) are
@@ -20,6 +21,9 @@ os.environ["EMAIL_CHECK_DELIVERABILITY"] = "false"
 os.environ["BCRYPT_ROUNDS"] = "4"
 # never send real emails from tests, whatever .env says (the outbox fixture also catches them)
 os.environ["EMAIL_BACKEND"] = "console"
+# never send real pushes from tests, whatever .env says (FCM tests use a fake Google)
+os.environ["PUSH_BACKEND"] = "console"
+os.environ["FCM_CREDENTIALS_FILE"] = ""
 # no background jobs during tests: they call the scheduler functions directly
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["SCHEDULER_SECRET"] = ""
@@ -43,10 +47,11 @@ from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.db.session import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User, UserProfile  # noqa: E402
-from app.services import email_service, weather_service  # noqa: E402
+from app.services import email_service, notification_service, push_service, weather_service  # noqa: E402
 from app.services.email_service import Email  # noqa: E402
 from tests.google_fake import CLIENT_ID as GOOGLE_CLIENT_ID  # noqa: E402
 from tests.google_fake import FakeGoogle  # noqa: E402
+from tests.push_fake import FakeFcm  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -140,6 +145,22 @@ def fake_google(monkeypatch) -> FakeGoogle:
     monkeypatch.setattr(id_token, "_fetch_certs", lambda request, url: google.certs)
     monkeypatch.setattr(get_settings(), "google_client_ids", [GOOGLE_CLIENT_ID])
     return google
+
+
+@pytest.fixture
+def fake_fcm(monkeypatch, db: Session) -> FakeFcm:
+    """PUSH_BACKEND=fcm with Google replaced by a fake that records every push; phones listed in
+    `fake.dead` answer "no longer registered". Background pushes use the test session."""
+    fake = FakeFcm()
+    monkeypatch.setattr(get_settings(), "push_backend", "fcm")
+    monkeypatch.setattr(push_service, "get_sender", lambda: fake)
+
+    @contextmanager
+    def test_session():
+        yield db
+
+    monkeypatch.setattr(notification_service, "open_session", test_session)
+    return fake
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
@@ -106,7 +107,9 @@ def _step_not_found() -> AppError:
     return AppError(404, "step_not_found", "This step is not part of your current routine.")
 
 
-def log_step(db: Session, user: User, step_id: int) -> StepLogOut:
+def log_step(
+    db: Session, user: User, step_id: int, background: BackgroundTasks
+) -> StepLogOut:
     """Tick a step as done TODAY (there is no date parameter: past days cannot be changed)."""
     step = routine_repository.get_step_in_active_routine(db, user.id, step_id)
     if step is None:
@@ -128,7 +131,8 @@ def log_step(db: Session, user: User, step_id: int) -> StepLogOut:
     routine_repository.add_log(db, user_id=user.id, step_id=step.id, log_date=today)
     awarded = achievement_service.award_new(db, user, today)
     db.commit()
-    notification_service.push_all(db, awarded.notifications)  # only after the commit
+    # only after the commit, and once the answer has gone back to the phone
+    notification_service.push_after_response(background, db, awarded.notifications)
     return StepLogOut(
         day=get_day(db, user, today),
         new_achievements=[AchievementOut.model_validate(a) for a in awarded.achievements],

@@ -31,6 +31,11 @@ def delete_for_user(db: Session, *, user_id: int, fcm_token: str) -> None:
     )
 
 
+def delete_tokens(db: Session, fcm_tokens: list[str]) -> None:
+    """Phones that Google no longer knows (whoever they belong to now)."""
+    db.execute(delete(UserDevice).where(UserDevice.fcm_token.in_(fcm_tokens)))
+
+
 def touch(device: UserDevice, *, user_id: int, platform: str, seen_at: datetime) -> None:
     device.user_id = user_id
     device.platform = platform

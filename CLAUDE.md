@@ -308,7 +308,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   Step 11; needs the background scheduler, a richer `weather_skin_tips` (skin type, thresholds,
   priority, new conditions like windy/polluted: migration) and a user on/off setting.
   Step 7 already collects its inputs (location, skin quiz, FCM devices).
-- **Scheduler & push (decided 2026-10-17, Step 11):** APScheduler inside the backend for now; the
+- **Scheduler & push (decided 2026-10-17, Step 11; real FCM sending since Phase 4 Step 8):** APScheduler inside the backend for now; the
   "run what is due" logic is written once so an external free trigger (GitHub Actions / cron-job.org
   calling a protected endpoint) can be added if the host sleeps. Push = `PUSH_BACKEND=console`
   (printed in the log + saved in the inbox) until Phase 4, when the Firebase project is created with
@@ -733,3 +733,61 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     real phone in Phase 6); pregnancy sheet and licences open on the root navigator (were under the tab bar); whole
     rows toggle switches / open the time picker; pull-to-refresh on the Profile tab; gender box same style as the
     others; reset screen in the profile says where the code went. 229 Flutter tests.
+    PR #29 squash-merged 2026-12-05, tag `phase4-step7`.
+  - Step 8 (push notifications, branch `mostafa/feature/phase4-step8-push`). 8.1 Firebase setup (2026-12-06, by the
+    student, guided): Firebase ADDED to the existing Google Cloud project (id `skincare-app-511414`, number
+    234927050582) on the free Spark plan; no billing account linked (checked first: linking one would auto-upgrade
+    to the paid Blaze plan; FCM = "No-cost" on Firebase's pricing page, Spark needs no card and does not expire).
+    Google Analytics off. **Never delete the Firebase project: it deletes the Google Cloud project and the Google
+    sign-in clients.** Android app registered WITHOUT a SHA-1 (not needed for push; the debug key already belongs
+    to the Google sign-in client). `mobile/android/app/google-services.json` (git-ignored). Backend key = service
+    account `skincare-push@skincare-app-511414.iam.gserviceaccount.com` with ONLY the role "Firebase Cloud Messaging
+    API Admin" (least privilege, not Firebase's all-powerful admin key), file
+    `C:\SkinCareData\secrets\fcm-service-account.json` (outside OneDrive + repo); FCM API (V1) enabled.
+    8.2 backend (2026-12-06): `PUSH_BACKEND=console|fcm` + `FCM_CREDENTIALS_FILE` (tests force console; the
+    student's `.env` = fcm). `services/push_service.py`: FcmSender (google-auth + requests, one request per phone,
+    token renewed only when expired; google-auth's Request CLOSES the session it is given when thrown away, so token
+    renewal has its own session), message = notification + data {notification_id, type} + Android channel per type
+    (reminders / forecast / achievements / appointments / general: the app creates them in 8.3) + ttl (reminder 1 h,
+    appointment 2 h, forecast 6 h, badges default), `is_dead` (checked on the real API: 404 UNREGISTERED,
+    SENDER_ID_MISMATCH, 400 with a field violation on `message.token`; any other 400 is our bug and never deletes
+    phones). Failures logged and skipped (the inbox has it), never retried; tokens never logged.
+    `notification_service`: `push_all` (scheduler, waits) and `push_after_response(background, db, notifications)`
+    (ticks and scans: FastAPI BackgroundTasks, after the answer; the background deletes dead phones in its own
+    session, `open_session`). Tests: `fake_fcm` fixture (tests/conftest.py + tests/push_fake.py), 4 deliberate
+    breaks caught. 1,174 backend tests.
+    8.3 app (2026-12-06): packages firebase_core 5.2, firebase_messaging 17.1, flutter_local_notifications 23 (BSD) +
+    Gradle plugin `com.google.gms.google-services` 4.4.4; manifest POST_NOTIFICATIONS + Firebase defaults (icon
+    `@drawable/ic_notification` = the logo's white leaves, made from assets/logo/leaves.png; teal; channel "general").
+    `lib/core/push/`: `push_channels.dart` (5 Android categories, ids = the server's CHANNELS, checked by a test),
+    `push_messaging.dart` (PushMessaging interface; FirebasePushMessaging started in main(), never throws: no Google
+    services = no pushes; shows pushes that arrive while the app is open; taps from the tray, the open app and the
+    launch), `push_registrar.dart` (signed in + allowed: POST /me/devices once per address, again on a new address,
+    after failures and on return to the app; NOBODY signed in = Firebase address deleted (`forget`), the server's next
+    push gets UNREGISTERED and removes the phone: no signed-in call at logout, an offline logout is finished at the
+    next start; DELETE /me/devices stays unused), `push_permission.dart` (asked only when needed: a reminder switch
+    turned on, or "Turn on" on the Today card; refused twice = settings page), `push_taps.dart` (a tap waits until
+    signed in + profile ready; dropped when signed out). **Registration tokens on purpose:** firebase_messaging 17
+    deprecates getToken/deleteToken for register() (Firebase Installation IDs); the server is built and checked for
+    the v1 `token` field, so the 3 calls carry `// ignore: deprecated_member_use` + reasons (moving both = future
+    work). `features/notifications/` (screen 13 inbox: newest first, pages on scroll, tinted unread rows with a dot,
+    "Mark all read", tap = read; server titles shown without their leading emoji since the icon shows the kind;
+    `NotificationBell` with the unread number; `TurnOnNotificationsCard` (Today) and `NotificationsOffCard`
+    (Reminders) in `widgets/`). Route `/notifications` above the tabs; a tapped push marks it read and opens the inbox
+    (Phase 5: the matching screen). `TodayTab` placeholder has the bell + card. app.dart: registrar, taps, pushes
+    while open (`pushArrivalsProvider`), return to the app (permission, address, bell), bell reset at sign-out.
+    Tests: `test/support/fake_push.dart` (FakePush, in every harness: allowed, no address), push_test (15),
+    notifications_test (17); 5 deliberate breaks caught. 261 Flutter tests.
+    8.4 real run (2026-12-06, temporary copy `skincare_app_run84`, real FCM, reminders sent with
+    `run_scheduler_once --now ...`, emulator WINDOW watched by the student; dropped after): "Turn on" → Android's
+    question → Allow → device row; pushes with the app open (banner + bell), in the background (tray, leaves icon)
+    and closed (process ended); taps open the inbox and mark read; the old install's address was removed by the
+    server (UNREGISTERED); logout → next push not delivered, row deleted; login again → new address; 0 server errors.
+    Fixed: a tap that STARTS the app opened the inbox above the splash and Back stayed on the splash (pops are not
+    redirected) → `_pushOnTabs` in app.dart waits until the router has settled; return to the app now refreshes an
+    open inbox too (`pushArrivals`); the bell's bare number was its screen-reader name (ExcludeSemantics). Known
+    (Android): tapping a collapsed GROUP of notifications opens the app without saying which one (no read mark; the
+    bell shows it). The launcher's emulator boots from its snapshot: an app installed in a `-no-snapshot-save` run is
+    gone there (reinstall). 264 Flutter tests (3 new ones fail on the old code). After a demo, the student chose
+    unread rows on teal mist (read = white; the first light grey was hardly visible); opening the inbox still marks
+    nothing read (only a tap or "Mark all read", the student's decision 2026-12-06).

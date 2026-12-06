@@ -6,6 +6,7 @@ import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/network/backend_status.dart';
 import 'package:skincare/core/providers.dart';
+import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/core/theme/app_theme.dart';
 import 'package:skincare/core/widgets/app_logo.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
@@ -14,6 +15,7 @@ import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 
 import 'support/fake_backend.dart';
 import 'support/fake_google.dart';
+import 'support/fake_push.dart';
 import 'support/profile_answers.dart';
 
 class ScriptedChecker extends BackendStatusChecker {
@@ -49,6 +51,7 @@ Future<FakeBackend> startApp(
         tokenStoreProvider.overrideWithValue(MemoryTokenStore(savedLogin)),
         httpAdapterProvider.overrideWithValue(backend),
         googleAccountPickerProvider.overrideWithValue(google),
+        pushMessagingProvider.overrideWithValue(FakePush()),
       ],
       child: const SkinCareApp(),
     ),

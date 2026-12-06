@@ -8,6 +8,7 @@ import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/device/device_location.dart';
 import 'package:skincare/core/device/device_time_zone.dart';
 import 'package:skincare/core/providers.dart';
+import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 import 'package:skincare/features/profile/screens/account_screens.dart';
@@ -19,6 +20,7 @@ import 'package:skincare/features/profile/screens/reminders_screen.dart';
 import '../../support/fake_backend.dart';
 import '../../support/fake_device.dart';
 import '../../support/fake_google.dart';
+import '../../support/fake_push.dart';
 import '../../support/profile_answers.dart';
 import '../onboarding/onboarding_test.dart'
     show ingredientsJson, quizJson, resultJson;
@@ -63,6 +65,7 @@ Future<App> openProfile(
         tokenStoreProvider.overrideWithValue(store),
         httpAdapterProvider.overrideWithValue(backend),
         googleAccountPickerProvider.overrideWithValue(google),
+        pushMessagingProvider.overrideWithValue(FakePush()),
         deviceLocationProvider.overrideWithValue(location),
         deviceTimeZoneProvider.overrideWithValue(FakeTimeZone('Asia/Beirut')),
       ],

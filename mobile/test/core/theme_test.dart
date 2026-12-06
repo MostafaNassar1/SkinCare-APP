@@ -29,6 +29,8 @@ void main() {
       'warn on its soft card': (AppColors.warn, AppColors.warnSoft),
       'success on its soft card': (AppColors.success, AppColors.successSoft),
       'teal dark on mist': (AppColors.tealDark, AppColors.mist),
+      'muted on mist (unread notifications)': (AppColors.muted, AppColors.mist),
+      'ink on mist (unread notifications)': (AppColors.ink, AppColors.mist),
       'Top pick text on peach': (AppColors.peachText, AppColors.peachSoft),
       'ink on peach dots': (AppColors.ink, AppColors.peach),
     };

@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/providers.dart';
+import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
+import '../../support/fake_push.dart';
 
 /// A ProviderContainer wired to a [FakeBackend], phone storage in memory and a clock the test
 /// moves by hand.
@@ -19,6 +21,7 @@ class AuthHarness {
         tokenStoreProvider.overrideWithValue(store),
         httpAdapterProvider.overrideWithValue(backend),
         googleAccountPickerProvider.overrideWithValue(google),
+        pushMessagingProvider.overrideWithValue(push),
         clockProvider.overrideWithValue(() => now),
         ...overrides,
       ],
@@ -28,6 +31,7 @@ class AuthHarness {
 
   final backend = FakeBackend();
   final google = FakeGooglePicker();
+  final push = FakePush();
   final store = MemoryTokenStore();
   DateTime now = DateTime.utc(2026, 12, 4, 10);
   late final ProviderContainer container;
