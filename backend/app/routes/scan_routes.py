@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.controllers import scan_controller
@@ -51,11 +51,16 @@ PHOTO_IN_DOCS = {
     dependencies=[Depends(private_answer)],
     openapi_extra=PHOTO_IN_DOCS,
 )
-def create_scan(user: CurrentUser, db: DB, photo: Annotated[bytes, Depends(photo_body)]):
+def create_scan(
+    user: CurrentUser,
+    db: DB,
+    photo: Annotated[bytes, Depends(photo_body)],
+    background: BackgroundTasks,
+):
     """Scan one face photo: the request body is the JPEG or PNG file itself (at most 15 MB, the
     camera's original). 422 `photo_refused` lists every problem of the photo in
     `details.problems`; 503 `scan_unavailable` when the models or the photo storage are off."""
-    return scan_controller.create(db, user, photo)
+    return scan_controller.create(db, user, photo, background)
 
 
 @router.get("", response_model=ScanListOut, dependencies=[Depends(private_answer)])

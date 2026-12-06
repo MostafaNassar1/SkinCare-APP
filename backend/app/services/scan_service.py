@@ -9,11 +9,10 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Achievement, ScanResult, ScanResultConcern, User
+from app.models import Achievement, Notification, ScanResult, ScanResultConcern, User
 from app.repositories import scan_repository, skin_concern_repository
 from app.services import (
     achievement_service,
-    notification_service,
     referral_service,
     scan_photo_storage,
     scan_rules,
@@ -36,6 +35,7 @@ Area = tuple[int, int, int, int]  # left, top, right, bottom
 class NewScan:
     scan: ScanResult
     achievements: list[Achievement]  # badges earned by this scan
+    notifications: list[Notification]  # saved; the caller pushes them after the answer
 
 
 def run(db: Session, user: User, analyzer: Analyzer, data: bytes) -> NewScan:
@@ -74,9 +74,8 @@ def run(db: Session, user: User, analyzer: Analyzer, data: bytes) -> NewScan:
     referral_service.refresh(db, user)
     awarded = achievement_service.award_new(db, user, user_today(user))
     db.commit()
-    notification_service.push_all(db, awarded.notifications)  # only after the commit
     logger.info("Scan %d done in %s s", scan.id, round(sum(analysis.seconds.values()), 1))
-    return NewScan(scan, awarded.achievements)
+    return NewScan(scan, awarded.achievements, awarded.notifications)
 
 
 def _kept_area(checked: CheckedPhoto, margins: dict) -> Area:

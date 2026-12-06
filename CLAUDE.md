@@ -308,7 +308,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   Step 11; needs the background scheduler, a richer `weather_skin_tips` (skin type, thresholds,
   priority, new conditions like windy/polluted: migration) and a user on/off setting.
   Step 7 already collects its inputs (location, skin quiz, FCM devices).
-- **Scheduler & push (decided 2026-10-17, Step 11):** APScheduler inside the backend for now; the
+- **Scheduler & push (decided 2026-10-17, Step 11; real FCM sending since Phase 4 Step 8):** APScheduler inside the backend for now; the
   "run what is due" logic is written once so an external free trigger (GitHub Actions / cron-job.org
   calling a protected endpoint) can be added if the host sleeps. Push = `PUSH_BACKEND=console`
   (printed in the log + saved in the inbox) until Phase 4, when the Firebase project is created with
@@ -733,3 +733,26 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     real phone in Phase 6); pregnancy sheet and licences open on the root navigator (were under the tab bar); whole
     rows toggle switches / open the time picker; pull-to-refresh on the Profile tab; gender box same style as the
     others; reset screen in the profile says where the code went. 229 Flutter tests.
+    PR #29 squash-merged 2026-12-05, tag `phase4-step7`.
+  - Step 8 (push notifications, branch `mostafa/feature/phase4-step8-push`). 8.1 Firebase setup (2026-12-06, by the
+    student, guided): Firebase ADDED to the existing Google Cloud project (id `skincare-app-511414`, number
+    234927050582) on the free Spark plan; no billing account linked (checked first: linking one would auto-upgrade
+    to the paid Blaze plan; FCM = "No-cost" on Firebase's pricing page, Spark needs no card and does not expire).
+    Google Analytics off. **Never delete the Firebase project: it deletes the Google Cloud project and the Google
+    sign-in clients.** Android app registered WITHOUT a SHA-1 (not needed for push; the debug key already belongs
+    to the Google sign-in client). `mobile/android/app/google-services.json` (git-ignored). Backend key = service
+    account `skincare-push@skincare-app-511414.iam.gserviceaccount.com` with ONLY the role "Firebase Cloud Messaging
+    API Admin" (least privilege, not Firebase's all-powerful admin key), file
+    `C:\SkinCareData\secrets\fcm-service-account.json` (outside OneDrive + repo); FCM API (V1) enabled.
+    8.2 backend (2026-12-06): `PUSH_BACKEND=console|fcm` + `FCM_CREDENTIALS_FILE` (tests force console; the
+    student's `.env` = fcm). `services/push_service.py`: FcmSender (google-auth + requests, one request per phone,
+    token renewed only when expired; google-auth's Request CLOSES the session it is given when thrown away, so token
+    renewal has its own session), message = notification + data {notification_id, type} + Android channel per type
+    (reminders / forecast / achievements / appointments / general: the app creates them in 8.3) + ttl (reminder 1 h,
+    appointment 2 h, forecast 6 h, badges default), `is_dead` (checked on the real API: 404 UNREGISTERED,
+    SENDER_ID_MISMATCH, 400 with a field violation on `message.token`; any other 400 is our bug and never deletes
+    phones). Failures logged and skipped (the inbox has it), never retried; tokens never logged.
+    `notification_service`: `push_all` (scheduler, waits) and `push_after_response(background, db, notifications)`
+    (ticks and scans: FastAPI BackgroundTasks, after the answer; the background deletes dead phones in its own
+    session, `open_session`). Tests: `fake_fcm` fixture (tests/conftest.py + tests/push_fake.py), 4 deliberate
+    breaks caught. 1,174 backend tests.
