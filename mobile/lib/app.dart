@@ -68,11 +68,13 @@ class _SkinCareAppState extends ConsumerState<SkinCareApp> {
     if (status == SessionStatus.signedOut) ref.invalidate(unreadCountProvider);
   }
 
-  /// Back in the app (maybe from Android's settings page): permission, address and bell again.
+  /// Back in the app (maybe from Android's settings page): permission and address again; the bell
+  /// and an open inbox read the server again, as for a push (pushes that came while the app was in
+  /// the background are only in the tray; found in the real run of Step 8.4).
   void _onResume() {
     unawaited(ref.read(pushPermissionProvider.notifier).refresh());
     unawaited(ref.read(pushRegistrarProvider).sync());
-    unawaited(ref.read(unreadCountProvider.notifier).refresh());
+    ref.read(pushArrivalsProvider.notifier).arrived();
   }
 
   /// A tapped push: seen, so read; the inbox opens on top of where the user was. (Phase 5 opens
@@ -82,7 +84,34 @@ class _SkinCareAppState extends ConsumerState<SkinCareApp> {
     if (id != null) {
       unawaited(ref.read(unreadCountProvider.notifier).markPushRead(id));
     }
-    ref.read(routerProvider).push(Routes.notifications);
+    _pushOnTabs(Routes.notifications);
+  }
+
+  /// Opens [path] above the tabs. A tap that STARTED the app arrives while the splash screen is
+  /// still shown (the router moves to Today just after); opened there, Back would return to the
+  /// splash and stay (a pop is never redirected; found in the real run of Step 8.4). So it waits
+  /// until the router has left the pages a ready user never stays on.
+  void _pushOnTabs(String path) {
+    final router = ref.read(routerProvider);
+    final gate = ref.read(profileGateProvider);
+    bool settled() =>
+        appRedirect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          _session.status,
+          gate.state,
+        ) ==
+        null;
+    if (settled()) {
+      router.push(path);
+      return;
+    }
+    void moved() {
+      if (!settled()) return;
+      router.routerDelegate.removeListener(moved);
+      router.push(path);
+    }
+
+    router.routerDelegate.addListener(moved);
   }
 
   @override

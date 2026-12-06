@@ -6,8 +6,9 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/notifications_repository.dart';
 
-/// Counts the pushes that arrived while the app was open: the bell and an open inbox listen to it
-/// and read the server again (app.dart adds one per push).
+/// Counts the moments something new may be on the server: a push that arrived while the app was
+/// open, or the return to the app. The bell and an open inbox listen to it and read the server
+/// again (app.dart adds one each time).
 class PushArrivals extends Notifier<int> {
   @override
   int build() => 0;

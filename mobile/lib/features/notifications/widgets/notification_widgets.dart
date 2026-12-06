@@ -22,7 +22,8 @@ class NotificationBell extends ConsumerWidget {
       },
       icon: Badge(
         isLabelVisible: unread > 0,
-        label: Text(unread > 99 ? '99+' : '$unread'),
+        // the tooltip already says it; the bare number alone was read out as the bell's name
+        label: ExcludeSemantics(child: Text(unread > 99 ? '99+' : '$unread')),
         child: const Icon(Icons.notifications_none_rounded),
       ),
     );

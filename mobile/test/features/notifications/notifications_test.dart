@@ -9,6 +9,8 @@ import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/notifications/controllers/notifications_controllers.dart';
 import 'package:skincare/features/notifications/data/notifications_repository.dart';
 import 'package:skincare/features/notifications/screens/notifications_screen.dart';
+import 'package:skincare/features/shell/today_tab.dart';
+import 'package:skincare/features/start/start_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
@@ -294,6 +296,69 @@ void main() {
         expect(app.count('POST /me/notifications/3/read'), 1);
       },
     );
+
+    // found in the real run of Step 8.4: Back returned to the splash screen and stayed there
+    testWidgets(
+      'a push that started the app: the inbox opens above Today, Back goes to Today',
+      (tester) async {
+        final push = FakePush()
+          ..launchTap = const PushMessage(type: 'reminder', notificationId: 3);
+        final app = await openToday(tester, inbox: three, push: push);
+        expect(find.byType(NotificationsScreen), findsOneWidget);
+        expect(app.count('POST /me/notifications/3/read'), 1);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SplashScreen), findsNothing);
+        expect(find.byType(TodayTab), findsOneWidget);
+      },
+    );
+
+    // found in the real run of Step 8.4: pushes that came in the background were missing
+    testWidgets(
+      'back in the app: an open inbox and the bell read the server again',
+      (tester) async {
+        var items = [note(1, read: true)];
+        final app = await openToday(tester);
+        app.backend.serve(
+          'GET /me/notifications',
+          (_) => FakeAnswer(200, page(items)),
+        );
+        await openInbox(tester);
+        expect(find.text('Time for your evening routine'), findsOneWidget);
+
+        items = [note(2, message: 'Time for your morning routine'), ...items];
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pumpAndSettle();
+
+        expect(find.text('Time for your morning routine'), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Notifications, 1 unread'), findsOneWidget);
+      },
+    );
+
+    // found in the real run of Step 8.4: a screen reader called the bell "1"
+    testWidgets('the bell is named by its tooltip, not by the bare number', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await openToday(tester, inbox: page([note(1)]));
+
+      expect(find.bySemanticsLabel('1'), findsNothing);
+      expect(find.byTooltip('Notifications, 1 unread'), findsOneWidget);
+      handle.dispose();
+    });
 
     testWidgets('a push arriving while the app is open updates the bell', (
       tester,

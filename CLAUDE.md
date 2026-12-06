@@ -778,3 +778,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     while open (`pushArrivalsProvider`), return to the app (permission, address, bell), bell reset at sign-out.
     Tests: `test/support/fake_push.dart` (FakePush, in every harness: allowed, no address), push_test (15),
     notifications_test (17); 5 deliberate breaks caught. 261 Flutter tests.
+    8.4 real run (2026-12-06, temporary copy `skincare_app_run84`, real FCM, reminders sent with
+    `run_scheduler_once --now ...`, emulator WINDOW watched by the student; dropped after): "Turn on" → Android's
+    question → Allow → device row; pushes with the app open (banner + bell), in the background (tray, leaves icon)
+    and closed (process ended); taps open the inbox and mark read; the old install's address was removed by the
+    server (UNREGISTERED); logout → next push not delivered, row deleted; login again → new address; 0 server errors.
+    Fixed: a tap that STARTS the app opened the inbox above the splash and Back stayed on the splash (pops are not
+    redirected) → `_pushOnTabs` in app.dart waits until the router has settled; return to the app now refreshes an
+    open inbox too (`pushArrivals`); the bell's bare number was its screen-reader name (ExcludeSemantics). Known
+    (Android): tapping a collapsed GROUP of notifications opens the app without saying which one (no read mark; the
+    bell shows it). The launcher's emulator boots from its snapshot: an app installed in a `-no-snapshot-save` run is
+    gone there (reinstall). 264 Flutter tests (3 new ones fail on the old code).
