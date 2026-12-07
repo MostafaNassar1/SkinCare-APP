@@ -846,3 +846,13 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `sources` ["photo"] / ["quiz"] / both (`concern_service.CurrentConcerns.sources`; the more severe level still
     wins). Test `test_the_saved_routine_can_be_sent_back_unchanged` rebuilds the save body from GET /me/routine
     alone, as the app's edit screen will. 2 deliberate breaks caught.
+    1.3 app logic: `features/routine/data/routine_repository.dart` (Recommendations, Concern + sources, Product,
+    RecommendedStep, StepKey = (timeOfDay, mappingId), RoutineDay / RoutineStep (also for Step 2's Today), RoutineSaved
+    + OwnProductWarning, StepChoiceBody; `today()` = null on 404 `no_routine`) + `controllers/routine_builder.dart`
+    (RoutineBuilder: first time = every step in with its Top pick; editing = each step as saved, a recommended step
+    the routine lacks starts OUT ("Add"), saved steps no longer recommended in `leaving` = "removed when you save"
+    (the student's choice a, 2026-12-07); a saved product no longer safe = `productGone`, never swapped silently, save
+    blocked until chosen; days sent only when they differ from the recommended ones; 409 `steps_conflict` →
+    `conflict` (screen 23); 422 `unknown_step` / `product_not_suitable` → recommendations reloaded, fitting choices
+    kept; own-product warnings only from the server's save answer). Test JSON in `test/support/routine_answers.dart`.
+    300 Flutter tests (6 deliberate breaks caught).
