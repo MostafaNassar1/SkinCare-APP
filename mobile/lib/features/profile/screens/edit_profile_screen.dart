@@ -250,7 +250,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 child: InputDecorator(
                   decoration: const InputDecoration(
                     helperText: 'Follows your phone. Reminders and the forecast use it.',
-                    helperMaxLines: 2,
                   ),
                   child: Row(
                     children: [

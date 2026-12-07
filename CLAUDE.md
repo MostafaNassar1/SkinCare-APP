@@ -791,3 +791,27 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     gone there (reinstall). 264 Flutter tests (3 new ones fail on the old code). After a demo, the student chose
     unread rows on teal mist (read = white; the first light grey was hardly visible); opening the inbox still marks
     nothing read (only a tap or "Mark all read", the student's decision 2026-12-06).
+    PR #30 squash-merged 2026-12-06, tag `phase4-step8`.
+  - Step 9 (integration, branch `mostafa/feature/phase4-step9-integration`). 9.1 journey tests (2026-12-06):
+    `mobile/test/journeys/` = 7 whole-app journeys (real app, screen by screen) on a `PretendServer` that REMEMBERS
+    (accounts, codes, rotating refresh tokens with reuse = session ended, quiz version, allergies, profile, devices
+    moving to the last account, inbox; `notify()` pushes to `Phone`s and removes addresses Firebase no longer knows).
+    `Phone` = its own MemoryTokenStore + `JourneyPush` (like real Firebase: a deleted address is replaced by a NEW one
+    when asked again; the plain FakePush keeps none). Journeys: new email user (+ Turn on, restart), Google (+ logout,
+    same account), quiz version raised, password reset on another phone, offline start, two accounts on one phone,
+    tap from a closed app. 8 deliberate breaks of the app all caught. 271 Flutter tests.
+    9.2 real run (2026-12-06/07, temporary copy `skincare_app_run92`, console emails, emulator WINDOW; dropped after,
+    0 server errors): fresh install → sign-up + code → real quiz v3 → result → allergies → forecast → Today (DB = what
+    was typed); Turn on → device row → push with the app open; profile edit, switches, location (~11 s), change
+    password (old refused, new works), new Firebase address replaces the old row; server stopped → "No connection" +
+    Try again, never logged out. Hard cases: landscape OK on Profile / inbox / Edit profile (the Today PLACEHOLDER is
+    hidden under the tab bar in landscape: the Phase 5 Today must scroll); 200 % text: welcome scrolls, login /
+    inbox / Profile / Reminders OK. **Fixed (96f2d56):** tab bar labels follow the text size up to 130 %
+    (`AppTabBar.maxTextScale`), one line, shrunk to fit (at 200 % "Calendar" wrapped, overflow 26 px, "Scan" hit the
+    circle); bell number same limit; `AppTag` minimum height (word cut off); field help / error lines wrap up to 5
+    (theme). Noted, not fixed: register ~3.2 s and reset-password ~2 s on the server (bcrypt + email; re-check on the
+    host in Phase 6); the quiz progress bar is read as "9, Quiz progress" (minor). Emulator note: the launcher boots
+    from its snapshot, so the font size / rotation and any app installed in an earlier run are reset (reinstall).
+    275 Flutter tests.
+    9.3 done 2026-12-07: `Final Year Project\Documentation\Phase 4 Summary (Flutter App Foundation).docx` (6 pages,
+    same layout as the Phase 3 summary; made with python-docx, checked through Word's PDF export).
