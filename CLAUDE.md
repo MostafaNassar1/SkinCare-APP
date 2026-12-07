@@ -813,3 +813,5 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     host in Phase 6); the quiz progress bar is read as "9, Quiz progress" (minor). Emulator note: the launcher boots
     from its snapshot, so the font size / rotation and any app installed in an earlier run are reset (reinstall).
     275 Flutter tests.
+    9.3 done 2026-12-07: `Final Year Project\Documentation\Phase 4 Summary (Flutter App Foundation).docx` (6 pages,
+    same layout as the Phase 3 summary; made with python-docx, checked through Word's PDF export).
