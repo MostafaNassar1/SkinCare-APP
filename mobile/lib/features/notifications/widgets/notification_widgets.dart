@@ -22,8 +22,14 @@ class NotificationBell extends ConsumerWidget {
       },
       icon: Badge(
         isLabelVisible: unread > 0,
-        // the tooltip already says it; the bare number alone was read out as the bell's name
-        label: ExcludeSemantics(child: Text(unread > 99 ? '99+' : '$unread')),
+        // the tooltip already says it; the bare number alone was read out as the bell's name.
+        // Its size follows the phone's text only up to 130 %: at 200 % it reached the screen edge.
+        label: ExcludeSemantics(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Text(unread > 99 ? '99+' : '$unread'),
+          ),
+        ),
         child: const Icon(Icons.notifications_none_rounded),
       ),
     );

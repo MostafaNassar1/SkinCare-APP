@@ -4,11 +4,19 @@ import '../theme/app_colors.dart';
 
 /// The bottom bar of the design (deck v2): Today · Calendar · Scan (raised centre button) · Map
 /// · Profile.
+///
+/// The labels follow the phone's text size only up to [maxTextScale] and stay on one line
+/// (shrunk to fit a narrow phone): at 200 % "Calendar" broke onto two lines, overflowed the
+/// bar and "Scan" ran into the camera circle (found in the real run of Phase 4 Step 9.2). The bar
+/// keeps its height, as Android's own bars do; screen readers still read every full name.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({super.key, required this.currentIndex, required this.onTap});
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+
+  /// The largest text size of the labels (1.3 = 130 %).
+  static const maxTextScale = 1.3;
 
   static const _tabs = [
     (Icons.wb_sunny_outlined, Icons.wb_sunny_rounded, 'Today'),
@@ -30,13 +38,16 @@ class AppTabBar extends StatelessWidget {
           decoration: const BoxDecoration(
             border: Border(top: BorderSide(color: AppColors.line)),
           ),
-          child: Row(
-            children: [
-              for (var i = 0; i < _tabs.length; i++)
-                Expanded(
-                  child: i == 2 ? _scanButton(label, i) : _tab(label, i),
-                ),
-            ],
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: maxTextScale,
+            child: Row(
+              children: [
+                for (var i = 0; i < _tabs.length; i++)
+                  Expanded(
+                    child: i == 2 ? _scanButton(label, i) : _tab(label, i),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -72,7 +83,7 @@ class AppTabBar extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 3),
-            Text(text, style: label.copyWith(color: color)),
+            _label(text, label.copyWith(color: color)),
           ],
         ),
       ),
@@ -122,9 +133,9 @@ class AppTabBar extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Text(
+                child: _label(
                   'Scan',
-                  style: label.copyWith(
+                  label.copyWith(
                     color: selected ? AppColors.tealDark : AppColors.muted,
                   ),
                 ),
@@ -135,4 +146,13 @@ class AppTabBar extends StatelessWidget {
       ),
     );
   }
+
+  /// One line, made smaller rather than cut or wrapped when the tab is too narrow.
+  Widget _label(String text, TextStyle style) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 2),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, style: style, maxLines: 1, softWrap: false),
+    ),
+  );
 }

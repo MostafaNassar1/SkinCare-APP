@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/theme/app_theme.dart';
 import 'package:skincare/core/widgets/app_tab_bar.dart';
@@ -166,6 +167,98 @@ void main() {
       expect(tapped, 2);
     },
   );
+
+  testWidgets('with 200 % text a tag grows around its word', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const Scaffold(
+          body: Center(child: AppTag('Automatic', tone: Tone.teal)),
+        ),
+      ),
+    );
+
+    // the height the word needs (a fixed height squeezes its box too, so compare with this)
+    final needed = tester
+        .renderObject<RenderParagraph>(find.text('Automatic'))
+        .getMinIntrinsicHeight(double.infinity);
+    expect(
+      tester.getSize(find.byType(AppTag)).height,
+      greaterThanOrEqualTo(needed),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long help line under a field wraps instead of ending in …', (
+    tester,
+  ) async {
+    // the test font draws every letter as a wide square: 600 wide gives about 4 lines
+    tester.view.physicalSize = const Size(600, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const help = 'Follows your phone. Reminders and the forecast use it.';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const Scaffold(
+          body: TextField(decoration: InputDecoration(helperText: help)),
+        ),
+      ),
+    );
+
+    final line = tester.renderObject<RenderParagraph>(find.text(help));
+    expect(line.didExceedMaxLines, isFalse);
+  });
+
+  for (final width in [412.0, 320.0]) {
+    testWidgets(
+      'the bottom bar at 200 % text on a $width dp phone: one line each, no overflow, Scan under its circle',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Scaffold(
+              bottomNavigationBar: AppTabBar(currentIndex: 0, onTap: (_) {}),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull); // no overflow
+        final oneLine = tester.getSize(find.text('Today')).height;
+        for (final name in ['Today', 'Calendar', 'Scan', 'Map', 'Profile']) {
+          expect(tester.getSize(find.text(name)).height, oneLine, reason: name);
+        }
+        final circle = tester.getRect(find.byIcon(Icons.photo_camera_rounded));
+        expect(
+          circle.bottom,
+          lessThanOrEqualTo(tester.getRect(find.text('Scan')).top),
+        );
+        // still larger than normal text: people who need big text get some of it
+        expect(
+          tester.renderObject<RenderParagraph>(find.text('Map')).textScaler,
+          const TextScaler.linear(1.3),
+        );
+      },
+    );
+  }
 
   group('state views', () {
     testWidgets('empty state: title, message and next step', (tester) async {

@@ -13,8 +13,9 @@ class AppTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      // at least 24 high, taller with large text (a fixed height cut the word off at 200 %)
+      constraints: const BoxConstraints(minHeight: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: tone.background,
         borderRadius: BorderRadius.circular(8),

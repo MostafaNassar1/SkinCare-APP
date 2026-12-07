@@ -96,6 +96,9 @@ ThemeData buildAppTheme() {
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
+      // help and error lines wrap instead of ending in "…" with large text (Step 9.2)
+      helperMaxLines: 5,
+      errorMaxLines: 5,
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
