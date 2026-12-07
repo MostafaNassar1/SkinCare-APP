@@ -28,7 +28,8 @@ class LevelTag extends StatelessWidget {
       label: 'Level: $text',
       excludeSemantics: true,
       child: Container(
-        height: 24,
+        // at least 24 high, taller with large text (a fixed 24 cut the word at 200 %)
+        constraints: const BoxConstraints(minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: AppColors.neutralSoft,

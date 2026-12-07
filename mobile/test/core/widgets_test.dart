@@ -78,6 +78,32 @@ void main() {
       },
     );
 
+    testWidgets('grows with large text instead of cutting the word', (
+      tester,
+    ) async {
+      Future<double> heightAt(double scale) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(),
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: const Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: LevelTag('mild'),
+                ),
+              ),
+            ),
+          ),
+        );
+        return tester.getSize(find.byType(LevelTag)).height;
+      }
+
+      expect(await heightAt(1), 24, reason: 'normal size unchanged');
+      // 12 px text at 200 % is ~32 px tall: a 24 px tag cut it (real run, 2026-12-07)
+      expect(await heightAt(2), greaterThan(30));
+    });
+
     testWidgets('screen readers hear the level, not three dots', (
       tester,
     ) async {

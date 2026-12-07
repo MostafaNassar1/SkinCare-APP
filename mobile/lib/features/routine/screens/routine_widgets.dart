@@ -69,8 +69,8 @@ class DayChips extends StatelessWidget {
         children: [
           for (final day in weekdays)
             Container(
+              // no `alignment` here: it makes a Container as wide as it may be (a whole line)
               constraints: const BoxConstraints(minWidth: 32, minHeight: 28),
-              alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: days.contains(day)
@@ -78,15 +78,20 @@ class DayChips extends StatelessWidget {
                     : AppColors.neutralSoft,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Text(
-                dayShort[day]!,
-                style: style.copyWith(
-                  color: days.contains(day)
-                      ? AppColors.tealDark
-                      : AppColors.muted,
-                  fontWeight: days.contains(day)
-                      ? FontWeight.w700
-                      : FontWeight.w500,
+              // centred inside the minimum size, but only as wide as the text
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  dayShort[day]!,
+                  style: style.copyWith(
+                    color: days.contains(day)
+                        ? AppColors.tealDark
+                        : AppColors.muted,
+                    fontWeight: days.contains(day)
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                  ),
                 ),
               ),
             ),

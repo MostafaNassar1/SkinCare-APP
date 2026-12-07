@@ -453,7 +453,16 @@ void main() {
         await tap(tester, "I'll use my own product");
         expect(tester.takeException(), isNull, reason: '21');
         await tester.enterText(find.byType(TextField), 'My Gel');
+        // "Done" closes the keyboard, as a user does: a focused field keeps scrolling itself
+        // back into view, so at 200 % the chips below could not be reached
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
         await tap(tester, 'fragrance');
+        // the tap really ticked it (a missed tap on an off-screen chip once went unnoticed)
+        expect(
+          find.textContaining('allergic to fragrance', skipOffstage: false),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull, reason: '21 with a warning');
         await tap(tester, 'Use my product');
         await tap(tester, 'Choose · 3 of 4');
