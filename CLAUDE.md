@@ -345,7 +345,12 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `invalid_event_time` beyond 5 years). `GET /me/calendar.ics` (RFC 5545 by hand in
   `services/ics_service.py`: CRLF, 75-byte folding, escaping, UTC times, stable UIDs; last 30 days +
   next 365; appointments 1 h with a 2 h alarm, cancelled = STATUS:CANCELLED; `no-store`).
-- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo.
+- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo. Hosting discussion PARKED by
+  the student until Phase 5 Step 8 (re-check every free plan's official page then; deploy at the start of Phase 6).
+  Leaning on 2026-12-07: database = Supabase free (choose the region, e.g. Frankfurt; no backups on the free plan
+  → our own nightly pg_dump; Aiven rejected: no region choice, 20 connections), backend = Oracle Always Free in
+  the same region (fallback: Hugging Face Spaces). Render rejected (free = 512 MB RAM, 0.1 CPU, sleeps after 15 min:
+  the measured scan needs ~550 MB and real CPU). Vercel only for the Phase 7 React admin (the Flutter app is an APK).
 - The local DB password is the PostgreSQL default (same as the username): fine for local
   development only, **must be changed to a strong one before hosting**.
 
@@ -815,3 +820,23 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     275 Flutter tests.
     9.3 done 2026-12-07: `Final Year Project\Documentation\Phase 4 Summary (Flutter App Foundation).docx` (6 pages,
     same layout as the Phase 3 summary; made with python-docx, checked through Word's PDF export).
+    PR #31 squash-merged 2026-12-07, tag `phase4-step9`. **Large text (the student's decision, 2026-12-07):** the
+    app follows the phone's text size up to 200 %; only the 5 tab labels and the bell's number stop at 130 %
+    (`AppTabBar.maxTextScale`). Keep it that way; every new screen must work at 200 %.
+- **Phase 4 COMPLETE on 2026-12-07** (Steps 0-9; 275 Flutter + 1,174 backend tests; last daily summary = Day 18,
+  7 December 2026, the next one is Day 19).
+- **Phase 5 planned 2026-12-07 (daily care, screens 12 and 19-41 of deck v2).** Steps, each on its own branch
+  `mostafa/feature/phase5-step<N>-...`: 1 recommendations + saving / editing the routine (12, 19-24; first, because
+  Today needs a routine a real user can create) · 2 Today: routine, ticks, "I have it now", new badge, streak and
+  badges, forecast, Skin tips (25-30; must scroll in landscape) · 3 safety alerts: referral, paused for safety,
+  changing spot (39-41) · 4 calendar + personal events + .ics export (31, 32) · 5 map, place details, pharmacies
+  nearby (35-37) · 6 appointments (33, 34, 38) · 7 a tapped push / inbox row opens the matching screen · 8
+  integration: journey tests, real run, accessibility pass, hosting decision, Phase 5 summary. Every new screen works
+  at 200 % text. Screens not drawn in the deck (edit routine, Find nearby, change the referral answer) reuse
+  approved patterns and are shown to the student as screenshots before the PR. Decisions taken at their step:
+  map = flutter_map + OSM tiles (recommended) · calls / directions = url_launcher · push → exact appointment or
+  only the list (recommended: by type, no migration) · Today's mood card (fixed text or dropped; no mood tracking) ·
+  Skin tips text (to be checked by the student) · .ics export = share_plus.
+  - Step 1 (branch `mostafa/feature/phase5-step1-recommendations`). 1.1: CLAUDE.md, the quiz progress bar is read as
+    "Question N of M" (one Semantics label, the bar's percentage hidden; test fails on the old code),
+    `mobile/devtools_options.yaml` committed (Flutter's DevTools settings; its header says to commit it).
