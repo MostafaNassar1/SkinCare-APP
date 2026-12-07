@@ -75,6 +75,8 @@ def test_concerns_come_from_the_latest_scan_and_the_quiz(db: Session, app_user):
     assert current.scan_result_id == latest.id
     # the quiz says mild oiliness, the scan moderate: the more severe answer wins
     assert current.concerns == {"acne": "mild", "oiliness": "moderate"}
+    # both are kept as sources (screen 19 shows where a concern came from)
+    assert current.sources == {"acne": ["photo"], "oiliness": ["photo", "quiz"]}
 
 
 @pytest.mark.parametrize(

@@ -240,3 +240,79 @@ def test_product_ready_only_for_the_users_own_steps(client: TestClient, user_hea
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "step_not_found"
+
+
+# ---------- what the app needs to show and edit the routine (Phase 5 Step 1) ----------
+
+
+def test_each_concern_says_where_it_came_from(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild", oiliness="moderate")
+    app_user.profile.skin_type = "dry"  # the quiz: dryness only
+    db.flush()
+
+    concerns = {c["name"]: c for c in get_recommendations(client, user_headers)["concerns"]}
+
+    assert concerns["acne"]["sources"] == ["photo"]
+    assert concerns["oiliness"]["sources"] == ["photo"]
+    assert concerns["dryness"]["sources"] == ["quiz"]
+
+    app_user.profile.skin_type = "oily"  # now the quiz reports oiliness too (mild)
+    db.flush()
+    concerns = {c["name"]: c for c in get_recommendations(client, user_headers)["concerns"]}
+    assert concerns["oiliness"]["sources"] == ["photo", "quiz"]
+    assert concerns["oiliness"]["severity"] == "moderate"  # the more severe answer still wins
+
+
+def edit_body(day: dict) -> list[dict]:
+    """PUT /me/routine rebuilt from GET /me/routine alone, as the app's edit screen does."""
+    steps = []
+    for step in day["morning"] + day["evening"]:
+        choice = {"time_of_day": step["time_of_day"], "mapping_id": step["mapping_id"],
+                  "has_product": not step["needs_product"], "days": step["days"]}  # fmt: skip
+        if step["own_product_name"] is not None:
+            choice["own_product"] = {
+                "name": step["own_product_name"],
+                "ingredient_ids": [i["id"] for i in step["own_product_ingredients"]],
+            }
+        else:
+            choice["product_id"] = step["product"]["id"]
+        steps.append(choice)
+    return steps
+
+
+def test_the_saved_routine_can_be_sent_back_unchanged(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild", wrinkles="mild")
+    pg, niacinamide = ingredient_id(db, "Propylene Glycol"), ingredient_id(db, "Niacinamide")
+    db.add(UserAllergy(user_id=app_user.id, ingredient_id=pg))
+    db.flush()
+    recommendations = get_recommendations(client, user_headers)
+    own = {"product_id": None,
+           "own_product": {"name": "My Acne Gel", "ingredient_ids": [pg, niacinamide]}}  # fmt: skip
+    first = save(client, user_headers, top_picks(recommendations, acne_treatment=own)).json()
+
+    day = client.get("/me/routine", headers=user_headers).json()
+    saved = day["morning"] + day["evening"]
+    # every step names the recommendation it was saved from
+    recommended = sorted((s["time_of_day"], s["mapping_id"]) for s in recommendations["steps"])
+    assert sorted((s["time_of_day"], s["mapping_id"]) for s in saved) == recommended
+    # the own product keeps what the user ticked, by name for the screen
+    acne = next(s for s in saved if s["title"] == "Acne Treatment")
+    assert acne["own_product_ingredients"] == sorted(
+        [{"id": pg, "name": "Propylene Glycol"}, {"id": niacinamide, "name": "Niacinamide"}],
+        key=lambda i: i["name"],
+    )
+    assert all(s["own_product_ingredients"] == [] for s in saved if s["product"])
+
+    again = save(client, user_headers, edit_body(day))
+
+    assert again.status_code == 200, again.text
+    # nothing was lost: the same warning, the same steps, products and days
+    assert again.json()["warnings"] == first["warnings"] != []
+    def shown(d):
+        return [{k: v for k, v in s.items() if k not in ("id", "done")}
+                for s in d["morning"] + d["evening"]]  # fmt: skip
+    assert shown(again.json()["day"]) == shown(day)

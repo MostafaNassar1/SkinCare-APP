@@ -35,7 +35,7 @@ def get_recommendations(db: Session, user: User) -> RecommendationsOut:
 
     return RecommendationsOut(
         concerns=[
-            _concern_out(known[name], severity, name in proposal.held)
+            _concern_out(known[name], severity, current.sources[name], name in proposal.held)
             for name, severity in current.concerns.items()
         ],
         steps=[
@@ -81,12 +81,15 @@ def get_recommendations(db: Session, user: User) -> RecommendationsOut:
     )
 
 
-def _concern_out(concern: SkinConcern, severity: str, held: bool) -> ConcernOut:
+def _concern_out(
+    concern: SkinConcern, severity: str, sources: list[str], held: bool
+) -> ConcernOut:
     explanation = concern_explanation_service.explain(concern.name, severity, held)
     return ConcernOut(
         name=concern.name,
         display_name=concern.display_name,
         severity=severity,
+        sources=sources,
         about=concern.description,
         routine_focus=explanation.routine_focus,
         expect=explanation.expect,

@@ -840,3 +840,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   - Step 1 (branch `mostafa/feature/phase5-step1-recommendations`). 1.1: CLAUDE.md, the quiz progress bar is read as
     "Question N of M" (one Semantics label, the bar's percentage hidden; test fails on the old code),
     `mobile/devtools_options.yaml` committed (Flutter's DevTools settings; its header says to commit it).
+    1.2 backend (no migration, 1,176 tests): `GET /me/routine` steps + `mapping_id` (the recommendation step it was
+    saved from; null if its rule is gone) + `own_product_ingredients` [{id, name}] (what the user ticked: the app MUST
+    send them back when editing, or the pregnancy / allergy warnings are lost); `GET /me/recommendations` concerns +
+    `sources` ["photo"] / ["quiz"] / both (`concern_service.CurrentConcerns.sources`; the more severe level still
+    wins). Test `test_the_saved_routine_can_be_sent_back_unchanged` rebuilds the save body from GET /me/routine
+    alone, as the app's edit screen will. 2 deliberate breaks caught.

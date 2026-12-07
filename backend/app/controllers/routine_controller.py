@@ -163,7 +163,11 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
         raise _no_routine()
 
     done_ids = routine_repository.logged_step_ids(db, user.id, day)
+    ticked = product_repository.ticked_ingredient_ids(
+        db, [s.id for s in routine.steps if s.custom_product_name is not None]
+    )
     ingredient_ids = {s.ingredient_id for s in routine.steps if s.ingredient_id is not None}
+    ingredient_ids |= {i for ids in ticked.values() for i in ids}
     names = {i.id: i.name for i in ingredient_repository.get_by_ids(db, ingredient_ids)}
     products = product_repository.get_by_ids(
         db, {s.product_id for s in routine.steps if s.product_id is not None}
@@ -172,6 +176,7 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
     def step_out(step: RoutineStep) -> RoutineStepOut:
         return RoutineStepOut(
             id=step.id,
+            mapping_id=step.mapping_id,
             time_of_day=step.time_of_day,
             step_order=step.step_order,
             step_category=step.step_category,
@@ -192,6 +197,10 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
                 else None
             ),
             own_product_name=step.custom_product_name,
+            own_product_ingredients=[
+                StepIngredientOut(id=i, name=names[i])
+                for i in sorted(ticked.get(step.id, ()), key=lambda i: names[i])
+            ],
             needs_product=step.needs_product,
             paused=routine_service.is_paused(step, day),
             pause_reason=routine_service.pause_reason(step, day),

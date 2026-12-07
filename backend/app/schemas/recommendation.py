@@ -38,6 +38,7 @@ class ConcernOut(BaseModel):
     name: str
     display_name: str
     severity: Literal[SEVERITIES]
+    sources: list[Literal["photo", "quiz"]]  # who reported it: the latest scan, the quiz, or both
     about: str | None  # what the concern is
     routine_focus: str  # what the routine does for it
     expect: str | None  # when results usually show (None for a severe concern)
