@@ -18,6 +18,7 @@ from app.schemas.reference import AchievementOut
 from app.schemas.routine import (
     HistoryDayOut,
     HistoryOut,
+    KeptApartOut,
     PausedForSafetyOut,
     RoutineDayOut,
     RoutineSavedOut,
@@ -39,7 +40,7 @@ from app.services import (
 )
 from app.services.local_time import user_today
 from app.services.routine_builder_service import StepChoice, check_own_product
-from app.services.weekdays import from_mask, to_mask
+from app.services.weekdays import days_sentence, from_mask, to_mask
 
 WARNING_MESSAGES = {
     "pregnancy": "{ingredient} is not advised during pregnancy or breastfeeding.",
@@ -284,6 +285,21 @@ def save_routine(db: Session, user: User, body: RoutineIn) -> RoutineSavedOut:
                 message=WARNING_MESSAGES[w.reason].format(ingredient=w.ingredient),
             )
             for w in result.warnings
+        ],
+        kept_apart=[
+            KeptApartOut(
+                time_of_day=k.time_of_day,
+                step_title=k.step_title,
+                product_name=k.product_name,
+                days=from_mask(k.days),
+                apart_from=k.apart_from,
+                reason=k.reason,
+                message=(
+                    f"{k.product_name} is on {days_sentence(k.days)}: never on the same "
+                    f"{k.time_of_day} as {' or '.join(k.apart_from)}. {k.reason}"
+                ),
+            )
+            for k in result.kept_apart
         ],
     )
 

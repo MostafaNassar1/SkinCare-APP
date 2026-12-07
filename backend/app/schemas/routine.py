@@ -99,8 +99,21 @@ class StepLogOut(BaseModel):
     new_achievements: list[AchievementOut]  # badges earned by this tick: show a celebration
 
 
+class KeptApartOut(BaseModel):
+    """A step whose days the server changed so it never shares a day with a clashing product."""
+
+    time_of_day: Literal[STEP_TIMES_OF_DAY]
+    step_title: str
+    product_name: str
+    days: list[str]  # the days it got, e.g. ["tue", "thu", "sat", "sun"]
+    apart_from: list[str]  # the products it is kept apart from
+    reason: str  # why, e.g. "Retinoid plus exfoliating acid causes over-exfoliation..."
+    message: str  # the whole sentence for the screen
+
+
 class RoutineSavedOut(BaseModel):
     """The answer to saving / editing the routine."""
 
     day: RoutineDayOut  # today's routine, ready for the screen
     warnings: list[OwnProductWarningOut]  # about the user's own products (they decide)
+    kept_apart: list[KeptApartOut]  # steps the server moved to other days, and why

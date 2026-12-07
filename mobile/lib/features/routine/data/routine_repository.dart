@@ -412,8 +412,37 @@ class IngredientWarning {
   final String message;
 }
 
+/// A step the server put on other days so it never shares a day with a clashing product, and
+/// why (e.g. the acne gel on Tue/Thu/Sat/Sun, away from the retinol). The app only shows it.
+class KeptApart {
+  const KeptApart({
+    required this.stepTitle,
+    required this.productName,
+    required this.days,
+    required this.message,
+  });
+
+  factory KeptApart.fromJson(Json json) => KeptApart(
+    stepTitle: json['step_title'] as String,
+    productName: json['product_name'] as String,
+    days: [for (final day in json['days'] as List) day as String],
+    message: json['message'] as String,
+  );
+
+  final String stepTitle;
+  final String productName;
+  final List<String> days;
+
+  /// The server's sentence, with the reason.
+  final String message;
+}
+
 class RoutineSaved {
-  const RoutineSaved({required this.day, required this.warnings});
+  const RoutineSaved({
+    required this.day,
+    required this.warnings,
+    this.keptApart = const [],
+  });
 
   factory RoutineSaved.fromJson(Json json) => RoutineSaved(
     day: RoutineDay.fromJson(json['day'] as Json),
@@ -421,11 +450,18 @@ class RoutineSaved {
       for (final warning in json['warnings'] as List)
         OwnProductWarning.fromJson(warning as Json),
     ],
+    keptApart: [
+      for (final kept in json['kept_apart'] as List)
+        KeptApart.fromJson(kept as Json),
+    ],
   );
 
   /// Today's routine, ready for the screen.
   final RoutineDay day;
   final List<OwnProductWarning> warnings;
+
+  /// Steps the server moved to other days, with the reason (screen 24 says it).
+  final List<KeptApart> keptApart;
 }
 
 /// One step as it is sent to PUT /me/routine.

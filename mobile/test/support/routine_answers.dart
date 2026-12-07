@@ -177,7 +177,28 @@ Map<String, Object?> routineDayJson({
 Map<String, Object?> routineSavedJson(
   Map<String, Object?> day, {
   List<Map<String, Object?>> warnings = const [],
-}) => {'day': day, 'warnings': warnings};
+  List<Map<String, Object?>> keptApart = const [],
+}) => {'day': day, 'warnings': warnings, 'kept_apart': keptApart};
+
+/// One entry of the save answer's `kept_apart` (a step the server moved to other days).
+Map<String, Object?> keptApartJson({
+  String stepTitle = 'Acne Treatment',
+  String productName = 'CeraVe Blemish Control Gel',
+  List<String> days = const ['tue', 'thu', 'sat', 'sun'],
+  String message =
+      'CeraVe Blemish Control Gel is on Tuesday, Thursday, Saturday and Sunday: never on the '
+      'same evening as Night Glow Retinol Cream. Retinoid plus exfoliating acid causes '
+      'over-exfoliation and irritation.',
+}) => {
+  'time_of_day': 'evening',
+  'step_title': stepTitle,
+  'product_name': productName,
+  'days': days,
+  'apart_from': ['Night Glow Retinol Cream'],
+  'reason':
+      'Retinoid plus exfoliating acid causes over-exfoliation and irritation.',
+  'message': message,
+};
 
 /// The backend's 404 when the user has no routine yet.
 const noRoutineError = {

@@ -174,6 +174,42 @@ def test_clashing_choices_are_explained(client: TestClient, db: Session, app_use
     error = response.json()["error"]
     assert error["code"] == "steps_conflict"
     assert set(error["details"]["steps"]) == {"Acne Treatment", "Anti-Aging Treatment"}
+    # the refusal says why (the reason stored with the clash)
+    reason = "Retinoid plus exfoliating acid causes over-exfoliation and irritation."
+    assert error["details"]["reason"] == reason
+    assert error["message"] == (
+        f"Acne Treatment cannot be used on the same evenings as Anti-Aging Treatment. {reason} "
+        "Choose another product for one of them."
+    )
+
+
+def test_a_step_moved_to_other_nights_is_explained(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild", wrinkles="mild")
+    own_retinol = {"product_id": None, "own_product": {"name": "Night Glow Retinol Cream",
+                                   "ingredient_ids": [ingredient_id(db, "Retinol")]}}  # fmt: skip
+    steps = top_picks(
+        get_recommendations(client, user_headers),
+        acne_treatment={"product_id": product_id(db, "Blemish Control Gel")},
+        anti_aging_treatment=own_retinol,
+    )
+
+    body = save(client, user_headers, steps).json()
+
+    assert body["kept_apart"] == [
+        {
+            "time_of_day": "evening",
+            "step_title": "Acne Treatment",
+            "product_name": "CeraVe Blemish Control Gel",
+            "days": ["tue", "thu", "sat", "sun"],
+            "apart_from": ["Night Glow Retinol Cream"],
+            "reason": "Retinoid plus exfoliating acid causes over-exfoliation and irritation.",
+            "message": "CeraVe Blemish Control Gel is on Tuesday, Thursday, Saturday and Sunday: "
+            "never on the same evening as Night Glow Retinol Cream. Retinoid plus exfoliating "
+            "acid causes over-exfoliation and irritation.",
+        }
+    ]
 
 
 def test_chosen_days_are_saved(client: TestClient, db: Session, app_user, user_headers):

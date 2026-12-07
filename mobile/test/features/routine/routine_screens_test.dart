@@ -114,6 +114,7 @@ Future<FakeBackend> openToday(
               'message': 'You told us you are allergic to fragrance.',
             },
           ],
+          keptApart: [keptApartJson()],
         ),
       );
     });
@@ -253,6 +254,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('allergic to fragrance'), findsOneWidget);
+    // a step the server moved to other days, and why: in the server's own words
+    expect(find.text('Acne Treatment: on different days'), findsOneWidget);
+    expect(
+      find.text(keptApartJson()['message']! as String, skipOffstage: false),
+      findsOneWidget,
+    );
     await tap(tester, 'Start today');
 
     // back on Today: the routine is there now

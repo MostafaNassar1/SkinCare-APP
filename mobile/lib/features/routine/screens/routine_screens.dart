@@ -1035,6 +1035,15 @@ class RoutineReadyScreen extends ConsumerWidget {
                                   "${warning.message} You can still use it: it's your choice.",
                             ),
                           ],
+                          // steps the server moved to other days, and why (its own words)
+                          for (final kept in result.keptApart) ...[
+                            const SizedBox(height: 12),
+                            MessageCard(
+                              kind: MessageKind.info,
+                              title: '${kept.stepTitle}: on different days',
+                              message: kept.message,
+                            ),
+                          ],
                         ],
                       ),
                     ),
