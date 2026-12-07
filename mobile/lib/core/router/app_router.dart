@@ -20,6 +20,8 @@ import '../../features/profile/screens/account_screens.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/reminders_screen.dart';
+import '../../features/routine/data/routine_repository.dart';
+import '../../features/routine/screens/routine_screens.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shell/today_tab.dart';
 import '../../features/start/start_screens.dart';
@@ -147,6 +149,29 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.onboardingReady,
         builder: (context, state) => const OnboardingReadyScreen(),
+      ),
+      // recommendations and the routine (Phase 5 Step 1), above the tabs
+      GoRoute(
+        path: Routes.routine,
+        builder: (context, state) => const SkinTodayScreen(),
+      ),
+      GoRoute(
+        path: Routes.routineChoose,
+        builder: (context, state) => switch (state.extra) {
+          final ChooseStepArgs args => ChooseProductScreen(args: args),
+          _ => const ReviewRoutineScreen(),
+        },
+      ),
+      GoRoute(
+        path: Routes.routineReview,
+        builder: (context, state) => const ReviewRoutineScreen(),
+      ),
+      GoRoute(
+        path: Routes.routineReady,
+        builder: (context, state) => switch (state.extra) {
+          final RoutineSaved result => RoutineReadyScreen(result: result),
+          _ => const ReviewRoutineScreen(),
+        },
       ),
       GoRoute(
         path: Routes.notifications,

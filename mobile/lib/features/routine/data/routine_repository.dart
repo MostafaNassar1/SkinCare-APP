@@ -391,6 +391,27 @@ class OwnProductWarning {
   final String message;
 }
 
+/// A warning about one ticked ingredient of an own product (the live check of screen 21).
+class IngredientWarning {
+  const IngredientWarning({
+    required this.ingredient,
+    required this.reason,
+    required this.message,
+  });
+
+  factory IngredientWarning.fromJson(Json json) => IngredientWarning(
+    ingredient: json['ingredient'] as String,
+    reason: json['reason'] as String,
+    message: json['message'] as String,
+  );
+
+  final String ingredient;
+
+  /// pregnancy / allergy.
+  final String reason;
+  final String message;
+}
+
 class RoutineSaved {
   const RoutineSaved({required this.day, required this.warnings});
 
@@ -480,6 +501,25 @@ class RoutineRepository {
     ),
     RoutineSaved.fromJson,
   );
+
+  /// The warnings for an own product's ticked ingredients, while they are ticked (nothing is
+  /// saved; the same rule as the save's warnings, decided by the server).
+  Future<List<IngredientWarning>> checkOwnProduct(Set<int> ingredientIds) =>
+      _api
+          .post(
+            '/me/routine/own-product-check',
+            body: {'ingredient_ids': ingredientIds.toList()..sort()},
+          )
+          .then(
+            (json) => _parse(
+              '/me/routine/own-product-check',
+              json,
+              (json) => [
+                for (final warning in json['warnings'] as List)
+                  IngredientWarning.fromJson(warning as Json),
+              ],
+            ),
+          );
 
   /// A 200 answer that is not what the server promises: one clear error, never a crash.
   static T _parse<T>(String path, Json? json, T Function(Json) read) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skincare/features/shell/today_tab.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/providers.dart';
@@ -236,7 +237,7 @@ void main() {
     await tester.enterText(field('Password'), 'a long password');
     await tapText(tester, 'Log in');
 
-    expect(find.text('Built in Phase 5.'), findsOneWidget);
+    expect(find.byType(TodayTab), findsOneWidget);
   });
 
   testWidgets('login of an unverified account opens the code screen', (
@@ -302,7 +303,7 @@ void main() {
     await tapText(tester, 'Save and log in');
 
     expect(backend.count('POST /auth/reset-password'), 1);
-    expect(find.text('Built in Phase 5.'), findsOneWidget);
+    expect(find.byType(TodayTab), findsOneWidget);
   });
 
   testWidgets('forgot: changing the email asks again', (tester) async {

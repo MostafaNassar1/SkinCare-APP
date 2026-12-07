@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/core/network/api_exception.dart';
 import 'package:skincare/features/routine/controllers/routine_builder.dart';
+import 'package:skincare/features/routine/controllers/routine_screen_controllers.dart';
 import 'package:skincare/features/routine/data/routine_repository.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/routine_answers.dart';
 import '../auth/auth_test_support.dart';
+import '../onboarding/onboarding_test.dart' show ingredientsJson;
 
 const cleanseAm = (timeOfDay: 'morning', mappingId: 1);
 const cleansePm = (timeOfDay: 'evening', mappingId: 1);
@@ -606,5 +608,75 @@ void main() {
       expect(await first, isTrue);
       expect(h.backend.count('PUT /me/routine'), 1);
     });
+  });
+
+  group('own product sheet (live check)', () {
+    test('the server warns while ticking; a late answer never wins', () async {
+      final h = await signedIn();
+      h.backend
+        ..on('GET /ingredients', FakeAnswer(200, ingredientsJson))
+        ..serve('POST /me/routine/own-product-check', (request) {
+          final ids = (request.body as Map)['ingredient_ids'] as List;
+          return FakeAnswer(
+            200,
+            {
+              'warnings': [
+                if (ids.contains(2))
+                  {
+                    'ingredient': 'fragrance',
+                    'reason': 'allergy',
+                    'message': 'You told us you are allergic to fragrance.',
+                  },
+              ],
+            },
+            const {},
+            // the answer about fragrance is slow
+            ids.contains(2) ? const Duration(milliseconds: 200) : Duration.zero,
+          );
+        });
+      final sheet = h.read(ownProductSheetProvider.notifier);
+      await sheet.start(const {});
+      OwnProductSheetState sheetState() =>
+          h.container.read(ownProductSheetProvider);
+
+      // fragrance ticked (its answer takes 200 ms), then niacinamide ticked and fragrance
+      // unticked before that answer arrives: the late answer must not show a warning
+      final slow = sheet.toggle(2);
+      await settle();
+      final fast = sheet.toggle(3); // asks about {2, 3}: slow too
+      await settle();
+      await sheet.toggle(2); // now only {3}: answered at once
+      expect(sheetState().warnings, isEmpty);
+      await Future.wait([slow, fast]); // the two late answers arrive now
+      await settle();
+
+      expect(sheetState().ticked, {3});
+      expect(
+        sheetState().warnings,
+        isEmpty,
+        reason: 'late answers are ignored',
+      );
+
+      await sheet.toggle(2);
+      expect(sheetState().warnings.single.message, contains('fragrance'));
+    });
+
+    test(
+      'the check failed: no warning shown, the save will check again',
+      () async {
+        final h = await signedIn();
+        h.backend
+          ..on('GET /ingredients', FakeAnswer(200, ingredientsJson))
+          ..on(
+            'POST /me/routine/own-product-check',
+            const FakeAnswer.unreachable(),
+          );
+        final sheet = h.read(ownProductSheetProvider.notifier);
+        await sheet.start(const {});
+        await sheet.toggle(2);
+        expect(h.container.read(ownProductSheetProvider).checkFailed, isTrue);
+        expect(h.container.read(ownProductSheetProvider).warnings, isEmpty);
+      },
+    );
   });
 }

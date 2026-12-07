@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../core/widgets/state_views.dart';
 import '../notifications/widgets/notification_widgets.dart';
+import '../routine/screens/routine_card.dart';
 
-/// The Today tab until Phase 5 builds it (screen 12): the bell of the inbox and the card that
-/// asks for notifications are already here.
+/// The Today tab until Phase 5 Step 2 builds it: the bell of the inbox, the card that asks for
+/// notifications and the routine card (screen 12, Step 1).
 class TodayTab extends StatelessWidget {
   const TodayTab({super.key});
 
@@ -19,12 +19,8 @@ class TodayTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: const [
           TurnOnNotificationsCard(),
-          SizedBox(height: 40),
-          EmptyState(
-            icon: Icons.wb_sunny_rounded,
-            title: 'Today',
-            message: 'Built in Phase 5.',
-          ),
+          SizedBox(height: 16),
+          RoutineCard(),
         ],
       ),
     );

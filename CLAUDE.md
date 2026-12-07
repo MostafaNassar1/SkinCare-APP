@@ -860,3 +860,16 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `POST /me/routine/own-product-check` {ingredient_ids (max 50)} → {warnings: [{ingredient, reason, message}]},
     nothing saved, 422 `unknown_ingredient`. ONE rule `routine_builder_service.ingredient_warnings` used by the save
     AND the check (never copied into the app: B rejected; C = warnings only after saving, rejected). 1,180 tests.
+    1.4b screens (`features/routine/screens/`): `routine_card.dart` (12 on the Today placeholder: "Get your routine" /
+    "Edit my routine", `savedRoutineProvider`), `routine_screens.dart` (19 SkinTodayScreen: concern cards with
+    sources, alerts first, skipped steps, server disclaimer; 20 ChooseProductScreen: first time = step-by-step walk
+    "Choose · i of N" (deck), from the review = one step + "Leave this step out"; Top pick, key ingredients,
+    directions of the chosen one, "Available in pharmacies", own product, "I don't have it yet", days for treat /
+    non-daily steps; 22 ReviewRoutineScreen: morning / evening, pencil, day chips, "Not in your routine · Add",
+    "No longer recommended"; 23 `showStepsConflict` dialog; 24 RoutineReadyScreen via `go` + extra RoutineSaved,
+    reminder times, the save's warnings), `own_product_sheet.dart` (21: live check through
+    `OwnProductSheetController`, numbered checks so a late answer never wins; a failed check says the save checks
+    again). Routes `/routine`, `/routine/choose` (extra ChooseStepArgs), `/routine/review`, `/routine/ready` above the
+    tabs. `AppTag` text now wraps (overflowed on a 360 px phone: found by the small-phone test). Old tests find Today
+    by `TodayTab`, not the placeholder text. 311 Flutter tests at 100 % and 200 % text (6 + 1 deliberate breaks caught;
+    the first late-answer test did NOT catch its break: rewritten until it did).

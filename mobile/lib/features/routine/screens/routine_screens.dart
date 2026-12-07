@@ -1,0 +1,1063 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_images.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_tag.dart';
+import '../../../core/widgets/icon_circle.dart';
+import '../../../core/widgets/level_tag.dart';
+import '../../../core/widgets/message_card.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/tone.dart';
+import '../controllers/routine_builder.dart';
+import '../controllers/routine_screen_controllers.dart';
+import '../data/routine_repository.dart';
+import 'own_product_sheet.dart';
+import 'routine_widgets.dart';
+
+/// Screens 19-24 (deck v2): "Your skin today" → choose a product per step → review and save →
+/// "Your routine is ready". Every concern, step, product and message comes from the server; the
+/// app decides nothing medical (which product is safe, warnings, clashes).
+
+/// Content that scrolls, with the buttons kept at the bottom (small phones, large text).
+class RoutinePage extends StatelessWidget {
+  const RoutinePage({
+    super.key,
+    required this.content,
+    this.bottom = const [],
+    this.appBar,
+  });
+
+  final PreferredSizeWidget? appBar;
+  final List<Widget> content;
+  final List<Widget> bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: appBar,
+      body: SafeArea(
+        top: appBar == null,
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: content,
+                ),
+              ),
+            ),
+            if (bottom.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: bottom,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _loadFailed(ApiException failure, VoidCallback retry) => ErrorState(
+  title: failure.isConnectionProblem ? 'No connection' : 'Something went wrong',
+  message: failure.message,
+  requestId: (failure.status ?? 0) >= 500 ? failure.requestId : null,
+  onRetry: retry,
+);
+
+/// Loading / failed / the page: the three states every routine screen shares.
+Widget _builderPage(
+  BuildContext context,
+  WidgetRef ref,
+  String title,
+  Widget Function(RoutineBuilderState state) page,
+) {
+  final state = ref.watch(routineBuilderProvider);
+  if (state.recommendations != null) return page(state);
+  return Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: state.loadError != null
+        ? _loadFailed(
+            state.loadError!,
+            ref.read(routineBuilderProvider.notifier).load,
+          )
+        : const Center(child: CircularProgressIndicator()),
+  );
+}
+
+/// Opens screen 20 for one step; [wizard] = its position in the first-time walk through the steps.
+void openChooseStep(BuildContext context, StepKey key, {int? wizard}) =>
+    context.push(Routes.routineChoose, extra: ChooseStepArgs(key, wizard));
+
+class ChooseStepArgs {
+  const ChooseStepArgs(this.key, this.wizard);
+
+  final StepKey key;
+
+  /// 0-based position in the first-time walk; null = opened from the review (one step only).
+  final int? wizard;
+}
+
+// ---------------------------------------------------------------- 19 your skin today
+
+class SkinTodayScreen extends ConsumerWidget {
+  const SkinTodayScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _builderPage(context, ref, 'Your skin today', (state) {
+      final r = state.recommendations!;
+      final text = Theme.of(context).textTheme;
+      final fromPhoto = r.concerns.any((c) => c.sources.contains('photo'));
+      final severe = [
+        for (final concern in r.concerns)
+          if (r.seeDermatologist.contains(concern.name)) concern,
+      ];
+      return RoutinePage(
+        appBar: AppBar(title: const Text('Your skin today')),
+        content: [
+          // alerts first, plain (never next to a photo)
+          if (r.changingSpotWarning != null) ...[
+            MessageCard(
+              kind: MessageKind.alert,
+              title: 'Please see a dermatologist',
+              message: r.changingSpotWarning!,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (severe.isNotEmpty) ...[
+            MessageCard(
+              kind: MessageKind.alert,
+              icon: Icons.medical_services_rounded,
+              title: 'Please see a dermatologist',
+              message: [
+                for (final concern in severe)
+                  concern.advice ??
+                      '${concern.displayName}: a dermatologist can help.',
+              ].join('\n'),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            r.concerns.isEmpty
+                ? 'Your answers point to no visible concern. Your routine keeps your skin clean, moisturised and protected.'
+                : fromPhoto
+                ? 'From your latest scan and your skin quiz.'
+                : 'From your skin quiz.',
+            style: text.bodyLarge!.copyWith(color: AppColors.muted),
+          ),
+          const SizedBox(height: 16),
+          for (final (i, concern) in r.concerns.indexed) ...[
+            _ConcernCard(concern: concern, initiallyOpen: i == 0),
+            const SizedBox(height: 12),
+          ],
+          if (r.skipped.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              header: true,
+              child: Text('Left out for you', style: text.titleLarge),
+            ),
+            const SizedBox(height: 12),
+            for (final skipped in r.skipped) ...[
+              MessageCard(
+                kind: MessageKind.info,
+                title:
+                    '${timeOfDayLabel(skipped.timeOfDay)} · ${skipped.title}',
+                message: skipped.message,
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+          const SizedBox(height: 8),
+          Text(
+            r.disclaimer,
+            style: text.bodyMedium!.copyWith(color: AppColors.muted),
+          ),
+        ],
+        bottom: [
+          FilledButton(
+            onPressed: state.steps.isEmpty
+                ? null
+                : () {
+                    if (state.editing) {
+                      context.push(Routes.routineReview);
+                    } else {
+                      openChooseStep(context, state.steps.first.key, wizard: 0);
+                    }
+                  },
+            child: Text(
+              state.editing ? 'Review my routine' : 'Build my routine',
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class _ConcernCard extends StatelessWidget {
+  const _ConcernCard({required this.concern, required this.initiallyOpen});
+
+  final Concern concern;
+  final bool initiallyOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: initiallyOpen,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Wrap(
+          spacing: 12,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(concern.displayName, style: text.titleLarge),
+            LevelTag(concern.severity),
+          ],
+        ),
+        subtitle: Text(
+          sourcesLabel(concern.sources),
+          style: text.bodyMedium!.copyWith(color: AppColors.muted),
+        ),
+        children: [
+          if (concern.about != null) ...[
+            Text(concern.about!, style: text.bodyLarge),
+            const SizedBox(height: 12),
+          ],
+          Text('What your routine does', style: text.titleMedium),
+          const SizedBox(height: 4),
+          Text(concern.routineFocus, style: text.bodyLarge),
+          if (concern.expect != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ExcludeSemantics(
+                  child: Icon(
+                    Icons.schedule_rounded,
+                    size: 20,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    concern.expect!,
+                    style: text.bodyMedium!.copyWith(color: AppColors.muted),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (concern.advice != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              concern.advice!,
+              style: text.bodyMedium!.copyWith(color: AppColors.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 20 choose a product
+
+class ChooseProductScreen extends ConsumerWidget {
+  const ChooseProductScreen({super.key, required this.args});
+
+  final ChooseStepArgs args;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _builderPage(context, ref, 'Choose a product', (state) {
+      final step = state.recommendations!.stepByKey(args.key);
+      final draft = state.draftOf(args.key);
+      if (step == null || draft == null) {
+        // the recommendations changed meanwhile: this step is gone
+        return RoutinePage(
+          appBar: AppBar(title: const Text('Choose a product')),
+          content: const [
+            EmptyState(
+              icon: Icons.update_rounded,
+              title: 'This step changed',
+              message:
+                  'Your recommendations were updated. Go back to see them.',
+            ),
+          ],
+        );
+      }
+      final builder = ref.read(routineBuilderProvider.notifier);
+      final text = Theme.of(context).textTheme;
+      final names = {
+        for (final c in state.recommendations!.concerns) c.name: c.displayName,
+      };
+      final forConcerns = [for (final c in step.concerns) names[c] ?? c]
+          .join(', ');
+      final total = state.steps.length;
+      final wizard = args.wizard;
+      final showDays =
+          step.category == 'treat' ||
+          step.days.length < weekdays.length ||
+          draft.days != null;
+
+      void next() {
+        if (wizard == null) {
+          context.pop();
+        } else if (wizard + 1 < total) {
+          openChooseStep(
+            context,
+            state.steps[wizard + 1].key,
+            wizard: wizard + 1,
+          );
+        } else {
+          context.push(Routes.routineReview);
+        }
+      }
+
+      return RoutinePage(
+        appBar: AppBar(
+          title: Text('${timeOfDayLabel(step.timeOfDay)} · ${step.title}'),
+        ),
+        content: [
+          Text(
+            forConcerns.isEmpty
+                ? step.productType
+                : '${step.productType} · for $forConcerns',
+            style: text.bodyLarge!.copyWith(color: AppColors.muted),
+          ),
+          if (step.description != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              step.description!,
+              style: text.bodyMedium!.copyWith(color: AppColors.muted),
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (draft.productGone) ...[
+            const MessageCard(
+              kind: MessageKind.info,
+              message: 'The product you chose before is no longer suggested for you. Please choose another one.',
+            ),
+            const SizedBox(height: 12),
+          ],
+          for (final product in step.products) ...[
+            _ProductChoice(
+              product: product,
+              selected: draft.own == null && draft.productId == product.id,
+              onTap: () => builder.chooseProduct(step.key, product.id),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _OwnProductChoice(
+            own: draft.own,
+            onTap: () => showOwnProductSheet(context, step, draft.own),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: CheckboxListTile(
+              value: !draft.hasProduct,
+              onChanged: (value) =>
+                  builder.setHasProduct(step.key, !(value ?? false)),
+              title: const Text("I don't have it yet"),
+              subtitle: const Text(
+                'This step is not counted until you tap "I have it now".',
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+          ),
+          if (showDays) ...[
+            const SizedBox(height: 20),
+            _DaysEditor(step: step, draft: draft),
+          ],
+          // removing a step: from the review only (the first-time walk shows every step once)
+          if (wizard == null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  builder.include(step.key, false);
+                  context.pop();
+                },
+                icon: const Icon(Icons.remove_circle_outline_rounded),
+                label: const Text('Leave this step out'),
+              ),
+            ),
+          ],
+        ],
+        bottom: [
+          FilledButton(
+            onPressed: draft.needsChoice ? null : next,
+            child: Text(
+              wizard == null ? 'Choose' : 'Choose · ${wizard + 1} of $total',
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+/// One product as a selectable card (only one per step).
+class _ProductChoice extends StatelessWidget {
+  const _ProductChoice({
+    required this.product,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Product product;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: selected ? AppColors.teal : AppColors.line,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProductPicture(imageUrl: product.imageUrl),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            product.brand,
+                            style: text.bodyMedium!.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          if (product.topPick)
+                            const AppTag(
+                              'Top pick',
+                              icon: Icons.star_rounded,
+                              tone: Tone.peach,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(product.name, style: text.titleMedium),
+                      if (product.keyIngredients.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final ingredient in product.keyIngredients)
+                              AppTag(ingredient, tone: Tone.teal),
+                          ],
+                        ),
+                      ],
+                      if (selected) ...[
+                        const SizedBox(height: 10),
+                        Text(product.directions, style: text.bodyMedium),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const ExcludeSemantics(
+                            child: Icon(
+                              Icons.local_pharmacy_outlined,
+                              size: 18,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              product.whereToBuy,
+                              style: text.bodySmall!.copyWith(
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ExcludeSemantics(
+                  child: Icon(
+                    selected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: selected ? AppColors.teal : AppColors.neutral,
+                    size: 28,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OwnProductChoice extends StatelessWidget {
+  const _OwnProductChoice({required this.own, required this.onTap});
+
+  final OwnProduct? own;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final selected = own != null;
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: selected ? AppColors.teal : AppColors.line,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                const ExcludeSemantics(
+                  child: IconCircle(Icons.edit_note_rounded, size: 44),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("I'll use my own product", style: text.titleMedium),
+                      Text(
+                        selected
+                            ? own!.name
+                            : 'Type its name and what it contains.',
+                        style: text.bodyMedium!.copyWith(
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ExcludeSemantics(
+                  child: Icon(
+                    selected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: selected ? AppColors.teal : AppColors.neutral,
+                    size: 28,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The days of a step: the recommended ones, or the user's (at least one).
+class _DaysEditor extends ConsumerWidget {
+  const _DaysEditor({required this.step, required this.draft});
+
+  final RecommendedStep step;
+  final StepDraft draft;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final builder = ref.read(routineBuilderProvider.notifier);
+    final days = draft.days ?? step.days;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(header: true, child: Text('Days', style: text.titleMedium)),
+        const SizedBox(height: 4),
+        Text(
+          draft.days == null
+              ? 'Recommended: ${daysSentence(step.days)}.'
+              : 'Your days. Recommended: ${daysSentence(step.days)}.',
+          style: text.bodyMedium!.copyWith(color: AppColors.muted),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final day in weekdays)
+              FilterChip(
+                label: Text(dayShort[day]!, semanticsLabel: dayLong[day]),
+                selected: days.contains(day),
+                showCheckmark: false,
+                onSelected: (on) => builder.setDays(step.key, [
+                  for (final d in days)
+                    if (d != day) d,
+                  if (on) day,
+                ]),
+              ),
+          ],
+        ),
+        if (draft.days != null)
+          TextButton(
+            onPressed: () => builder.setDays(step.key, null),
+            child: const Text('Use the recommended days'),
+          ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 22 review and save
+
+class ReviewRoutineScreen extends ConsumerWidget {
+  const ReviewRoutineScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(routineBuilderProvider, (before, now) {
+      if (now.conflict != null && before?.conflict == null) {
+        showStepsConflict(context, now);
+      }
+    });
+    return _builderPage(context, ref, 'Your routine', (state) {
+      final builder = ref.read(routineBuilderProvider.notifier);
+      final text = Theme.of(context).textTheme;
+      final out = [
+        for (final step in state.steps)
+          if (!(state.draftOf(step.key)?.included ?? false)) step,
+      ];
+
+      Future<void> save() async {
+        if (!await builder.save() || !context.mounted) return;
+        ref.invalidate(savedRoutineProvider);
+        context.go(
+          Routes.routineReady,
+          extra: ref.read(routineBuilderProvider).result,
+        );
+      }
+
+      return RoutinePage(
+        appBar: AppBar(title: const Text('Your routine')),
+        content: [
+          for (final time in ['morning', 'evening']) ...[
+            if (state.includedSteps.any((s) => s.timeOfDay == time)) ...[
+              TimeOfDayHeader(time),
+              const SizedBox(height: 12),
+              Card(
+                child: Column(
+                  children: [
+                    for (final (i, step)
+                        in state.includedSteps
+                            .where((s) => s.timeOfDay == time)
+                            .indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      _ReviewRow(
+                        step: step,
+                        draft: state.draftOf(step.key)!,
+                        onEdit: () => openChooseStep(context, step.key),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ],
+          if (state.includedSteps.isEmpty)
+            const EmptyState(
+              icon: Icons.playlist_add_rounded,
+              title: 'No steps',
+              message: 'Add at least one step to save your routine.',
+            ),
+          if (out.isNotEmpty) ...[
+            Semantics(
+              header: true,
+              child: Text('Not in your routine', style: text.titleLarge),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  for (final (i, step) in out.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      title: Text(step.title),
+                      subtitle: Text(timeOfDayLabel(step.timeOfDay)),
+                      trailing: TextButton(
+                        onPressed: () => builder.include(step.key, true),
+                        child: Text('Add', semanticsLabel: 'Add ${step.title}'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (state.leaving.isNotEmpty) ...[
+            Semantics(
+              header: true,
+              child: Text('No longer recommended', style: text.titleLarge),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Your skin answers changed, so these steps will be removed when you save.',
+              style: text.bodyMedium!.copyWith(color: AppColors.muted),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  for (final (i, step) in state.leaving.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      leading: const ExcludeSemantics(
+                        child: Icon(Icons.remove_circle_outline_rounded),
+                      ),
+                      title: Text(step.title),
+                      subtitle: Text(
+                        [
+                          timeOfDayLabel(step.timeOfDay),
+                          ?step.product?.name ?? step.ownProductName,
+                        ].join(' · '),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+        bottom: [
+          if (state.message != null) ...[
+            MessageCard(
+              kind: MessageKind.info,
+              message: state.requestId == null
+                  ? state.message!
+                  : '${state.message!} (${state.requestId!.substring(0, state.requestId!.length.clamp(0, 8))})',
+            ),
+            const SizedBox(height: 12),
+          ],
+          FilledButton(
+            onPressed: state.busy || state.includedSteps.isEmpty ? null : save,
+            child: state.busy
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
+                : const Text('Save my routine'),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class _ReviewRow extends ConsumerWidget {
+  const _ReviewRow({
+    required this.step,
+    required this.draft,
+    required this.onEdit,
+  });
+
+  final RecommendedStep step;
+  final StepDraft draft;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final product = draft.productId == null
+        ? null
+        : step.productById(draft.productId!);
+    final days = draft.days ?? step.days;
+    return InkWell(
+      onTap: onEdit,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ProductPicture(imageUrl: product?.imageUrl, size: 64),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    step.title,
+                    style: text.bodyMedium!.copyWith(color: AppColors.muted),
+                  ),
+                  Text(
+                    draft.own?.name ??
+                        (product == null
+                            ? 'Choose a product'
+                            : '${product.brand} ${product.name}'),
+                    style: text.titleMedium,
+                  ),
+                  if (draft.own != null ||
+                      !draft.hasProduct ||
+                      draft.needsChoice) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (draft.own != null)
+                          const AppTag('Your own product', tone: Tone.teal),
+                        if (!draft.hasProduct)
+                          const AppTag("Don't have it yet"),
+                        if (draft.needsChoice)
+                          const AppTag('Needs a product', tone: Tone.warn),
+                      ],
+                    ),
+                  ],
+                  if (days.length < weekdays.length) ...[
+                    const SizedBox(height: 8),
+                    DayChips(days),
+                  ],
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Change ${step.title}',
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 23 two treatments clash
+
+/// The steps of a clash, found by their titles (the server names them).
+List<RecommendedStep> _clashingSteps(RoutineBuilderState state) {
+  final conflict = state.conflict!;
+  return [
+    for (final title in conflict.titles)
+      ...state.includedSteps.where(
+        (s) =>
+            s.title == title &&
+            (conflict.timeOfDay == null || s.timeOfDay == conflict.timeOfDay),
+      ),
+  ];
+}
+
+Future<void> showStepsConflict(
+  BuildContext context,
+  RoutineBuilderState state,
+) {
+  final steps = _clashingSteps(state);
+  final night = state.conflict!.timeOfDay == 'morning' ? 'morning' : 'night';
+  return showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      icon: const IconCircle(
+        Icons.sync_problem_rounded,
+        tone: Tone.warn,
+        size: 56,
+      ),
+      title: Text("These two can't share a $night"),
+      content: Text(state.conflict!.message),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowDirection: VerticalDirection.down,
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () {
+              Navigator.of(dialog).pop();
+              if (steps.isNotEmpty) openChooseStep(context, steps.first.key);
+            },
+            child: const Text('Change a product'),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () {
+              Navigator.of(dialog).pop();
+              if (steps.isNotEmpty) openChooseStep(context, steps.last.key);
+            },
+            child: const Text('Change the days'),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- 24 your routine is ready
+
+class RoutineReadyScreen extends ConsumerWidget {
+  const RoutineReadyScreen({super.key, required this.result});
+
+  final RoutineSaved result;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final reminders = ref.watch(routineReadyRemindersProvider).value;
+    final morning = result.day.morning.length;
+    final evening = result.day.evening.length;
+    final total = morning + evening;
+    String count(int n, String what) => '$n $what';
+
+    void start() => context.go(Routes.today);
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) start();
+      },
+      child: Scaffold(
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // decoration only; never on a safety warning (warnings are below, plain)
+                    const ExcludeSemantics(
+                      child: Image(
+                        image: AssetImage(AppImages.creamJarStone),
+                        height: 260,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                      child: Column(
+                        children: [
+                          const ExcludeSemantics(
+                            child: Icon(
+                              Icons.eco_outlined,
+                              color: AppColors.teal,
+                              size: 32,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            header: true,
+                            child: Text.rich(
+                              TextSpan(
+                                text: 'Your routine\n',
+                                children: [
+                                  TextSpan(
+                                    text: 'is ready',
+                                    style: TextStyle(
+                                      fontStyle: FontStyle.italic,
+                                      color: AppColors.teal,
+                                      fontFamily: AppText.serif,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              textAlign: TextAlign.center,
+                              style: text.headlineLarge,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            [
+                              '${count(total, total == 1 ? 'step' : 'steps')}: '
+                                  '$morning in the morning, $evening in the evening.',
+                              if (reminders != null && reminders.routine)
+                                "We'll remind you at ${reminders.morning.text} and ${reminders.evening.text}.",
+                            ].join('\n'),
+                            textAlign: TextAlign.center,
+                            style: text.bodyLarge!.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          for (final warning in result.warnings) ...[
+                            const SizedBox(height: 12),
+                            MessageCard(
+                              kind: MessageKind.warning,
+                              title: warning.stepTitle,
+                              message:
+                                  "${warning.message} You can still use it: it's your choice.",
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: start,
+                    child: const Text('Start today'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

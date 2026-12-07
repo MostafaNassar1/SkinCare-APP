@@ -27,12 +27,15 @@ class AppTag extends StatelessWidget {
             Icon(icon, size: 14, color: tone.foreground),
             const SizedBox(width: 4),
           ],
-          Text(
-            text,
-            style: Theme.of(context).textTheme.labelSmall!.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: tone.foreground,
+          // wraps instead of overflowing when space is narrow (a long tag on a small phone)
+          Flexible(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.labelSmall!.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: tone.foreground,
+              ),
             ),
           ),
         ],
