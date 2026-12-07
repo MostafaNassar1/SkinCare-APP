@@ -151,24 +151,50 @@ def _check(db: Session, steps: list[ProposedStep], choices: list[StepChoice]) ->
 # ---------- 2. own products ----------
 
 
+@dataclass(frozen=True)
+class IngredientWarning:
+    ingredient: str
+    reason: str  # pregnancy | allergy
+
+
+def ingredient_warnings(
+    db: Session, user: User, ingredient_ids: set[int] | frozenset[int]
+) -> list[IngredientWarning]:
+    """THE rule for an own product's ticked ingredients: used when the routine is saved AND by the
+    live check while the user ticks them (POST /me/routine/own-product-check), so the two can
+    never disagree. Pregnancy first; allergies include what they rule out (e.g. a fragrance
+    allergy also rules out essential oils, recommendation_service.safety_for)."""
+    safety = recommendation_service.safety_for(db, user)
+    names = {i.id: i.name for i in ingredient_repository.get_by_ids(db, set(ingredient_ids))}
+    warnings = []
+    for ingredient_id in sorted(ingredient_ids):
+        if safety.pregnant and ingredient_id in safety.pregnancy_unsafe_ids:
+            reason = "pregnancy"
+        elif ingredient_id in safety.avoid_ids:
+            reason = "allergy"
+        else:
+            continue
+        warnings.append(IngredientWarning(names[ingredient_id], reason))
+    return warnings
+
+
+def check_own_product(db: Session, user: User, ingredient_ids: list[int]) -> list[IngredientWarning]:
+    """The live check of the own-product screen (nothing is saved)."""
+    known = {i.id for i in ingredient_repository.get_by_ids(db, set(ingredient_ids))}
+    if not set(ingredient_ids) <= known:
+        raise AppError(422, "unknown_ingredient", "Unknown ingredient.")
+    return ingredient_warnings(db, user, frozenset(ingredient_ids))
+
+
 def _own_product_warnings(
     db: Session, user: User, planned: list[_Planned]
 ) -> list[OwnProductWarning]:
-    safety = recommendation_service.safety_for(db, user)
-    ticked = {i for p in planned if p.choice.own_product_name for i in p.ingredient_ids}
-    names = {i.id: i.name for i in ingredient_repository.get_by_ids(db, ticked)}
     warnings = []
     for p in planned:
         if not p.choice.own_product_name:
             continue
-        for ingredient_id in sorted(p.ingredient_ids):
-            if safety.pregnant and ingredient_id in safety.pregnancy_unsafe_ids:
-                reason = "pregnancy"
-            elif ingredient_id in safety.avoid_ids:
-                reason = "allergy"
-            else:
-                continue
-            warnings.append(OwnProductWarning(p.step.title, names[ingredient_id], reason))
+        for w in ingredient_warnings(db, user, p.ingredient_ids):
+            warnings.append(OwnProductWarning(p.step.title, w.ingredient, w.reason))
     return warnings
 
 

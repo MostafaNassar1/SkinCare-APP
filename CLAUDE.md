@@ -856,3 +856,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `conflict` (screen 23); 422 `unknown_step` / `product_not_suitable` → recommendations reloaded, fitting choices
     kept; own-product warnings only from the server's save answer). Test JSON in `test/support/routine_answers.dart`.
     300 Flutter tests (6 deliberate breaks caught).
+    1.4a backend (the student's choice A, 2026-12-07: the deck's screen 21 warns WHILE ingredients are ticked):
+    `POST /me/routine/own-product-check` {ingredient_ids (max 50)} → {warnings: [{ingredient, reason, message}]},
+    nothing saved, 422 `unknown_ingredient`. ONE rule `routine_builder_service.ingredient_warnings` used by the save
+    AND the check (never copied into the app: B rejected; C = warnings only after saving, rejected). 1,180 tests.

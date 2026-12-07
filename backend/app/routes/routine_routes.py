@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers import routine_controller
 from app.core.dependencies import CurrentUser, get_db
-from app.schemas.recommendation import RoutineIn
+from app.schemas.recommendation import OwnProductCheckIn, OwnProductCheckOut, RoutineIn
 from app.schemas.routine import (
     HistoryOut,
     PausedForSafetyOut,
@@ -47,6 +47,14 @@ def save_routine(body: RoutineIn, user: CurrentUser, db: DB):
     list or the user's own; steps left out are removed. 409 steps_conflict when clashing
     treatments cannot be put on different days."""
     return routine_controller.save_routine(db, user, body)
+
+
+@router.post("/own-product-check", response_model=OwnProductCheckOut)
+def check_own_product(body: OwnProductCheckIn, user: CurrentUser, db: DB):
+    """The warnings for an own product's ticked ingredients (pregnancy, allergies), asked while the
+    user ticks them; the same rule as the save's warnings. Nothing is saved; the choice stays the
+    user's."""
+    return routine_controller.own_product_check(db, user, body)
 
 
 @router.post("/steps/{step_id}/product-ready", response_model=RoutineDayOut)

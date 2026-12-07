@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AppError
 from app.models import RoutineStep, User
 from app.repositories import ingredient_repository, product_repository, routine_repository
-from app.schemas.recommendation import OwnProductWarningOut, ProductCardOut, RoutineIn
+from app.schemas.recommendation import (
+    IngredientWarningOut,
+    OwnProductCheckIn,
+    OwnProductCheckOut,
+    OwnProductWarningOut,
+    ProductCardOut,
+    RoutineIn,
+)
 from app.schemas.reference import AchievementOut
 from app.schemas.routine import (
     HistoryDayOut,
@@ -31,7 +38,7 @@ from app.services import (
     streak_service,
 )
 from app.services.local_time import user_today
-from app.services.routine_builder_service import StepChoice
+from app.services.routine_builder_service import StepChoice, check_own_product
 from app.services.weekdays import from_mask, to_mask
 
 WARNING_MESSAGES = {
@@ -290,3 +297,17 @@ def mark_product_ready(db: Session, user: User, step_id: int) -> RoutineDayOut:
         routine_builder_service.mark_product_ready(db, user, step)
         db.commit()
     return get_day(db, user, None)
+
+
+def own_product_check(db: Session, user: User, body: OwnProductCheckIn) -> OwnProductCheckOut:
+    """The warnings the save would give for these ticked ingredients, while the user ticks them."""
+    return OwnProductCheckOut(
+        warnings=[
+            IngredientWarningOut(
+                ingredient=w.ingredient,
+                reason=w.reason,
+                message=WARNING_MESSAGES[w.reason].format(ingredient=w.ingredient),
+            )
+            for w in check_own_product(db, user, body.ingredient_ids)
+        ]
+    )

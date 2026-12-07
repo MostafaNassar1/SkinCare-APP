@@ -106,6 +106,24 @@ class RoutineIn(BaseModel):
     steps: list[StepChoiceIn] = Field(max_length=30)
 
 
+class OwnProductCheckIn(BaseModel):
+    """What the user ticked so far on the own-product screen."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ingredient_ids: list[int] = Field(max_length=50)
+
+
+class IngredientWarningOut(BaseModel):
+    ingredient: str
+    reason: Literal["pregnancy", "allergy"]
+    message: str
+
+
+class OwnProductCheckOut(BaseModel):
+    warnings: list[IngredientWarningOut]  # empty = nothing to warn about
+
+
 class OwnProductWarningOut(BaseModel):
     step_title: str
     ingredient: str

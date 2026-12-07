@@ -316,3 +316,68 @@ def test_the_saved_routine_can_be_sent_back_unchanged(
         return [{k: v for k, v in s.items() if k not in ("id", "done")}
                 for s in d["morning"] + d["evening"]]  # fmt: skip
     assert shown(again.json()["day"]) == shown(day)
+
+
+# ---------- the live check of the own-product screen (Phase 5 Step 1, option A) ----------
+
+
+def check(client: TestClient, headers: dict, ids: list[int]):
+    return client.post("/me/routine/own-product-check", headers=headers,
+                       json={"ingredient_ids": ids})  # fmt: skip
+
+
+def test_own_product_check_needs_a_login(client: TestClient):
+    assert client.post("/me/routine/own-product-check", json={"ingredient_ids": []}).status_code == 401
+
+
+def test_own_product_check_warns_while_ticking(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    fragrance = ingredient_id(db, "Fragrance (Parfum)")
+    oils, retinol = ingredient_id(db, "Essential Oils"), ingredient_id(db, "Retinol")
+    niacinamide = ingredient_id(db, "Niacinamide")
+    db.add(UserAllergy(user_id=app_user.id, ingredient_id=fragrance))
+    app_user.profile.is_pregnant_or_breastfeeding = True
+    db.flush()
+
+    response = check(client, user_headers, [niacinamide, oils, retinol, fragrance])
+
+    assert response.status_code == 200, response.text
+    warnings = {w["ingredient"]: w for w in response.json()["warnings"]}
+    assert set(warnings) == {"Fragrance (Parfum)", "Essential Oils", "Retinol"}
+    assert warnings["Retinol"]["reason"] == "pregnancy"
+    # a fragrance allergy also rules out essential oils (the rule the app must never copy)
+    assert warnings["Essential Oils"]["reason"] == "allergy"
+    assert warnings["Fragrance (Parfum)"]["message"] == (
+        "You told us you are allergic to Fragrance (Parfum)."
+    )
+    assert check(client, user_headers, [niacinamide]).json() == {"warnings": []}
+    assert check(client, user_headers, []).json() == {"warnings": []}
+
+
+def test_own_product_check_gives_the_same_warnings_as_the_save(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild")
+    pg, retinol = ingredient_id(db, "Propylene Glycol"), ingredient_id(db, "Retinol")
+    db.add(UserAllergy(user_id=app_user.id, ingredient_id=pg))
+    app_user.profile.is_pregnant_or_breastfeeding = True
+    db.flush()
+    own = {"product_id": None,
+           "own_product": {"name": "My Gel", "ingredient_ids": [pg, retinol]}}  # fmt: skip
+
+    live = check(client, user_headers, [pg, retinol]).json()["warnings"]
+    saved = save(
+        client, user_headers, top_picks(get_recommendations(client, user_headers), acne_treatment=own)
+    ).json()["warnings"]
+
+    assert [{k: w[k] for k in ("ingredient", "reason", "message")} for w in saved] == live
+
+
+def test_own_product_check_refuses_unknown_or_too_many_ingredients(
+    client: TestClient, user_headers
+):
+    unknown = check(client, user_headers, [999999])
+    assert unknown.status_code == 422
+    assert unknown.json()["error"]["code"] == "unknown_ingredient"
+    assert check(client, user_headers, list(range(1, 52))).status_code == 422
