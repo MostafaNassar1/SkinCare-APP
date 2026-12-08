@@ -157,6 +157,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
   `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer). `0019` =
   user_profiles.appointment_reminders_enabled (default true; the scheduler skips appointment reminders when off).
+  `0020` = the 5 ingredient_conflicts reasons in plain words (shown to users since Phase 5 Step 1.5; approved
+  by the student 2026-12-08; texts only, downgrade restores the old ones exactly).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -873,3 +875,13 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     tabs. `AppTag` text now wraps (overflowed on a 360 px phone: found by the small-phone test). Old tests find Today
     by `TodayTab`, not the placeholder text. 311 Flutter tests at 100 % and 200 % text (6 + 1 deliberate breaks caught;
     the first late-answer test did NOT catch its break: rewritten until it did).
+    1.5 real run (2026-12-07, temporary copy `skincare_app_run15`, dropped after, 0 server errors): screens 12, 19-24
+    with real products and pictures, the live own-product warning (Fragrance ticked), save, edit, a real 409 clash.
+    Found and fixed: day pills stretched to the full width (a Container with `alignment` fills its room); LevelTag
+    had a fixed 24 px height (word cut at 200 %: now min 24, tested); the small-phone test had tapped an off-screen
+    chip at 200 % unnoticed (now closes the keyboard and checks the warning). **The server moved the acne gel to the
+    nights without retinol silently** → `PUT /me/routine` answers `kept_apart` (steps whose days the SERVER changed,
+    never the user's own days: days, apart_from, reason = ingredient_conflicts.reason, whole sentence), the 409
+    `steps_conflict` message + details carry the reason; screen 24 shows an info card per moved step (the student
+    asked for the WHY). Reasons reworded in plain words (migration 0020). Choosing all 7 days = the recommended days
+    (no days sent), so the server may still split them (reported by kept_apart).

@@ -107,7 +107,7 @@ class KeptApartOut(BaseModel):
     product_name: str
     days: list[str]  # the days it got, e.g. ["tue", "thu", "sat", "sun"]
     apart_from: list[str]  # the products it is kept apart from
-    reason: str  # why, e.g. "Retinoid plus exfoliating acid causes over-exfoliation..."
+    reason: str  # why, in plain words, e.g. "Together they are too strong for your skin..."
     message: str  # the whole sentence for the screen
 
 

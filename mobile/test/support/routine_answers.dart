@@ -187,16 +187,15 @@ Map<String, Object?> keptApartJson({
   List<String> days = const ['tue', 'thu', 'sat', 'sun'],
   String message =
       'CeraVe Blemish Control Gel is on Tuesday, Thursday, Saturday and Sunday: never on the '
-      'same evening as Night Glow Retinol Cream. Retinoid plus exfoliating acid causes '
-      'over-exfoliation and irritation.',
+      'same evening as Night Glow Retinol Cream. Together they are too strong for your '
+      'skin and can make it red, dry and sore.',
 }) => {
   'time_of_day': 'evening',
   'step_title': stepTitle,
   'product_name': productName,
   'days': days,
   'apart_from': ['Night Glow Retinol Cream'],
-  'reason':
-      'Retinoid plus exfoliating acid causes over-exfoliation and irritation.',
+  'reason': 'Together they are too strong for your skin and can make it red, dry and sore.',
   'message': message,
 };
 

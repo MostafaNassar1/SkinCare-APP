@@ -65,3 +65,47 @@ def test_downgrade_to_empty_and_upgrade_again():
         assert _table_names(conn) == set()
         command.upgrade(alembic_config(conn), "head")
         assert len(_table_names(conn)) == 35
+
+
+# migration 0020: the 5 reasons in plain words (approved by the student, 2026-12-08)
+PLAIN_REASONS = {
+    "Together they are too strong for your skin and can make it red, dry and sore.",
+    "Two retinol-type products at once are too strong and can make your skin red, dry and flaky.",
+    "Two peeling acids at once are too strong and can make your skin red and sore.",
+    "Benzoyl peroxide can stop retinol from working and dries your skin.",
+    "Benzoyl peroxide makes vitamin C stop working.",
+}
+
+
+def _reasons(conn) -> dict[tuple[str, str], str]:
+    rows = conn.execute(
+        text(
+            "SELECT a.name, b.name, c.reason FROM ingredient_conflicts c"
+            " JOIN ingredients a ON a.id = c.ingredient_a_id"
+            " JOIN ingredients b ON b.id = c.ingredient_b_id"
+        )
+    )
+    return {(a, b): reason for a, b, reason in rows}
+
+
+def test_every_clash_reason_is_in_plain_words():
+    # users read these reasons (Phase 5 Step 1.5): no jargon such as "over-exfoliation"
+    with engine.connect() as conn:
+        reasons = _reasons(conn)
+    assert len(reasons) == 32
+    assert set(reasons.values()) == PLAIN_REASONS
+
+
+def test_the_plain_reasons_can_be_undone_exactly():
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0019")
+        old = _reasons(conn)
+        command.upgrade(alembic_config(conn), "head")
+        new = _reasons(conn)
+    assert not set(old.values()) & PLAIN_REASONS
+    bpo_retinol = old[("Benzoyl Peroxide", "Retinol")]
+    assert bpo_retinol == "Benzoyl peroxide can degrade retinol and adds dryness."
+    assert old[("Benzoyl Peroxide", "Retinal")] == (
+        "Benzoyl peroxide can degrade retinoids and adds dryness."
+    )
+    assert old.keys() == new.keys()

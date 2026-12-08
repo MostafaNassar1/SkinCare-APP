@@ -175,7 +175,7 @@ def test_clashing_choices_are_explained(client: TestClient, db: Session, app_use
     assert error["code"] == "steps_conflict"
     assert set(error["details"]["steps"]) == {"Acne Treatment", "Anti-Aging Treatment"}
     # the refusal says why (the reason stored with the clash)
-    reason = "Retinoid plus exfoliating acid causes over-exfoliation and irritation."
+    reason = "Together they are too strong for your skin and can make it red, dry and sore."
     assert error["details"]["reason"] == reason
     assert error["message"] == (
         f"Acne Treatment cannot be used on the same evenings as Anti-Aging Treatment. {reason} "
@@ -204,10 +204,11 @@ def test_a_step_moved_to_other_nights_is_explained(
             "product_name": "CeraVe Blemish Control Gel",
             "days": ["tue", "thu", "sat", "sun"],
             "apart_from": ["Night Glow Retinol Cream"],
-            "reason": "Retinoid plus exfoliating acid causes over-exfoliation and irritation.",
+            "reason": "Together they are too strong for your skin and can make it red, dry and "
+            "sore.",
             "message": "CeraVe Blemish Control Gel is on Tuesday, Thursday, Saturday and Sunday: "
-            "never on the same evening as Night Glow Retinol Cream. Retinoid plus exfoliating "
-            "acid causes over-exfoliation and irritation.",
+            "never on the same evening as Night Glow Retinol Cream. Together they are too strong "
+            "for your skin and can make it red, dry and sore.",
         }
     ]
 

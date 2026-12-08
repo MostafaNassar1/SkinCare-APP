@@ -255,7 +255,7 @@ def test_own_product_with_warnings_and_review_list(db: Session, app_user):
     ]
 
 
-RETINOID_ACID = "Retinoid plus exfoliating acid causes over-exfoliation and irritation."
+RETINOID_ACID = "Together they are too strong for your skin and can make it red, dry and sore."
 
 # ---------- clashing treatments ----------
 
