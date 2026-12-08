@@ -885,3 +885,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `steps_conflict` message + details carry the reason; screen 24 shows an info card per moved step (the student
     asked for the WHY). Reasons reworded in plain words (migration 0020). Choosing all 7 days = the recommended days
     (no days sent), so the server may still split them (reported by kept_apart).
+    Checked against a dermatologist's "don't mix" chart (2026-12-08): all 7 rows agree for the products the app
+    recommends. Kept as is (the student's decision): the evening salicylic-acid CLEANSER on retinol / acid nights
+    (cleansers are rinsed off, not in the clash check; the chart says "one exfoliant per night") and vitamin C + AHA
+    is not a stored clash (they are morning vs evening steps anyway): both listed as limitations in the report;
+    the report cites published sources (e.g. AAD), not the social-media chart. Final real run skipped (student).
