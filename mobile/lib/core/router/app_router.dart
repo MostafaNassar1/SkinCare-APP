@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/today/screens/today_more_screens.dart';
 import '../../features/auth/controllers/auth_controllers.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/password_reset_screens.dart';
@@ -172,6 +173,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           final RoutineSaved result => RoutineReadyScreen(result: result),
           _ => const ReviewRoutineScreen(),
         },
+      ),
+      // opened from Today (Phase 5 Step 2), above the tabs
+      GoRoute(
+        path: Routes.streak,
+        builder: (context, state) => const StreakBadgesScreen(),
+      ),
+      GoRoute(
+        path: Routes.forecast,
+        builder: (context, state) => const ForecastScreen(),
+      ),
+      GoRoute(
+        path: Routes.tips,
+        builder: (context, state) => const SkinTipsScreen(),
       ),
       GoRoute(
         path: Routes.notifications,

@@ -7,6 +7,7 @@ import 'package:skincare/core/device/device_time_zone.dart';
 import 'package:skincare/core/providers.dart';
 import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
+import 'package:skincare/features/today/screens/today_widgets.dart';
 import 'package:skincare/features/routine/screens/own_product_sheet.dart';
 import 'package:skincare/features/routine/screens/routine_screens.dart';
 
@@ -17,6 +18,7 @@ import '../../support/fake_push.dart';
 import '../../support/profile_answers.dart';
 import '../../support/routine_answers.dart';
 import '../onboarding/onboarding_test.dart' show ingredientsJson;
+import '../../support/today_answers.dart';
 import 'routine_test.dart' show savedRoutine;
 
 /// The whole app, signed in with an up-to-date quiz, on Today. [routine] = what GET /me/routine
@@ -40,6 +42,8 @@ Future<FakeBackend> openToday(
     )
     ..on('GET /me/profile', FakeAnswer(200, profileJson()))
     ..on('GET /me/reminders', FakeAnswer(200, remindersJson()))
+    ..on('GET /me/streak', FakeAnswer(200, streakJson()))
+    ..on('GET /me/skin-forecast', FakeAnswer(200, forecastJson(made: false)))
     ..on(
       'GET /me/recommendations',
       FakeAnswer(200, recommendations ?? recommendationsJson()),
@@ -136,6 +140,14 @@ Future<FakeBackend> openToday(
 }
 
 Future<void> tap(WidgetTester tester, String label) async {
+  // a long list (Today) builds only the rows on screen: scroll until the label exists
+  if (find.text(label).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      find.text(label),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
   final target = find.text(label).last;
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
@@ -262,9 +274,11 @@ void main() {
     );
     await tap(tester, 'Start today');
 
-    // back on Today: the routine is there now
-    expect(find.text('Your routine'), findsOneWidget);
-    expect(find.text('Edit my routine'), findsOneWidget);
+    // back on Today: the routine is there now, read again after the save
+    expect(find.byType(TodayBanner), findsOneWidget);
+    expect(find.text('Get your routine'), findsNothing);
+    await tap(tester, 'Edit my routine');
+    expect(find.byType(ReviewRoutineScreen), findsOneWidget);
   });
 
   testWidgets(

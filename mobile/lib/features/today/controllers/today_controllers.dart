@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../profile/data/profile_repository.dart';
+import '../../routine/controllers/routine_screen_controllers.dart';
 import '../../routine/data/routine_repository.dart';
 import '../data/today_repository.dart';
 
@@ -80,6 +81,8 @@ bool canTick(RoutineDay day, RoutineStep step) =>
 class TodayController extends Notifier<TodayState> {
   @override
   TodayState build() {
+    // a routine saved (or edited) elsewhere: read today again
+    ref.listen(routineSavedSignalProvider, (_, _) => refresh());
     Future.microtask(load);
     return const TodayState();
   }
@@ -242,6 +245,18 @@ final skinForecastProvider = FutureProvider.autoDispose<SkinForecast>(
 final skinTipsProvider = FutureProvider.autoDispose<List<SkinTip>>(
   (ref) => ref.watch(todayRepositoryProvider).tips(),
 );
+
+/// The first name for "Good morning, Aya"; null when the profile cannot be read (the greeting
+/// then has no name).
+final greetingNameProvider = FutureProvider.autoDispose<String?>((ref) async {
+  try {
+    final profile = await ref.watch(profileRepositoryProvider).profile();
+    final first = profile.fullName.trim().split(RegExp(r'\s+')).first;
+    return first.isEmpty ? null : first;
+  } on ApiException {
+    return null;
+  }
+});
 
 /// The Reminder card of screen 25 shows the user's real reminder times; null when they cannot be
 /// read (the card is then left out, never invented).

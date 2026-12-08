@@ -45,6 +45,12 @@ abstract final class Routes {
   static const routineReview = '/routine/review';
   static const routineReady = '/routine/ready';
 
+  /// Opened from Today (Phase 5 Step 2), full screen above the tabs: Streak and badges (28),
+  /// today's skin forecast (29), skin tips (30).
+  static const streak = '/streak';
+  static const forecast = '/forecast';
+  static const tips = '/tips';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 

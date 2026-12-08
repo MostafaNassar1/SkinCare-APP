@@ -681,6 +681,7 @@ class ReviewRoutineScreen extends ConsumerWidget {
       Future<void> save() async {
         if (!await builder.save() || !context.mounted) return;
         ref.invalidate(savedRoutineProvider);
+        ref.read(routineSavedSignalProvider.notifier).saved();
         context.go(
           Routes.routineReady,
           extra: ref.read(routineBuilderProvider).result,
