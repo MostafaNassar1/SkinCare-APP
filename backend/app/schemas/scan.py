@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.models.choices import DETECTION_SOURCES, SEVERITIES
-from app.schemas.reference import AchievementOut
+from app.schemas.reference import NewAchievementOut
 
 
 class ScanConcernOut(BaseModel):
@@ -63,7 +63,7 @@ class ScanOut(ScanSummaryOut):
 class NewScanOut(ScanOut):
     """The answer to a scan just taken."""
 
-    new_achievements: list[AchievementOut]  # badges earned by it: show a celebration
+    new_achievements: list[NewAchievementOut]  # badges earned by it: show a celebration
     referral_needs_choice: bool  # show the pause / continue alert (GET /me/referral)
 
 

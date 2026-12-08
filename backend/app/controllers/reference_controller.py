@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 
 from app.repositories import skin_concern_repository, weather_tip_repository
-from app.schemas.reference import SkinConcernOut, WeatherTipOut
+from app.schemas.reference import SkinConcernOut, SkinTipOut, WeatherTipOut
+from app.services import skin_tips_service
 
 
 def list_skin_concerns(db: Session) -> list[SkinConcernOut]:
@@ -19,4 +20,11 @@ def list_weather_tips(db: Session) -> list[WeatherTipOut]:
             tip_text=tip.tip_text,
         )
         for tip in weather_tip_repository.list_active(db)
+    ]
+
+
+def list_skin_tips() -> list[SkinTipOut]:
+    return [
+        SkinTipOut(id=t.id, title=t.title, accent=t.accent, text=t.text)
+        for t in skin_tips_service.list_tips()
     ]

@@ -159,6 +159,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   user_profiles.appointment_reminders_enabled (default true; the scheduler skips appointment reminders when off).
   `0020` = the 5 ingredient_conflicts reasons in plain words (shown to users since Phase 5 Step 1.5; approved
   by the student 2026-12-08; texts only, downgrade restores the old ones exactly).
+  `0021` = notifications.details (JSONB, nullable): the daily forecast keeps its numbers and parts for screen 29.
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -890,3 +891,39 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (cleansers are rinsed off, not in the clash check; the chart says "one exfoliant per night") and vitamin C + AHA
     is not a stored clash (they are morning vs evening steps anyway): both listed as limitations in the report;
     the report cites published sources (e.g. AAD), not the social-media chart. Final real run skipped (student).
+    PR #32 squash-merged 2026-12-08, tag `phase5-step1`.
+  - Step 2 (Today, screens 25-30, branch `mostafa/feature/phase5-step2-today`). Decisions (2026-12-08): the deck's mood
+    card ("Good skin, good mood, good day") stays as FIXED decoration (no mood tracking; option A); the Reminder card
+    shows the user's REAL reminder times, never invented advice. Forecast numbers kept (A): `skin_forecast_service.build`
+    returns the unchanged push text + `details` (temp_max/min, humidity, uv_index + WHO uv_level, wind_max,
+    air_quality + EEA air_level, conditions, headline e.g. "Humid and strong sun", tip, sunscreen line), saved in
+    notifications.details (0021); `GET /me/skin-forecast` → `weather` (null before 11:00 and for older forecasts:
+    the app then shows the text only). Skin tips on the SERVER (A): `services/skin_tips_service.py` (8 general tips:
+    title, accent in italics, text; wording rules tested; tip 2 = the order cleanser → serum → moisturizer → sunscreen,
+    the student asked for it; no "reapply every 2 hours" in tip 1, the student's choice), public cached `GET /skin-tips`;
+    texts approved by the student 2026-12-08.
+    2.2 app logic: `RoutineRepository` logStep / unlogStep / productReady (+ `Achievement`, `StepLogged`);
+    `features/today/data/today_repository.dart` (Streak, MyAchievement, SkinForecast + ForecastWeather, SkinTip) +
+    `controllers/today_controllers.dart` (`TodayController`: a tick is shown only after the server answers, ticks
+    sent ONE at a time in order, `step_paused` / `step_not_scheduled_today` / `product_not_ready` / `step_not_found` /
+    `no_routine` reload the day, new badges queued and shown one by one, streak re-read only when the day's
+    completeness changes; `canTick` = today + scheduled + not paused + has the product; reloads after a routine save
+    through `routineSavedSignalProvider`). 2.3 screens (`features/today/screens/`): `today_screen.dart` (25-26: header
+    with greeting from the profile's first name, streak pill, banner "N of M steps done", the REAL reminder times,
+    fixed mood card, forecast card, morning / evening steps with "I have it now", links; pull-to-refresh and refresh on
+    return to the app), `today_more_screens.dart` (28 streak and badges, 29 forecast with the numbers + switch +
+    location + Open-Meteo attribution, 30 Skin tips), `today_widgets.dart` (GridRows: columns follow the text size).
+    Routes `/streak`, `/forecast`, `/tips` above the tabs. `ProductPicture` moved to core/widgets. The splash scrolls
+    (overflowed in landscape at 200 %).
+    2.4 real run (2026-12-08, temporary copy `skincare_app_run24`, dropped after, 0 server errors): 2 complete past
+    days made in the DB, ticks (5 fast taps sent strictly in order), "I have it now", the 20th log earned Consistent
+    Care and the last evening tick the 3-Day Streak (one window each), untick, real Beirut forecast, screens 28-30,
+    server off = "No connection" with nothing changed, 200 % text and landscape. Fixed (each with a test that fails
+    on the old code): the streak pill was no button for screen readers, then (after the first fix) swallowed the
+    logo, date and greeting into the button (`container: true`); "0 of 1 scans" → "0 of 1 scan"; a long air word
+    ("Moderate") wrapped in its tile at 200 % (FittedBox); reminder times broke off their line (now name, then time
+    below). Badge wording (the student's choice, 2026-12-08): an earned badge says what the user DID,
+    `achievement_service.earned_text` ("You completed your routine 3 days in a row.", "You've ticked 20 routine
+    steps.", "You took your first skin scan."; built from criteria_type + value, None for an unknown kind), used in
+    the push / inbox text and sent as `earned_text` in `new_achievements` (ticks and scans) for the app's "New badge"
+    window; `description` stays the goal for badges still to earn. 1,216 backend + 358 Flutter tests.

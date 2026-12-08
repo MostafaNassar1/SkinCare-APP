@@ -203,14 +203,19 @@ def due_forecasts(db: Session, now: datetime) -> list[Notification]:
             continue
         if tips is None:
             tips = weather_tip_repository.list_active(db)
-        message = skin_forecast_service.build_message(
+        forecast = skin_forecast_service.build(
             weather,
             tips,
             user.profile.skin_type,
             concern_service.current_concern_ids(db, user),
         )
         notification = notification_service.notify(
-            db, user_id=user.id, type="weather_alert", message=message, dedupe_key=key
+            db,
+            user_id=user.id,
+            type="weather_alert",
+            message=forecast.message,
+            dedupe_key=key,
+            details=forecast.details,  # the numbers for screen 29
         )
         if notification is not None:
             created.append(notification)

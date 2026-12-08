@@ -14,7 +14,7 @@ from app.schemas.recommendation import (
     ProductCardOut,
     RoutineIn,
 )
-from app.schemas.reference import AchievementOut
+from app.schemas.reference import AchievementOut, NewAchievementOut
 from app.schemas.routine import (
     HistoryDayOut,
     HistoryOut,
@@ -143,7 +143,13 @@ def log_step(
     notification_service.push_after_response(background, db, awarded.notifications)
     return StepLogOut(
         day=get_day(db, user, today),
-        new_achievements=[AchievementOut.model_validate(a) for a in awarded.achievements],
+        new_achievements=[
+            NewAchievementOut(
+                **AchievementOut.model_validate(a).model_dump(),
+                earned_text=achievement_service.earned_text(a),
+            )
+            for a in awarded.achievements
+        ],
     )
 
 

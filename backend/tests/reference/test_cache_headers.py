@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 CACHED = "public, max-age=3600"
 
 
-@pytest.mark.parametrize("path", ["/ingredients", "/skin-concerns"])
+@pytest.mark.parametrize("path", ["/ingredients", "/skin-concerns", "/skin-tips"])
 def test_reference_lists_can_be_cached(client: TestClient, path: str):
     assert client.get(path).headers["Cache-Control"] == CACHED
 

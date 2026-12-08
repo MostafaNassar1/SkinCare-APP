@@ -1,3 +1,5 @@
+from typing import Any
+
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
@@ -13,12 +15,20 @@ def create(
     message: str,
     title: str | None = None,
     dedupe_key: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> Notification | None:
     """Save a notification. Returns None if one with the same dedupe_key already exists for this
     user (ON CONFLICT DO NOTHING: the same automatic notification is never stored twice)."""
     new_id = db.scalar(
         pg_insert(Notification)
-        .values(user_id=user_id, type=type, title=title, message=message, dedupe_key=dedupe_key)
+        .values(
+            user_id=user_id,
+            type=type,
+            title=title,
+            message=message,
+            dedupe_key=dedupe_key,
+            details=details,
+        )
         .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
         .returning(Notification.id)
     )

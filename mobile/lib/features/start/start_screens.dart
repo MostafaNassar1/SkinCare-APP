@@ -23,26 +23,39 @@ class SplashScreen extends StatelessWidget {
           Image.asset(AppImages.leafShadowBeige, fit: BoxFit.cover),
           const ColoredBox(color: Color(0x8CF6F1E9)),
           SafeArea(
-            child: Column(
-              children: [
-                const Spacer(),
-                const AppLogoWithName(size: 110),
-                const SizedBox(height: 16),
-                Text(
-                  'Visible concerns, real products, every day',
-                  style: text.bodyLarge!.copyWith(
-                    fontFamily: 'Lora',
-                    fontStyle: FontStyle.italic,
+            // scrolls when there is not enough room (landscape with large text overflowed: found
+            // by the Today tests of Phase 5 Step 2)
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        const Spacer(),
+                        const AppLogoWithName(size: 110),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Visible concerns, real products, every day',
+                          style: text.bodyLarge!.copyWith(
+                            fontFamily: 'Lora',
+                            fontStyle: FontStyle.italic,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const Spacer(),
+                        Text(
+                          'Not a medical app',
+                          style: text.bodySmall!.copyWith(
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
                   ),
-                  textAlign: TextAlign.center,
                 ),
-                const Spacer(),
-                Text(
-                  'Not a medical app',
-                  style: text.bodySmall!.copyWith(color: AppColors.muted),
-                ),
-                const SizedBox(height: 24),
-              ],
+              ),
             ),
           ),
         ],
