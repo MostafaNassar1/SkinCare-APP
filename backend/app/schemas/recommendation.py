@@ -38,6 +38,7 @@ class ConcernOut(BaseModel):
     name: str
     display_name: str
     severity: Literal[SEVERITIES]
+    sources: list[Literal["photo", "quiz"]]  # who reported it: the latest scan, the quiz, or both
     about: str | None  # what the concern is
     routine_focus: str  # what the routine does for it
     expect: str | None  # when results usually show (None for a severe concern)
@@ -103,6 +104,24 @@ class RoutineIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     steps: list[StepChoiceIn] = Field(max_length=30)
+
+
+class OwnProductCheckIn(BaseModel):
+    """What the user ticked so far on the own-product screen."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ingredient_ids: list[int] = Field(max_length=50)
+
+
+class IngredientWarningOut(BaseModel):
+    ingredient: str
+    reason: Literal["pregnancy", "allergy"]
+    message: str
+
+
+class OwnProductCheckOut(BaseModel):
+    warnings: list[IngredientWarningOut]  # empty = nothing to warn about
 
 
 class OwnProductWarningOut(BaseModel):

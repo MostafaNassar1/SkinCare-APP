@@ -13,6 +13,9 @@ the days they changed) and the server:
    take the remaining days (retinol Mon/Wed/Fri -> the acid treatment Tue/Thu/Sat/Sun), and two
    every-day treatments are split Mon/Wed/Fri/Sun + Tue/Thu/Sat. When no day is left, or two steps
    with chosen days clash, the save is refused with both steps named (choose another product).
+   Both the answer to a save (`kept_apart`: the steps whose days the server changed) and the
+   refusal give the reason stored with the clash (ingredient_conflicts.reason), so the user
+   knows WHY two products are kept apart (the student's request, 2026-12-07).
    Only treatments are checked: cleansers are rinsed off (a moisturizer's acid is a known limit);
 4. saves a NEW version of the routine. Past days keep the version that applied then, so the
    calendar and the streak are never rewritten; today's ticks move to the same steps of the new
@@ -58,10 +61,23 @@ class OwnProductWarning:
     reason: str  # pregnancy | allergy
 
 
+@dataclass(frozen=True)
+class KeptApart:
+    """A step whose days the server changed so it never shares a day with a clashing one."""
+
+    time_of_day: str
+    step_title: str
+    product_name: str  # the chosen product ("CeraVe Blemish Control Gel"), own product or title
+    days: int  # the days it got
+    apart_from: list[str]  # the products it is kept apart from
+    reason: str  # why (ingredient_conflicts.reason)
+
+
 @dataclass
 class SaveResult:
     routine: Routine
     warnings: list[OwnProductWarning]
+    kept_apart: list[KeptApart] = field(default_factory=list)
 
 
 @dataclass
@@ -79,9 +95,9 @@ def save(db: Session, user: User, choices: list[StepChoice]) -> SaveResult:
     proposal = recommendation_service.propose(db, user, current.concerns)
     planned = _check(db, proposal.steps, choices)
     warnings = _own_product_warnings(db, user, planned)
-    _schedule(db, planned)
+    kept_apart = _schedule(db, planned)
     routine = _store(db, user, current.scan_result_id, planned)
-    return SaveResult(routine=routine, warnings=warnings)
+    return SaveResult(routine=routine, warnings=warnings, kept_apart=kept_apart)
 
 
 def mark_product_ready(db: Session, user: User, step: RoutineStep) -> None:
@@ -151,41 +167,69 @@ def _check(db: Session, steps: list[ProposedStep], choices: list[StepChoice]) ->
 # ---------- 2. own products ----------
 
 
+@dataclass(frozen=True)
+class IngredientWarning:
+    ingredient: str
+    reason: str  # pregnancy | allergy
+
+
+def ingredient_warnings(
+    db: Session, user: User, ingredient_ids: set[int] | frozenset[int]
+) -> list[IngredientWarning]:
+    """THE rule for an own product's ticked ingredients: used when the routine is saved AND by the
+    live check while the user ticks them (POST /me/routine/own-product-check), so the two can
+    never disagree. Pregnancy first; allergies include what they rule out (e.g. a fragrance
+    allergy also rules out essential oils, recommendation_service.safety_for)."""
+    safety = recommendation_service.safety_for(db, user)
+    names = {i.id: i.name for i in ingredient_repository.get_by_ids(db, set(ingredient_ids))}
+    warnings = []
+    for ingredient_id in sorted(ingredient_ids):
+        if safety.pregnant and ingredient_id in safety.pregnancy_unsafe_ids:
+            reason = "pregnancy"
+        elif ingredient_id in safety.avoid_ids:
+            reason = "allergy"
+        else:
+            continue
+        warnings.append(IngredientWarning(names[ingredient_id], reason))
+    return warnings
+
+
+def check_own_product(db: Session, user: User, ingredient_ids: list[int]) -> list[IngredientWarning]:
+    """The live check of the own-product screen (nothing is saved)."""
+    known = {i.id for i in ingredient_repository.get_by_ids(db, set(ingredient_ids))}
+    if not set(ingredient_ids) <= known:
+        raise AppError(422, "unknown_ingredient", "Unknown ingredient.")
+    return ingredient_warnings(db, user, frozenset(ingredient_ids))
+
+
 def _own_product_warnings(
     db: Session, user: User, planned: list[_Planned]
 ) -> list[OwnProductWarning]:
-    safety = recommendation_service.safety_for(db, user)
-    ticked = {i for p in planned if p.choice.own_product_name for i in p.ingredient_ids}
-    names = {i.id: i.name for i in ingredient_repository.get_by_ids(db, ticked)}
     warnings = []
     for p in planned:
         if not p.choice.own_product_name:
             continue
-        for ingredient_id in sorted(p.ingredient_ids):
-            if safety.pregnant and ingredient_id in safety.pregnancy_unsafe_ids:
-                reason = "pregnancy"
-            elif ingredient_id in safety.avoid_ids:
-                reason = "allergy"
-            else:
-                continue
-            warnings.append(OwnProductWarning(p.step.title, names[ingredient_id], reason))
+        for w in ingredient_warnings(db, user, p.ingredient_ids):
+            warnings.append(OwnProductWarning(p.step.title, w.ingredient, w.reason))
     return warnings
 
 
 # ---------- 3. clashing treatments on different days ----------
 
 
-def _schedule(db: Session, planned: list[_Planned]) -> None:
+def _schedule(db: Session, planned: list[_Planned]) -> list[KeptApart]:
+    """Puts clashing treatments on different days; returns the steps whose days were changed."""
     conflicts = product_repository.conflict_pairs(db)
 
-    def clash(a: _Planned, b: _Planned) -> bool:
-        return any(
-            frozenset((x, y)) in conflicts
-            for x in a.ingredient_ids
-            for y in b.ingredient_ids
-            if x != y
-        )
+    def clash(a: _Planned, b: _Planned) -> str | None:
+        """Why a and b must not share a day (None = they may): the first clashing pair."""
+        for x in sorted(a.ingredient_ids):
+            for y in sorted(b.ingredient_ids):
+                if x != y and frozenset((x, y)) in conflicts:
+                    return conflicts[frozenset((x, y))]
+        return None
 
+    kept_apart: list[KeptApart] = []
     for time_of_day in STEP_TIMES_OF_DAY:
         treatments = [
             p
@@ -199,16 +243,44 @@ def _schedule(db: Session, planned: list[_Planned]) -> None:
             used = _days_of(clashing)
             if p.days & used:
                 if p.fixed:
-                    raise _clash_error(p, clashing)
+                    raise _clash_error(p, clashing, clash(p, clashing[0]) or "")
                 if not p.days & ~used and p.days == EVERY_DAY:
                     for q in clashing:
                         if not q.fixed and q.days == EVERY_DAY:
                             q.days = MON_WED_FRI_SUN
                     used = _days_of(clashing)
                 if not p.days & ~used:
-                    raise _clash_error(p, clashing)
+                    raise _clash_error(p, clashing, clash(p, clashing[0]) or "")
                 p.days &= ~used
             placed.append(p)
+
+        # the steps the server moved (never the user's own days), with what they clash with
+        for p in treatments:
+            if p.fixed or p.days == p.step.days_of_week:
+                continue
+            partners = [q for q in treatments if q is not p and clash(p, q)]
+            if not partners:  # only a clash changes days; kept in case that ever changes
+                continue
+            kept_apart.append(
+                KeptApart(
+                    time_of_day=time_of_day,
+                    step_title=p.step.title,
+                    product_name=_product_name(p),
+                    days=p.days,
+                    apart_from=[_product_name(q) for q in partners],
+                    reason=clash(p, partners[0]) or "",
+                )
+            )
+    return kept_apart
+
+
+def _product_name(p: _Planned) -> str:
+    if p.choice.own_product_name:
+        return p.choice.own_product_name
+    for product in p.step.products:
+        if product.id == p.choice.product_id:
+            return f"{product.brand} {product.name}"
+    return p.step.title  # no product chosen yet
 
 
 def _days_of(steps: list[_Planned]) -> int:
@@ -218,14 +290,15 @@ def _days_of(steps: list[_Planned]) -> int:
     return days
 
 
-def _clash_error(step: _Planned, clashing: list[_Planned]) -> AppError:
+def _clash_error(step: _Planned, clashing: list[_Planned], reason: str) -> AppError:
     titles = [step.step.title] + [q.step.title for q in clashing]
     return AppError(
         409,
         "steps_conflict",
         f"{step.step.title} cannot be used on the same {step.step.time_of_day}s as "
-        f"{', '.join(q.step.title for q in clashing)}. Choose another product for one of them.",
-        {"time_of_day": step.step.time_of_day, "steps": titles},
+        f"{', '.join(q.step.title for q in clashing)}. {reason} "
+        "Choose another product for one of them.",
+        {"time_of_day": step.step.time_of_day, "steps": titles, "reason": reason},
     )
 
 

@@ -29,5 +29,18 @@ def from_mask(mask: int) -> list[str]:
     return [day for index, day in enumerate(WEEKDAYS) if mask & (1 << index)]
 
 
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def days_sentence(mask: int) -> str:
+    """21 -> "Monday, Wednesday and Friday"; 127 -> "every day" (for messages)."""
+    if mask & EVERY_DAY == EVERY_DAY:
+        return "every day"
+    names = [DAY_NAMES[WEEKDAYS.index(day)] for day in from_mask(mask)]
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def is_scheduled(mask: int, on: date) -> bool:
     return bool(mask & (1 << on.weekday()))

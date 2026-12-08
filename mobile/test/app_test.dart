@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skincare/features/shell/today_tab.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
 import 'package:skincare/core/network/backend_status.dart';
@@ -80,7 +81,7 @@ void main() {
         profile: readyProfile,
       );
 
-      expect(find.text('Built in Phase 5.'), findsOneWidget);
+      expect(find.byType(TodayTab), findsOneWidget);
       expect(
         backend.count('POST /auth/refresh'),
         1,

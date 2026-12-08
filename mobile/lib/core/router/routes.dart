@@ -37,6 +37,14 @@ abstract final class Routes {
   static const profilePasswordNew = '/profile/password/new';
   static const profileDelete = '/profile/delete';
 
+  /// Recommendations and the routine (Phase 5 Step 1), full screen above the tabs: "Your skin
+  /// today" (19) → choose a product per step (20, own product 21 as a sheet) → review and save
+  /// (22, clash 23 as a dialog) → "Your routine is ready" (24). Editing opens the review directly.
+  static const routine = '/routine';
+  static const routineChoose = '/routine/choose';
+  static const routineReview = '/routine/review';
+  static const routineReady = '/routine/ready';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 

@@ -129,25 +129,30 @@ class SkinQuizScreen extends ConsumerWidget {
           else if (state.loadError != null)
             _loadFailed(state.loadError!, quiz.load)
           else if (question != null) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: (state.index + 1) / state.count,
-                      minHeight: 6,
-                      backgroundColor: AppColors.line,
-                      semanticsLabel: 'Quiz progress',
+            // Screen readers hear one sentence ("Question 2 of 11"), not the bar's percentage
+            // followed by its label ("9, Quiz progress": found in the Phase 4 real run).
+            Semantics(
+              label: 'Question ${state.index + 1} of ${state.count}',
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: (state.index + 1) / state.count,
+                        minHeight: 6,
+                        backgroundColor: AppColors.line,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  '${state.index + 1} of ${state.count}',
-                  style: text.bodyMedium!.copyWith(color: AppColors.muted),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Text(
+                    '${state.index + 1} of ${state.count}',
+                    style: text.bodyMedium!.copyWith(color: AppColors.muted),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 28),
             Semantics(

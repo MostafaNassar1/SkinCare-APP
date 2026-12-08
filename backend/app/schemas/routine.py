@@ -15,6 +15,9 @@ class StepIngredientOut(BaseModel):
 
 class RoutineStepOut(BaseModel):
     id: int
+    # with time_of_day, the step of GET /me/recommendations it was saved from: the app pre-fills
+    # the edit screens with it (None = saved from a rule that no longer exists)
+    mapping_id: int | None
     time_of_day: Literal[STEP_TIMES_OF_DAY]
     step_order: int
     step_category: Literal[STEP_CATEGORIES]
@@ -27,6 +30,9 @@ class RoutineStepOut(BaseModel):
     scheduled: bool  # part of THIS day (e.g. retinol only on its nights; not while waiting)
     product: ProductCardOut | None  # the catalogue product the user chose for this step
     own_product_name: str | None  # or the user's own product
+    # what the user ticked their own product contains: sent back unchanged when the routine is
+    # edited, or its pregnancy / allergy warnings would be lost (empty for catalogue products)
+    own_product_ingredients: list[StepIngredientOut]
     needs_product: bool  # the user does not have the product yet: not counted until they do
     paused: bool  # not counted, cannot be ticked
     # referral -> GET /me/referral (may be continued); safety -> GET /me/routine/paused (may not)
@@ -93,8 +99,21 @@ class StepLogOut(BaseModel):
     new_achievements: list[AchievementOut]  # badges earned by this tick: show a celebration
 
 
+class KeptApartOut(BaseModel):
+    """A step whose days the server changed so it never shares a day with a clashing product."""
+
+    time_of_day: Literal[STEP_TIMES_OF_DAY]
+    step_title: str
+    product_name: str
+    days: list[str]  # the days it got, e.g. ["tue", "thu", "sat", "sun"]
+    apart_from: list[str]  # the products it is kept apart from
+    reason: str  # why, in plain words, e.g. "Together they are too strong for your skin..."
+    message: str  # the whole sentence for the screen
+
+
 class RoutineSavedOut(BaseModel):
     """The answer to saving / editing the routine."""
 
     day: RoutineDayOut  # today's routine, ready for the screen
     warnings: list[OwnProductWarningOut]  # about the user's own products (they decide)
+    kept_apart: list[KeptApartOut]  # steps the server moved to other days, and why

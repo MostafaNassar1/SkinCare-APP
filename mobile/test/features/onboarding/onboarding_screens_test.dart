@@ -268,6 +268,26 @@ void main() {
     },
   );
 
+  testWidgets(
+    'screen readers hear "Question N of M", not the bar\'s percentage',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openOnQuiz(tester, quizBackend());
+
+      expect(find.bySemanticsLabel('Question 1 of 3'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Quiz progress')), findsNothing);
+      // the bar's value ("33%") is not read on its own
+      final bar = tester.getSemantics(find.byType(LinearProgressIndicator));
+      expect(bar.label, 'Question 1 of 3');
+      expect(bar.value, isEmpty);
+
+      await tap(tester, 'Shiny all over');
+      await tap(tester, 'Next');
+      expect(find.bySemanticsLabel('Question 2 of 3'), findsOneWidget);
+      semantics.dispose();
+    },
+  );
+
   group('every onboarding screen fits a small phone (360 x 640)', () {
     testWidgets('quiz, result, allergies, forecast', (tester) async {
       tester.view.physicalSize = const Size(360, 640);

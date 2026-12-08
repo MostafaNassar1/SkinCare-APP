@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skincare/features/shell/today_tab.dart';
 import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/features/auth/controllers/auth_controllers.dart';
 import 'package:skincare/features/auth/data/auth_repository.dart';
@@ -222,7 +223,7 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Built in Phase 5.'), findsOneWidget);
+      expect(find.byType(TodayTab), findsOneWidget);
     });
 
     testWidgets('a refusal is shown once, and the button works again', (

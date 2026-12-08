@@ -157,6 +157,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   it; now 24 rules of which 23 active, 46 links; a test checks that every active product is used by a rule).
   `0018` = refresh_tokens.replaced_by_id (retry after a lost refresh answer). `0019` =
   user_profiles.appointment_reminders_enabled (default true; the scheduler skips appointment reminders when off).
+  `0020` = the 5 ingredient_conflicts reasons in plain words (shown to users since Phase 5 Step 1.5; approved
+  by the student 2026-12-08; texts only, downgrade restores the old ones exactly).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -345,7 +347,12 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `invalid_event_time` beyond 5 years). `GET /me/calendar.ics` (RFC 5545 by hand in
   `services/ics_service.py`: CRLF, 75-byte folding, escaping, UTC times, stable UIDs; last 30 days +
   next 365; appointments 1 h with a 2 h alarm, cancelled = STATUS:CANCELLED; `no-store`).
-- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo.
+- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo. Hosting discussion PARKED by
+  the student until Phase 5 Step 8 (re-check every free plan's official page then; deploy at the start of Phase 6).
+  Leaning on 2026-12-07: database = Supabase free (choose the region, e.g. Frankfurt; no backups on the free plan
+  → our own nightly pg_dump; Aiven rejected: no region choice, 20 connections), backend = Oracle Always Free in
+  the same region (fallback: Hugging Face Spaces). Render rejected (free = 512 MB RAM, 0.1 CPU, sleeps after 15 min:
+  the measured scan needs ~550 MB and real CPU). Vercel only for the Phase 7 React admin (the Flutter app is an APK).
 - The local DB password is the PostgreSQL default (same as the username): fine for local
   development only, **must be changed to a strong one before hosting**.
 
@@ -815,3 +822,71 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     275 Flutter tests.
     9.3 done 2026-12-07: `Final Year Project\Documentation\Phase 4 Summary (Flutter App Foundation).docx` (6 pages,
     same layout as the Phase 3 summary; made with python-docx, checked through Word's PDF export).
+    PR #31 squash-merged 2026-12-07, tag `phase4-step9`. **Large text (the student's decision, 2026-12-07):** the
+    app follows the phone's text size up to 200 %; only the 5 tab labels and the bell's number stop at 130 %
+    (`AppTabBar.maxTextScale`). Keep it that way; every new screen must work at 200 %.
+- **Phase 4 COMPLETE on 2026-12-07** (Steps 0-9; 275 Flutter + 1,174 backend tests; last daily summary = Day 18,
+  7 December 2026, the next one is Day 19).
+- **Phase 5 planned 2026-12-07 (daily care, screens 12 and 19-41 of deck v2).** Steps, each on its own branch
+  `mostafa/feature/phase5-step<N>-...`: 1 recommendations + saving / editing the routine (12, 19-24; first, because
+  Today needs a routine a real user can create) · 2 Today: routine, ticks, "I have it now", new badge, streak and
+  badges, forecast, Skin tips (25-30; must scroll in landscape) · 3 safety alerts: referral, paused for safety,
+  changing spot (39-41) · 4 calendar + personal events + .ics export (31, 32) · 5 map, place details, pharmacies
+  nearby (35-37) · 6 appointments (33, 34, 38) · 7 a tapped push / inbox row opens the matching screen · 8
+  integration: journey tests, real run, accessibility pass, hosting decision, Phase 5 summary. Every new screen works
+  at 200 % text. Screens not drawn in the deck (edit routine, Find nearby, change the referral answer) reuse
+  approved patterns and are shown to the student as screenshots before the PR. Decisions taken at their step:
+  map = flutter_map + OSM tiles (recommended) · calls / directions = url_launcher · push → exact appointment or
+  only the list (recommended: by type, no migration) · Today's mood card (fixed text or dropped; no mood tracking) ·
+  Skin tips text (to be checked by the student) · .ics export = share_plus.
+  - Step 1 (branch `mostafa/feature/phase5-step1-recommendations`). 1.1: CLAUDE.md, the quiz progress bar is read as
+    "Question N of M" (one Semantics label, the bar's percentage hidden; test fails on the old code),
+    `mobile/devtools_options.yaml` committed (Flutter's DevTools settings; its header says to commit it).
+    1.2 backend (no migration, 1,176 tests): `GET /me/routine` steps + `mapping_id` (the recommendation step it was
+    saved from; null if its rule is gone) + `own_product_ingredients` [{id, name}] (what the user ticked: the app MUST
+    send them back when editing, or the pregnancy / allergy warnings are lost); `GET /me/recommendations` concerns +
+    `sources` ["photo"] / ["quiz"] / both (`concern_service.CurrentConcerns.sources`; the more severe level still
+    wins). Test `test_the_saved_routine_can_be_sent_back_unchanged` rebuilds the save body from GET /me/routine
+    alone, as the app's edit screen will. 2 deliberate breaks caught.
+    1.3 app logic: `features/routine/data/routine_repository.dart` (Recommendations, Concern + sources, Product,
+    RecommendedStep, StepKey = (timeOfDay, mappingId), RoutineDay / RoutineStep (also for Step 2's Today), RoutineSaved
+    + OwnProductWarning, StepChoiceBody; `today()` = null on 404 `no_routine`) + `controllers/routine_builder.dart`
+    (RoutineBuilder: first time = every step in with its Top pick; editing = each step as saved, a recommended step
+    the routine lacks starts OUT ("Add"), saved steps no longer recommended in `leaving` = "removed when you save"
+    (the student's choice a, 2026-12-07); a saved product no longer safe = `productGone`, never swapped silently, save
+    blocked until chosen; days sent only when they differ from the recommended ones; 409 `steps_conflict` →
+    `conflict` (screen 23); 422 `unknown_step` / `product_not_suitable` → recommendations reloaded, fitting choices
+    kept; own-product warnings only from the server's save answer). Test JSON in `test/support/routine_answers.dart`.
+    300 Flutter tests (6 deliberate breaks caught).
+    1.4a backend (the student's choice A, 2026-12-07: the deck's screen 21 warns WHILE ingredients are ticked):
+    `POST /me/routine/own-product-check` {ingredient_ids (max 50)} → {warnings: [{ingredient, reason, message}]},
+    nothing saved, 422 `unknown_ingredient`. ONE rule `routine_builder_service.ingredient_warnings` used by the save
+    AND the check (never copied into the app: B rejected; C = warnings only after saving, rejected). 1,180 tests.
+    1.4b screens (`features/routine/screens/`): `routine_card.dart` (12 on the Today placeholder: "Get your routine" /
+    "Edit my routine", `savedRoutineProvider`), `routine_screens.dart` (19 SkinTodayScreen: concern cards with
+    sources, alerts first, skipped steps, server disclaimer; 20 ChooseProductScreen: first time = step-by-step walk
+    "Choose · i of N" (deck), from the review = one step + "Leave this step out"; Top pick, key ingredients,
+    directions of the chosen one, "Available in pharmacies", own product, "I don't have it yet", days for treat /
+    non-daily steps; 22 ReviewRoutineScreen: morning / evening, pencil, day chips, "Not in your routine · Add",
+    "No longer recommended"; 23 `showStepsConflict` dialog; 24 RoutineReadyScreen via `go` + extra RoutineSaved,
+    reminder times, the save's warnings), `own_product_sheet.dart` (21: live check through
+    `OwnProductSheetController`, numbered checks so a late answer never wins; a failed check says the save checks
+    again). Routes `/routine`, `/routine/choose` (extra ChooseStepArgs), `/routine/review`, `/routine/ready` above the
+    tabs. `AppTag` text now wraps (overflowed on a 360 px phone: found by the small-phone test). Old tests find Today
+    by `TodayTab`, not the placeholder text. 311 Flutter tests at 100 % and 200 % text (6 + 1 deliberate breaks caught;
+    the first late-answer test did NOT catch its break: rewritten until it did).
+    1.5 real run (2026-12-07, temporary copy `skincare_app_run15`, dropped after, 0 server errors): screens 12, 19-24
+    with real products and pictures, the live own-product warning (Fragrance ticked), save, edit, a real 409 clash.
+    Found and fixed: day pills stretched to the full width (a Container with `alignment` fills its room); LevelTag
+    had a fixed 24 px height (word cut at 200 %: now min 24, tested); the small-phone test had tapped an off-screen
+    chip at 200 % unnoticed (now closes the keyboard and checks the warning). **The server moved the acne gel to the
+    nights without retinol silently** → `PUT /me/routine` answers `kept_apart` (steps whose days the SERVER changed,
+    never the user's own days: days, apart_from, reason = ingredient_conflicts.reason, whole sentence), the 409
+    `steps_conflict` message + details carry the reason; screen 24 shows an info card per moved step (the student
+    asked for the WHY). Reasons reworded in plain words (migration 0020). Choosing all 7 days = the recommended days
+    (no days sent), so the server may still split them (reported by kept_apart).
+    Checked against a dermatologist's "don't mix" chart (2026-12-08): all 7 rows agree for the products the app
+    recommends. Kept as is (the student's decision): the evening salicylic-acid CLEANSER on retinol / acid nights
+    (cleansers are rinsed off, not in the clash check; the chart says "one exfoliant per night") and vitamin C + AHA
+    is not a stored clash (they are morning vs evening steps anyway): both listed as limitations in the report;
+    the report cites published sources (e.g. AAD), not the social-media chart. Final real run skipped (student).

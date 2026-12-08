@@ -6,10 +6,11 @@ phone (it could claim concerns the scan did not find). Quiz concerns (no reliabl
   that needs care), all mild; normal and sensitive add none (sensitive turns on the gentle-product
   filter instead). Redness comes from the quiz v2 redness question (mild / moderate / severe).
 - quiz v3: dark spots from the dark patches question; severe acne from the severe acne question.
-When the scan and the quiz report the same concern, the more severe answer wins.
+When the scan and the quiz report the same concern, the more severe answer wins; `sources` keeps
+both (the app shows where a concern came from, screen 19).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
@@ -25,15 +26,19 @@ SKIN_TYPE_CONCERNS = {"oily": "oiliness", "dry": "dryness", "combination": "oili
 class CurrentConcerns:
     scan_result_id: int | None  # the scan the routine is based on (None before the first scan)
     concerns: dict[str, str]  # concern name -> severity
+    # concern name -> who reported it, in this order: "photo" (latest scan), "quiz"
+    sources: dict[str, list[str]] = field(default_factory=dict)
 
 
 def current_concerns(db: Session, user: User) -> CurrentConcerns:
     scan_result_id, concerns = scan_repository.latest_scan_concerns(db, user.id)
     concerns = dict(concerns)
+    sources = {name: ["photo"] for name in concerns}
     for name, severity in quiz_concerns(user).items():
+        sources.setdefault(name, []).append("quiz")
         if SEVERITY_LEVEL[severity] > SEVERITY_LEVEL.get(concerns.get(name), -1):
             concerns[name] = severity
-    return CurrentConcerns(scan_result_id=scan_result_id, concerns=concerns)
+    return CurrentConcerns(scan_result_id=scan_result_id, concerns=concerns, sources=sources)
 
 
 def current_concern_ids(db: Session, user: User) -> set[int]:

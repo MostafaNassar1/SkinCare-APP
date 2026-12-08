@@ -174,6 +174,43 @@ def test_clashing_choices_are_explained(client: TestClient, db: Session, app_use
     error = response.json()["error"]
     assert error["code"] == "steps_conflict"
     assert set(error["details"]["steps"]) == {"Acne Treatment", "Anti-Aging Treatment"}
+    # the refusal says why (the reason stored with the clash)
+    reason = "Together they are too strong for your skin and can make it red, dry and sore."
+    assert error["details"]["reason"] == reason
+    assert error["message"] == (
+        f"Acne Treatment cannot be used on the same evenings as Anti-Aging Treatment. {reason} "
+        "Choose another product for one of them."
+    )
+
+
+def test_a_step_moved_to_other_nights_is_explained(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild", wrinkles="mild")
+    own_retinol = {"product_id": None, "own_product": {"name": "Night Glow Retinol Cream",
+                                   "ingredient_ids": [ingredient_id(db, "Retinol")]}}  # fmt: skip
+    steps = top_picks(
+        get_recommendations(client, user_headers),
+        acne_treatment={"product_id": product_id(db, "Blemish Control Gel")},
+        anti_aging_treatment=own_retinol,
+    )
+
+    body = save(client, user_headers, steps).json()
+
+    assert body["kept_apart"] == [
+        {
+            "time_of_day": "evening",
+            "step_title": "Acne Treatment",
+            "product_name": "CeraVe Blemish Control Gel",
+            "days": ["tue", "thu", "sat", "sun"],
+            "apart_from": ["Night Glow Retinol Cream"],
+            "reason": "Together they are too strong for your skin and can make it red, dry and "
+            "sore.",
+            "message": "CeraVe Blemish Control Gel is on Tuesday, Thursday, Saturday and Sunday: "
+            "never on the same evening as Night Glow Retinol Cream. Together they are too strong "
+            "for your skin and can make it red, dry and sore.",
+        }
+    ]
 
 
 def test_chosen_days_are_saved(client: TestClient, db: Session, app_user, user_headers):
@@ -240,3 +277,144 @@ def test_product_ready_only_for_the_users_own_steps(client: TestClient, user_hea
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "step_not_found"
+
+
+# ---------- what the app needs to show and edit the routine (Phase 5 Step 1) ----------
+
+
+def test_each_concern_says_where_it_came_from(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild", oiliness="moderate")
+    app_user.profile.skin_type = "dry"  # the quiz: dryness only
+    db.flush()
+
+    concerns = {c["name"]: c for c in get_recommendations(client, user_headers)["concerns"]}
+
+    assert concerns["acne"]["sources"] == ["photo"]
+    assert concerns["oiliness"]["sources"] == ["photo"]
+    assert concerns["dryness"]["sources"] == ["quiz"]
+
+    app_user.profile.skin_type = "oily"  # now the quiz reports oiliness too (mild)
+    db.flush()
+    concerns = {c["name"]: c for c in get_recommendations(client, user_headers)["concerns"]}
+    assert concerns["oiliness"]["sources"] == ["photo", "quiz"]
+    assert concerns["oiliness"]["severity"] == "moderate"  # the more severe answer still wins
+
+
+def edit_body(day: dict) -> list[dict]:
+    """PUT /me/routine rebuilt from GET /me/routine alone, as the app's edit screen does."""
+    steps = []
+    for step in day["morning"] + day["evening"]:
+        choice = {"time_of_day": step["time_of_day"], "mapping_id": step["mapping_id"],
+                  "has_product": not step["needs_product"], "days": step["days"]}  # fmt: skip
+        if step["own_product_name"] is not None:
+            choice["own_product"] = {
+                "name": step["own_product_name"],
+                "ingredient_ids": [i["id"] for i in step["own_product_ingredients"]],
+            }
+        else:
+            choice["product_id"] = step["product"]["id"]
+        steps.append(choice)
+    return steps
+
+
+def test_the_saved_routine_can_be_sent_back_unchanged(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild", wrinkles="mild")
+    pg, niacinamide = ingredient_id(db, "Propylene Glycol"), ingredient_id(db, "Niacinamide")
+    db.add(UserAllergy(user_id=app_user.id, ingredient_id=pg))
+    db.flush()
+    recommendations = get_recommendations(client, user_headers)
+    own = {"product_id": None,
+           "own_product": {"name": "My Acne Gel", "ingredient_ids": [pg, niacinamide]}}  # fmt: skip
+    first = save(client, user_headers, top_picks(recommendations, acne_treatment=own)).json()
+
+    day = client.get("/me/routine", headers=user_headers).json()
+    saved = day["morning"] + day["evening"]
+    # every step names the recommendation it was saved from
+    recommended = sorted((s["time_of_day"], s["mapping_id"]) for s in recommendations["steps"])
+    assert sorted((s["time_of_day"], s["mapping_id"]) for s in saved) == recommended
+    # the own product keeps what the user ticked, by name for the screen
+    acne = next(s for s in saved if s["title"] == "Acne Treatment")
+    assert acne["own_product_ingredients"] == sorted(
+        [{"id": pg, "name": "Propylene Glycol"}, {"id": niacinamide, "name": "Niacinamide"}],
+        key=lambda i: i["name"],
+    )
+    assert all(s["own_product_ingredients"] == [] for s in saved if s["product"])
+
+    again = save(client, user_headers, edit_body(day))
+
+    assert again.status_code == 200, again.text
+    # nothing was lost: the same warning, the same steps, products and days
+    assert again.json()["warnings"] == first["warnings"] != []
+    def shown(d):
+        return [{k: v for k, v in s.items() if k not in ("id", "done")}
+                for s in d["morning"] + d["evening"]]  # fmt: skip
+    assert shown(again.json()["day"]) == shown(day)
+
+
+# ---------- the live check of the own-product screen (Phase 5 Step 1, option A) ----------
+
+
+def check(client: TestClient, headers: dict, ids: list[int]):
+    return client.post("/me/routine/own-product-check", headers=headers,
+                       json={"ingredient_ids": ids})  # fmt: skip
+
+
+def test_own_product_check_needs_a_login(client: TestClient):
+    assert client.post("/me/routine/own-product-check", json={"ingredient_ids": []}).status_code == 401
+
+
+def test_own_product_check_warns_while_ticking(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    fragrance = ingredient_id(db, "Fragrance (Parfum)")
+    oils, retinol = ingredient_id(db, "Essential Oils"), ingredient_id(db, "Retinol")
+    niacinamide = ingredient_id(db, "Niacinamide")
+    db.add(UserAllergy(user_id=app_user.id, ingredient_id=fragrance))
+    app_user.profile.is_pregnant_or_breastfeeding = True
+    db.flush()
+
+    response = check(client, user_headers, [niacinamide, oils, retinol, fragrance])
+
+    assert response.status_code == 200, response.text
+    warnings = {w["ingredient"]: w for w in response.json()["warnings"]}
+    assert set(warnings) == {"Fragrance (Parfum)", "Essential Oils", "Retinol"}
+    assert warnings["Retinol"]["reason"] == "pregnancy"
+    # a fragrance allergy also rules out essential oils (the rule the app must never copy)
+    assert warnings["Essential Oils"]["reason"] == "allergy"
+    assert warnings["Fragrance (Parfum)"]["message"] == (
+        "You told us you are allergic to Fragrance (Parfum)."
+    )
+    assert check(client, user_headers, [niacinamide]).json() == {"warnings": []}
+    assert check(client, user_headers, []).json() == {"warnings": []}
+
+
+def test_own_product_check_gives_the_same_warnings_as_the_save(
+    client: TestClient, db: Session, app_user, user_headers
+):
+    add_scan(db, app_user, acne="mild")
+    pg, retinol = ingredient_id(db, "Propylene Glycol"), ingredient_id(db, "Retinol")
+    db.add(UserAllergy(user_id=app_user.id, ingredient_id=pg))
+    app_user.profile.is_pregnant_or_breastfeeding = True
+    db.flush()
+    own = {"product_id": None,
+           "own_product": {"name": "My Gel", "ingredient_ids": [pg, retinol]}}  # fmt: skip
+
+    live = check(client, user_headers, [pg, retinol]).json()["warnings"]
+    saved = save(
+        client, user_headers, top_picks(get_recommendations(client, user_headers), acne_treatment=own)
+    ).json()["warnings"]
+
+    assert [{k: w[k] for k in ("ingredient", "reason", "message")} for w in saved] == live
+
+
+def test_own_product_check_refuses_unknown_or_too_many_ingredients(
+    client: TestClient, user_headers
+):
+    unknown = check(client, user_headers, [999999])
+    assert unknown.status_code == 422
+    assert unknown.json()["error"]["code"] == "unknown_ingredient"
+    assert check(client, user_headers, list(range(1, 52))).status_code == 422

@@ -19,7 +19,7 @@ from app.models import (
 )
 from app.services import concern_service, recommendation_service, routine_builder_service
 from app.services.local_time import user_today
-from app.services.routine_builder_service import StepChoice
+from app.services.routine_builder_service import KeptApart, StepChoice
 from app.services.routine_service import scheduled_steps, step_counts_on
 from app.services.weekdays import EVERY_DAY, to_mask
 from tests.recommendations.conftest import add_scan as scan
@@ -75,6 +75,8 @@ def test_concerns_come_from_the_latest_scan_and_the_quiz(db: Session, app_user):
     assert current.scan_result_id == latest.id
     # the quiz says mild oiliness, the scan moderate: the more severe answer wins
     assert current.concerns == {"acne": "mild", "oiliness": "moderate"}
+    # both are kept as sources (screen 19 shows where a concern came from)
+    assert current.sources == {"acne": ["photo"], "oiliness": ["photo", "quiz"]}
 
 
 @pytest.mark.parametrize(
@@ -253,6 +255,8 @@ def test_own_product_with_warnings_and_review_list(db: Session, app_user):
     ]
 
 
+RETINOID_ACID = "Together they are too strong for your skin and can make it red, dry and sore."
+
 # ---------- clashing treatments ----------
 
 
@@ -266,6 +270,40 @@ def test_retinol_and_an_acid_treatment_alternate_nights(db: Session, app_user):
     assert by_title(routine, "evening", "Acne Treatment").days_of_week == EVERY_DAY - MON_WED_FRI
 
 
+def test_a_step_moved_by_the_server_is_reported_with_the_reason(db: Session, app_user):
+    # the student's request (2026-12-07): the user must know a step was moved, and why
+    scan(db, app_user, acne="mild", wrinkles="mild")
+    blemish_gel = {"product_id": product_id(db, "Blemish Control Gel")}
+
+    result = save(db, app_user, top_picks(db, app_user, acne_treatment=blemish_gel))
+
+    retinol = db.get(Product, by_title(result.routine, "evening", "Anti-Aging Treatment").product_id)
+    assert result.kept_apart == [
+        KeptApart(
+            time_of_day="evening",
+            step_title="Acne Treatment",
+            product_name="CeraVe Blemish Control Gel",
+            days=EVERY_DAY - MON_WED_FRI,
+            apart_from=[f"{retinol.brand} {retinol.name}"],
+            reason=RETINOID_ACID,
+        )
+    ]
+
+
+def test_an_own_product_is_named_as_the_user_typed_it(db: Session, app_user):
+    scan(db, app_user, acne="mild", wrinkles="mild")
+    own_retinol = {"product_id": None, "own_product_name": "Night Glow Retinol Cream",
+                   "own_ingredient_ids": frozenset({ingredient_id(db, "Retinol")})}  # fmt: skip
+    blemish_gel = {"product_id": product_id(db, "Blemish Control Gel")}
+
+    result = save(db, app_user, top_picks(db, app_user, acne_treatment=blemish_gel,
+                                          anti_aging_treatment=own_retinol))  # fmt: skip
+
+    assert [(k.product_name, k.apart_from) for k in result.kept_apart] == [
+        ("CeraVe Blemish Control Gel", ["Night Glow Retinol Cream"])
+    ]
+
+
 def test_no_clash_keeps_every_day(db: Session, app_user):
     scan(db, app_user, acne="mild", wrinkles="mild")
     comedomed = {"product_id": product_id(db, "Cleanance Comedomed")}  # no acid, no retinoid
@@ -273,6 +311,7 @@ def test_no_clash_keeps_every_day(db: Session, app_user):
     routine = save(db, app_user, top_picks(db, app_user, acne_treatment=comedomed)).routine
 
     assert by_title(routine, "evening", "Acne Treatment").days_of_week == EVERY_DAY
+    assert save(db, app_user, top_picks(db, app_user, acne_treatment=comedomed)).kept_apart == []
 
 
 def test_two_every_day_treatments_are_split(db: Session, app_user):
@@ -286,6 +325,14 @@ def test_two_every_day_treatments_are_split(db: Session, app_user):
     acne = by_title(routine, "evening", "Acne Treatment").days_of_week
     assert azelaic == to_mask(["mon", "wed", "fri", "sun"])
     assert acne == to_mask(["tue", "thu", "sat"])
+    # both were moved: both are reported, each naming the other
+    kept = save(db, app_user, top_picks(db, app_user, acne_treatment=blemish_gel)).kept_apart
+    assert [(k.step_title, k.days) for k in kept] == [
+        ("Redness Treatment", to_mask(["mon", "wed", "fri", "sun"])),
+        ("Acne Treatment", to_mask(["tue", "thu", "sat"])),
+    ]
+    assert kept[1].apart_from == [kept[0].product_name]
+    assert kept[0].apart_from == [kept[1].product_name]
 
 
 def test_chosen_days_that_clash_are_refused(db: Session, app_user):
@@ -302,6 +349,8 @@ def test_chosen_days_that_clash_are_refused(db: Session, app_user):
 
     assert error.value.status_code == 409 and error.value.code == "steps_conflict"
     assert set(error.value.details["steps"]) == {"Acne Treatment", "Anti-Aging Treatment"}
+    assert error.value.details["reason"] == RETINOID_ACID
+    assert RETINOID_ACID in error.value.detail
 
 
 def test_a_treatment_with_no_day_left_is_refused(db: Session, app_user):
@@ -328,6 +377,8 @@ def test_the_users_days_are_kept_and_the_others_move(db: Session, app_user):
 
     assert by_title(routine, "evening", "Acne Treatment").days_of_week == weekend
     assert by_title(routine, "evening", "Anti-Aging Treatment").days_of_week == MON_WED_FRI
+    # days the user chose are never reported as moved
+    assert save(db, app_user, choices).kept_apart == []
 
 
 # ---------- "I don't have it yet" ----------
