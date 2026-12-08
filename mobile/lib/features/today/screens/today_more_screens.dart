@@ -144,7 +144,7 @@ class _BadgeTile extends StatelessWidget {
         ? (earnedAt == null
               ? 'Earned'
               : 'Earned ${shortDateText(earnedAt.toLocal())}')
-        : '${badge.progress} of ${a.criteriaValue}${achievementUnit(a.criteriaType)}';
+        : '${badge.progress} of ${a.criteriaValue}${achievementUnit(a.criteriaType, a.criteriaValue)}';
     return Card(
       margin: EdgeInsets.zero,
       child: Semantics(
@@ -408,7 +408,17 @@ class _WeatherTile extends StatelessWidget {
             children: [
               Icon(icon, color: AppColors.teal),
               const SizedBox(height: 6),
-              Text(value, textAlign: TextAlign.center, style: text.titleLarge),
+              // a long word ("Moderate") shrinks to fit its tile instead of breaking in two
+              // (real run 2.4: "Modera / te")
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: text.titleLarge,
+                ),
+              ),
               Text(
                 label,
                 textAlign: TextAlign.center,

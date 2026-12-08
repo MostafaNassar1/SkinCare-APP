@@ -60,9 +60,21 @@ void main() {
       expect(find.textContaining(', Aya'), findsOneWidget);
       expect(find.text('2 days'), findsOneWidget);
       expect(find.text('0 of 2 steps done'), findsOneWidget);
-      expect(find.text('Morning routine at 08:00'), findsOneWidget);
-      expect(find.text('Evening routine at 21:00'), findsOneWidget);
-      expect(find.text('Skin forecast at 11:00'), findsOneWidget);
+      expect(find.text('Morning routine'), findsOneWidget);
+      expect(find.text('08:00'), findsOneWidget);
+      expect(find.text('Evening routine'), findsOneWidget);
+      expect(find.text('21:00'), findsOneWidget);
+      expect(find.text('Skin forecast'), findsOneWidget);
+      // each time on its own line under its name (real run 2.4: the time broke off the line)
+      expect(
+        tester.getTopLeft(find.text('08:00')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Morning routine')).dy - 1),
+      );
+      // the streak pill is a real button for screen readers (real run 2.4: it had no tap)
+      expect(
+        tester.getSemantics(find.byType(StreakPill)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
       expect(find.byType(MoodCard), findsOneWidget);
       await scrollTo(tester, find.text('Hot, humid and strong sun'));
       expect(find.text('Blot at midday.'), findsOneWidget);
@@ -421,4 +433,40 @@ void main() {
       expect(await sideBySide(2), isFalse);
     },
   );
+
+  test('"0 of 1 scan", "3 of 7 days" (real run 2.4: "0 of 1 scans")', () {
+    expect(achievementUnit('scans_completed', 1), ' scan');
+    expect(achievementUnit('scans_completed', 10), ' scans');
+    expect(achievementUnit('streak_days', 7), ' days');
+    expect(achievementUnit('something_new', 5), '');
+  });
+
+  testWidgets('a long air word stays on one line in its tile (real run 2.4)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openTodayWithRoutine(
+      tester,
+      forecast: forecastJson(
+        weather: {
+          ...weatherJson(),
+          'air_quality': 85,
+          'air_level': 'extremely poor',
+        },
+      ),
+    );
+    await scrollTo(tester, find.text('Hot, humid and strong sun'));
+    await tester.ensureVisible(find.text('Hot, humid and strong sun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hot, humid and strong sun'));
+    await tester.pumpAndSettle();
+
+    // one line: as tall as a short value in the same style
+    expect(
+      tester.getSize(find.text('Extremely poor')).height,
+      tester.getSize(find.text('82%')).height,
+    );
+  });
 }

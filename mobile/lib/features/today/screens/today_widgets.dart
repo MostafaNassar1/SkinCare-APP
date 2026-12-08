@@ -65,13 +65,18 @@ IconData achievementIcon(String criteriaType) => switch (criteriaType) {
   _ => Icons.emoji_events_rounded,
 };
 
-/// "days", "logs", "scans" for "5 of 7 days" (an unknown kind: the numbers alone).
-String achievementUnit(String criteriaType) => switch (criteriaType) {
-  'streak_days' => ' days',
-  'scans_completed' => ' scans',
-  'routine_adherence' => ' logs',
-  _ => '',
-};
+/// "days", "logs", "scans" for "5 of 7 days"; one of a goal of 1: "0 of 1 scan" (real run 2.4).
+/// An unknown kind: the numbers alone.
+String achievementUnit(String criteriaType, int goal) {
+  final unit = switch (criteriaType) {
+    'streak_days' => 'day',
+    'scans_completed' => 'scan',
+    'routine_adherence' => 'log',
+    _ => null,
+  };
+  if (unit == null) return '';
+  return goal == 1 ? ' $unit' : ' ${unit}s';
+}
 
 /// The icon of a forecast, from its weather conditions (decoration: the words say it all).
 IconData forecastIcon(List<String> conditions) {
@@ -179,6 +184,9 @@ class StreakPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Streak: ${daysText(streak.current)} in a row. Streak and badges',
+      // the inner InkWell is hidden from screen readers with its label, so the tap is given
+      // here (without it the pill was no button at all for TalkBack: real run 2.4)
+      onTap: () => context.push(Routes.streak),
       excludeSemantics: true,
       child: Material(
         color: AppColors.peachSoft,
@@ -289,13 +297,15 @@ class ReminderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final lines = [
+    // the name, then the time on its own line (in half a phone's width "Morning routine at
+    // 08:00" broke before the time: real run 2.4)
+    final List<(String, String?)> lines = [
       if (reminders.routine) ...[
-        'Morning routine at ${reminders.morning.text}',
-        'Evening routine at ${reminders.evening.text}',
+        ('Morning routine', reminders.morning.text),
+        ('Evening routine', reminders.evening.text),
       ] else
-        'Routine reminders are off',
-      if (reminders.dailyForecast) 'Skin forecast at 11:00',
+        ('Routine reminders are off', null),
+      if (reminders.dailyForecast) ('Skin forecast', '11:00'),
     ];
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
@@ -331,13 +341,27 @@ class ReminderCard extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(vertical: 10),
                   color: AppColors.teal,
                 ),
-                for (final line in lines)
+                for (final (name, time) in lines)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      line,
-                      textAlign: TextAlign.center,
-                      style: text.bodyLarge!.copyWith(color: AppColors.ink),
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: MergeSemantics(
+                      child: Column(
+                        children: [
+                          Text(
+                            name,
+                            textAlign: TextAlign.center,
+                            style: text.bodyLarge!.copyWith(
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          if (time != null)
+                            Text(
+                              time,
+                              textAlign: TextAlign.center,
+                              style: text.titleMedium,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
               ],
