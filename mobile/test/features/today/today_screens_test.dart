@@ -75,6 +75,11 @@ void main() {
         tester.getSemantics(find.byType(StreakPill)),
         isSemantics(isButton: true, hasTapAction: true),
       );
+      // ...and only the streak: the greeting is not read as part of the button
+      expect(
+        tester.getSemantics(find.byType(StreakPill)).label,
+        startsWith('Streak:'),
+      );
       expect(find.byType(MoodCard), findsOneWidget);
       await scrollTo(tester, find.text('Hot, humid and strong sun'));
       expect(find.text('Blot at midday.'), findsOneWidget);

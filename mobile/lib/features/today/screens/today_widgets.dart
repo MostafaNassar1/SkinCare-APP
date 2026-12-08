@@ -182,6 +182,8 @@ class StreakPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Semantics(
+      // its own item: without it the logo, date and greeting joined the button (real run 2.4)
+      container: true,
       button: true,
       label: 'Streak: ${daysText(streak.current)} in a row. Streak and badges',
       // the inner InkWell is hidden from screen readers with its label, so the tap is given
