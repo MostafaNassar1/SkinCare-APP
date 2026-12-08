@@ -464,6 +464,54 @@ class RoutineSaved {
   final List<KeptApart> keptApart;
 }
 
+/// A badge (GET /achievements, and the ones a tick just earned). Its texts come from the server.
+class Achievement {
+  const Achievement({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.iconUrl,
+    required this.criteriaType,
+    required this.criteriaValue,
+  });
+
+  factory Achievement.fromJson(Json json) => Achievement(
+    id: (json['id'] as num).toInt(),
+    title: json['title'] as String,
+    description: json['description'] as String?,
+    iconUrl: json['icon_url'] as String?,
+    criteriaType: json['criteria_type'] as String,
+    criteriaValue: (json['criteria_value'] as num).toInt(),
+  );
+
+  final int id;
+  final String title;
+  final String? description;
+  final String? iconUrl;
+
+  /// What is counted: streak_days / routine_adherence / scans_completed (others shown plainly).
+  final String criteriaType;
+
+  /// The goal, e.g. 7 (days in a row).
+  final int criteriaValue;
+}
+
+/// The answer to ticking or unticking a step: the updated day and the badges this tick earned.
+class StepLogged {
+  const StepLogged({required this.day, required this.newBadges});
+
+  factory StepLogged.fromJson(Json json) => StepLogged(
+    day: RoutineDay.fromJson(json['day'] as Json),
+    newBadges: [
+      for (final badge in json['new_achievements'] as List)
+        Achievement.fromJson(badge as Json),
+    ],
+  );
+
+  final RoutineDay day;
+  final List<Achievement> newBadges;
+}
+
 /// One step as it is sent to PUT /me/routine.
 class StepChoiceBody {
   const StepChoiceBody({
@@ -556,6 +604,27 @@ class RoutineRepository {
               ],
             ),
           );
+
+  /// Ticks a step as done TODAY (the server knows which day that is for the user).
+  Future<StepLogged> logStep(int stepId) async => _parse(
+    '/me/routine/steps/$stepId/log',
+    await _api.post('/me/routine/steps/$stepId/log'),
+    StepLogged.fromJson,
+  );
+
+  /// Unticks a step of today (tapped by mistake). Badges already earned are kept.
+  Future<StepLogged> unlogStep(int stepId) async => _parse(
+    '/me/routine/steps/$stepId/log',
+    await _api.delete('/me/routine/steps/$stepId/log'),
+    StepLogged.fromJson,
+  );
+
+  /// "I have it now": the step counts from today on.
+  Future<RoutineDay> productReady(int stepId) async => _parse(
+    '/me/routine/steps/$stepId/product-ready',
+    await _api.post('/me/routine/steps/$stepId/product-ready'),
+    RoutineDay.fromJson,
+  );
 
   /// A 200 answer that is not what the server promises: one clear error, never a crash.
   static T _parse<T>(String path, Json? json, T Function(Json) read) {

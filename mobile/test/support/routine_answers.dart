@@ -129,6 +129,9 @@ Map<String, Object?> routineStepJson(
   List<String> days = const ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
   bool needsProduct = false,
   bool done = false,
+  bool? scheduled,
+  bool paused = false,
+  String? pauseReason,
 }) => {
   'id': id,
   'mapping_id': mappingId,
@@ -141,13 +144,13 @@ Map<String, Object?> routineStepJson(
   'ingredient': null,
   'recommended_concentration': null,
   'days': days,
-  'scheduled': !needsProduct,
+  'scheduled': scheduled ?? (!needsProduct && !paused),
   'product': product,
   'own_product_name': ownProductName,
   'own_product_ingredients': ownIngredients,
   'needs_product': needsProduct,
-  'paused': false,
-  'pause_reason': null,
+  'paused': paused,
+  'pause_reason': paused ? (pauseReason ?? 'referral') : null,
   'done': done,
 };
 
