@@ -733,10 +733,11 @@ Future<void> showNewAchievement(BuildContext context, Achievement badge) {
                   style: text.headlineMedium,
                 ),
               ),
-              if (badge.description != null) ...[
+              // what the user did, never the goal: "Log your routine..." read like an order
+              if (badge.earnedText != null) ...[
                 const SizedBox(height: 8),
                 Text(
-                  badge.description!,
+                  badge.earnedText!,
                   textAlign: TextAlign.center,
                   style: text.bodyLarge!.copyWith(color: AppColors.muted),
                 ),

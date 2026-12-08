@@ -473,6 +473,7 @@ class Achievement {
     required this.iconUrl,
     required this.criteriaType,
     required this.criteriaValue,
+    this.earnedText,
   });
 
   factory Achievement.fromJson(Json json) => Achievement(
@@ -482,11 +483,18 @@ class Achievement {
     iconUrl: json['icon_url'] as String?,
     criteriaType: json['criteria_type'] as String,
     criteriaValue: (json['criteria_value'] as num).toInt(),
+    earnedText: json['earned_text'] as String?,
   );
 
   final int id;
   final String title;
+
+  /// The goal, e.g. "Log your routine 3 days in a row." (for badges still to earn).
   final String? description;
+
+  /// Only in a badge JUST earned: what the user did, e.g. "You completed your routine 3 days in
+  /// a row." (the server's words; null = nothing said under the title).
+  final String? earnedText;
   final String? iconUrl;
 
   /// What is counted: streak_days / routine_adherence / scans_completed (others shown plainly).

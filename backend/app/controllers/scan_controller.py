@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.models import ScanResult, SkinConcern, User
 from app.repositories import scan_repository, skin_concern_repository
-from app.schemas.reference import AchievementOut
+from app.schemas.reference import AchievementOut, NewAchievementOut
 from app.schemas.scan import (
     NewScanOut,
     ProgressPointOut,
@@ -24,6 +24,7 @@ from app.schemas.scan import (
     WrinklesOut,
 )
 from app.services import (
+    achievement_service,
     notification_service,
     referral_service,
     scan_photo_storage,
@@ -78,7 +79,13 @@ def create(db: Session, user: User, data: bytes, background: BackgroundTasks) ->
     notification_service.push_after_response(background, db, new.notifications)
     return NewScanOut(
         **_out(new.scan, _known(db)).model_dump(),
-        new_achievements=[AchievementOut.model_validate(a) for a in new.achievements],
+        new_achievements=[
+            NewAchievementOut(
+                **AchievementOut.model_validate(a).model_dump(),
+                earned_text=achievement_service.earned_text(a),
+            )
+            for a in new.achievements
+        ],
         referral_needs_choice=referral_service.state(db, user).needs_choice,
     )
 

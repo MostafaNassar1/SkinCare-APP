@@ -54,6 +54,31 @@ def is_reached(achievement: Achievement, stats: Stats) -> bool:
     return value >= achievement.criteria_value
 
 
+def earned_text(achievement: Achievement) -> str | None:
+    """What the user DID to earn the badge, e.g. "You completed your routine 3 days in a row."
+
+    Said when the badge is earned (push, inbox, the app's pop-up). The badge's description stays
+    the goal ("Log your routine 3 days in a row.") for the list of badges still to earn. Built
+    from what is counted, so a badge added later by an admin gets a sentence too; None for a
+    kind this code does not know.
+    """
+    n = achievement.criteria_value
+    match achievement.criteria_type:
+        case "streak_days":
+            if n == 1:
+                return "You completed your whole routine for a day."
+            return f"You completed your routine {n} days in a row."
+        case "routine_adherence":
+            if n == 1:
+                return "You ticked your first routine step."
+            return f"You've ticked {n} routine steps."
+        case "scans_completed":
+            if n == 1:
+                return "You took your first skin scan."
+            return f"You've taken {n} skin scans."
+    return None
+
+
 @dataclass(frozen=True)
 class Awarded:
     achievements: list[Achievement]  # for the app's celebration pop-up
@@ -72,7 +97,7 @@ def award_new(db: Session, user: User, today: date) -> Awarded:
         if achievement.id in already or not is_reached(achievement, stats):
             continue
         if achievement_repository.award(db, user_id=user.id, achievement_id=achievement.id):
-            message = f"You earned “{achievement.title}”! {achievement.description or ''}"
+            message = f"You earned “{achievement.title}”! {earned_text(achievement) or ''}"
             notification = notification_service.notify(
                 db,
                 user_id=user.id,

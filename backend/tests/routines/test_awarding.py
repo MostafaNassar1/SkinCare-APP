@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers import achievement_controller, routine_controller
 from app.models import Achievement, Notification, Routine, ScanResult, User, UserAchievement
+from app.services import achievement_service
 from app.services.weekdays import is_scheduled
 from tests.routines.conftest import days_ago, log
 
@@ -75,6 +76,38 @@ def test_a_notification_is_saved_for_the_badge(client, db, user_headers, app_use
 
     assert len(streak_notes) == 1
     assert streak_notes[0].type == "achievement"
+    # what the user DID, not the goal written as an instruction ("Log your routine...")
+    assert streak_notes[0].message == (
+        "You earned “3-Day Streak”! You completed your routine 3 days in a row."
+    )
+
+
+def test_the_tick_answer_says_what_was_done(client, db, user_headers, app_user, routine, today):
+    complete_past(db, app_user, routine, today, range(1, 3))
+    answers = []
+    for step_id in scheduled_ids(routine, today):
+        body = client.post(f"/me/routine/steps/{step_id}/log", headers=user_headers).json()
+        answers += body["new_achievements"]
+
+    streak = next(a for a in answers if a["title"] == "3-Day Streak")
+    assert streak["earned_text"] == "You completed your routine 3 days in a row."
+    assert streak["description"] == "Log your routine 3 days in a row."  # the goal stays
+
+
+def test_every_badge_has_an_earned_text(db):
+    """Each kind of badge the app knows gets a sentence; singular for a goal of 1."""
+    badges = db.query(Achievement).all()
+    assert badges
+    for badge in badges:
+        assert achievement_service.earned_text(badge), badge.title
+    texts = {b.title: achievement_service.earned_text(b) for b in badges}
+    assert texts["First Scan"] == "You took your first skin scan."
+    assert texts["Skin Tracker"] == "You've taken 10 skin scans."
+    assert texts["Consistent Care"] == "You've ticked 20 routine steps."
+    one_day = Achievement(title="x", criteria_type="streak_days", criteria_value=1)
+    assert achievement_service.earned_text(one_day) == "You completed your whole routine for a day."
+    unknown = Achievement(title="x", criteria_type="something_new", criteria_value=3)
+    assert achievement_service.earned_text(unknown) is None
 
 
 def test_progress_shows_the_current_streak(client, db, user_headers, app_user, routine, today):

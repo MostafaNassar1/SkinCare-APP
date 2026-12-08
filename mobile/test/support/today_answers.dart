@@ -17,6 +17,23 @@ Map<String, Object?> achievementJson(
   'criteria_value': criteriaValue,
 };
 
+/// A badge as sent right after it was earned (a tick's or a scan's answer).
+Map<String, Object?> newAchievementJson(
+  int id,
+  String title, {
+  String criteriaType = 'streak_days',
+  int criteriaValue = 3,
+  String? earnedText,
+}) => {
+  ...achievementJson(
+    id,
+    title,
+    criteriaType: criteriaType,
+    criteriaValue: criteriaValue,
+  ),
+  'earned_text': earnedText,
+};
+
 Map<String, Object?> myAchievementJson(
   int id,
   String title, {

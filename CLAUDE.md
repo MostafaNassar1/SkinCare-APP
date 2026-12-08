@@ -922,4 +922,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     on the old code): the streak pill was no button for screen readers, then (after the first fix) swallowed the
     logo, date and greeting into the button (`container: true`); "0 of 1 scans" → "0 of 1 scan"; a long air word
     ("Moderate") wrapped in its tile at 200 % (FittedBox); reminder times broke off their line (now name, then time
-    below). 358 Flutter tests.
+    below). Badge wording (the student's choice, 2026-12-08): an earned badge says what the user DID,
+    `achievement_service.earned_text` ("You completed your routine 3 days in a row.", "You've ticked 20 routine
+    steps.", "You took your first skin scan."; built from criteria_type + value, None for an unknown kind), used in
+    the push / inbox text and sent as `earned_text` in `new_achievements` (ticks and scans) for the app's "New badge"
+    window; `description` stays the goal for badges still to earn. 1,216 backend + 358 Flutter tests.

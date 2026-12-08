@@ -180,12 +180,17 @@ void main() {
           stepLoggedJson(
             todayJson(cleanseDone: true),
             newAchievements: [
-              achievementJson(2, '3-Day Streak'),
-              achievementJson(
+              newAchievementJson(
+                2,
+                '3-Day Streak',
+                earnedText: 'You completed your routine 3 days in a row.',
+              ),
+              newAchievementJson(
                 5,
                 'Consistent Care',
                 criteriaType: 'routine_adherence',
                 criteriaValue: 20,
+                earnedText: "You've ticked 20 routine steps.",
               ),
             ],
           ),
@@ -198,6 +203,12 @@ void main() {
 
     expect(find.text('New badge'), findsOneWidget);
     expect(find.text('3-Day Streak'), findsOneWidget);
+    // what was done, from the server; never the goal as an order (the student's choice, 2.4)
+    expect(
+      find.text('You completed your routine 3 days in a row.'),
+      findsOneWidget,
+    );
+    expect(find.text('Log your routine 3 days in a row.'), findsNothing);
     await tester.tap(find.text('Great!'));
     await tester.pumpAndSettle();
     expect(find.text('Consistent Care'), findsOneWidget);

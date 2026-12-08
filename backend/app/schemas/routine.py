@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from app.models.choices import PAUSE_REASONS, STEP_CATEGORIES, STEP_TIMES_OF_DAY
 from app.schemas.recommendation import OwnProductWarningOut, ProductCardOut
-from app.schemas.reference import AchievementOut
+from app.schemas.reference import NewAchievementOut
 
 
 class StepIngredientOut(BaseModel):
@@ -96,7 +96,7 @@ class StepLogOut(BaseModel):
     """The answer to ticking / unticking a step."""
 
     day: RoutineDayOut  # the updated day, ready for the screen
-    new_achievements: list[AchievementOut]  # badges earned by this tick: show a celebration
+    new_achievements: list[NewAchievementOut]  # badges earned by this tick: show a celebration
 
 
 class KeptApartOut(BaseModel):

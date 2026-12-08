@@ -33,6 +33,13 @@ class AchievementOut(BaseModel):
     criteria_value: int  # the goal, e.g. 7 (days in a row)
 
 
+class NewAchievementOut(AchievementOut):
+    """A badge just earned (in the answer of a tick or a scan)."""
+
+    # what the user did, e.g. "You completed your routine 3 days in a row." (null: unknown kind)
+    earned_text: str | None
+
+
 class MyAchievementOut(AchievementOut):
     earned: bool
     earned_at: datetime | None
