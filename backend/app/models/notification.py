@@ -1,3 +1,5 @@
+from typing import Any
+
 from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,6 +25,8 @@ class Notification(Base):
     dedupe_key: Mapped[str | None] = mapped_column(String(100))
     is_read: Mapped[bool] = mapped_column(server_default=false())
     sent_at: Mapped[CreatedAt]
+    # what a screen needs besides the text, e.g. the forecast's weather numbers (migration 0021)
+    details: Mapped[dict[str, Any] | None]
 
 
 class UserDevice(Base):

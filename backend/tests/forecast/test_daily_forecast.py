@@ -138,6 +138,9 @@ def test_the_message(db, located_user, api):
         "19-25°C, humidity 80%, UV 4 (moderate). High humidity can clog pores — a gentle double "
         "cleanse tonight is a good idea. Don't forget sunscreen (SPF 30+) if you go out."
     )
+    # the numbers and parts are kept for "Today's skin forecast" (migration 0021)
+    assert forecast.details["humidity"] == 80 and forecast.details["uv_index"] == 4
+    assert forecast.details["headline"] == "Humid"
 
 
 def test_personal_for_the_quiz_skin_type(db, located_user: User, api):
@@ -209,7 +212,7 @@ def test_pushed_to_the_phone(db: Session, located_user, api, caplog):
 def test_card_before_11(client: TestClient, user_headers, located_user):
     body = client.get("/me/skin-forecast", headers=user_headers).json()
 
-    assert body["forecast"] is None
+    assert body["forecast"] is None and body["weather"] is None
     assert body["enabled"] is True and body["has_location"] is True
     assert body["attribution"] == ATTRIBUTION
 
@@ -222,6 +225,27 @@ def test_card_shows_todays_forecast(client: TestClient, db, user_headers, locate
 
     assert body["forecast"]["type"] == "weather_alert"
     assert "A mild day" in body["forecast"]["message"]
+    assert body["weather"] == {
+        "temp_max": 25, "temp_min": 19, "humidity": 55, "uv_index": 2, "uv_level": "low",
+        "wind_max": 12, "air_quality": 30, "air_level": "fair", "conditions": [],
+        "headline": "A mild day", "tip": body["weather"]["tip"], "sunscreen": None,
+    }  # fmt: skip
+    assert body["weather"]["tip"] in body["forecast"]["message"]
+
+
+def test_card_with_a_forecast_saved_before_the_numbers_were_kept(
+    client: TestClient, db, user_headers, located_user
+):
+    # made before migration 0021: the text only, the app shows it without the number tiles
+    today = datetime.now(BEIRUT).date()
+    db.add(Notification(user_id=located_user.id, type="weather_alert", message="An old forecast.",
+                        dedupe_key=f"forecast:{today.isoformat()}"))  # fmt: skip
+    db.flush()
+
+    body = client.get("/me/skin-forecast", headers=user_headers).json()
+
+    assert body["forecast"]["message"] == "An old forecast."
+    assert body["weather"] is None
 
 
 def test_card_tells_the_app_a_location_is_needed(client: TestClient, user_headers):

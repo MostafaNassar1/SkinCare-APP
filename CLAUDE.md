@@ -159,6 +159,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   user_profiles.appointment_reminders_enabled (default true; the scheduler skips appointment reminders when off).
   `0020` = the 5 ingredient_conflicts reasons in plain words (shown to users since Phase 5 Step 1.5; approved
   by the student 2026-12-08; texts only, downgrade restores the old ones exactly).
+  `0021` = notifications.details (JSONB, nullable): the daily forecast keeps its numbers and parts for screen 29.
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -890,3 +891,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (cleansers are rinsed off, not in the clash check; the chart says "one exfoliant per night") and vitamin C + AHA
     is not a stored clash (they are morning vs evening steps anyway): both listed as limitations in the report;
     the report cites published sources (e.g. AAD), not the social-media chart. Final real run skipped (student).
+    PR #32 squash-merged 2026-12-08, tag `phase5-step1`.
+  - Step 2 (Today, screens 25-30, branch `mostafa/feature/phase5-step2-today`). Decisions (2026-12-08): the deck's mood
+    card ("Good skin, good mood, good day") stays as FIXED decoration (no mood tracking; option A); the Reminder card
+    shows the user's REAL reminder times, never invented advice. Forecast numbers kept (A): `skin_forecast_service.build`
+    returns the unchanged push text + `details` (temp_max/min, humidity, uv_index + WHO uv_level, wind_max,
+    air_quality + EEA air_level, conditions, headline e.g. "Humid and strong sun", tip, sunscreen line), saved in
+    notifications.details (0021); `GET /me/skin-forecast` → `weather` (null before 11:00 and for older forecasts:
+    the app then shows the text only). Skin tips on the SERVER (A): `services/skin_tips_service.py` (8 general tips:
+    title, accent in italics, text; wording rules tested; tip 2 = the order cleanser → serum → moisturizer → sunscreen,
+    the student asked for it; no "reapply every 2 hours" in tip 1, the student's choice), public cached `GET /skin-tips`;
+    texts approved by the student 2026-12-08.

@@ -7,7 +7,11 @@ from app.models import SkinConcern
 from app.repositories import weather_tip_repository
 from app.services.skin_forecast_service import (
     MILD_DAY,
+    SUNSCREEN_LINE,
+    air_level,
+    build,
     build_message,
+    headline,
     choose_tip,
     conditions,
     uv_level,
@@ -123,3 +127,60 @@ def test_wind_and_pollution_are_mentioned(tips):
     message = build_message(weather(wind_max=41, air_quality=72), tips, None, set())
 
     assert "wind up to 41 km/h, poor air quality (AQI 72)." in message
+
+
+# ---------- The forecast in parts (screen 29, migration 0021) ----------
+
+
+def test_the_parts_of_a_humid_sunny_day_for_oily_skin(tips):
+    forecast = build(weather(humidity=78.4, uv_index=7.2, temp_max=30.6), tips, "oily", set())
+
+    assert forecast.message == build_message(
+        weather(humidity=78.4, uv_index=7.2, temp_max=30.6), tips, "oily", set()
+    )  # the push text is unchanged
+    details = forecast.details
+    assert {k: details[k] for k in ("temp_max", "temp_min", "humidity", "uv_index", "wind_max")} == {
+        "temp_max": 31, "temp_min": 19, "humidity": 78, "uv_index": 7, "wind_max": 12
+    }  # fmt: skip
+    assert details["uv_level"] == "high"
+    assert (details["air_quality"], details["air_level"]) == (30, "fair")
+    assert details["conditions"] == ["hot", "humid", "high_uv"]
+    assert details["headline"] == "Hot, humid and strong sun"
+    assert details["tip"].startswith("Humid air makes oily skin")
+    assert details["sunscreen"] == SUNSCREEN_LINE
+    # every part of the screen is also in the push text
+    assert details["tip"] in forecast.message and SUNSCREEN_LINE in forecast.message
+
+
+def test_no_sunscreen_part_when_the_tip_is_about_the_sun(tips):
+    details = build(weather(uv_index=9), tips, None, set()).details
+
+    assert details["sunscreen"] is None
+    assert "sunscreen" in details["tip"]
+
+
+def test_a_mild_day_in_parts(tips):
+    details = build(weather(air_quality=None), tips, "normal", set()).details
+
+    assert details["headline"] == "A mild day"
+    assert details["tip"] == MILD_DAY
+    assert details["conditions"] == [] and details["sunscreen"] is None
+    assert details["air_quality"] is None and details["air_level"] is None
+
+
+@pytest.mark.parametrize(
+    ("aqi", "level"),
+    [(0, "good"), (20, "good"), (21, "fair"), (40, "fair"), (55, "moderate"), (60, "moderate"),
+     (61, "poor"), (80, "poor"), (95, "very poor"), (101, "extremely poor")],
+)  # fmt: skip
+def test_eea_air_levels(aqi, level):
+    assert air_level(aqi) == level
+
+
+@pytest.mark.parametrize(
+    ("found", "text"),
+    [([], "A mild day"), (["humid"], "Humid"), (["dry", "windy"], "Dry air and windy"),
+     (["cold", "polluted"], "Cold and poor air")],
+)  # fmt: skip
+def test_headlines(found, text):
+    assert headline(found) == text

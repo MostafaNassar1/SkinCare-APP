@@ -46,3 +46,12 @@ class WeatherTipOut(BaseModel):
     related_concern: str | None  # skin concern code, e.g. "oiliness"
     priority: int
     tip_text: str
+
+
+class SkinTipOut(BaseModel):
+    """A general skin tip (screen 30); never about the user's own skin."""
+
+    id: str
+    title: str  # e.g. "Sunscreen"
+    accent: str | None  # the line in italics under it, e.g. "every morning"
+    text: str

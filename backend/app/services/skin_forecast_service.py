@@ -10,6 +10,8 @@
 """
 
 from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
 
 from app.models import WeatherSkinTip
 from app.services.weather_service import DailyWeather
@@ -101,16 +103,78 @@ def facts(weather: DailyWeather, today: list[str]) -> str:
     return ", ".join(parts)
 
 
+SUNSCREEN_LINE = "Don't forget sunscreen (SPF 30+) if you go out."
+
+# words for the headline of "Today's skin forecast", in the order conditions() finds them
+HEADLINE_WORDS = {
+    "hot": "hot",
+    "cold": "cold",
+    "humid": "humid",
+    "dry": "dry air",
+    "high_uv": "strong sun",
+    "windy": "windy",
+    "polluted": "poor air",
+}
+
+
+def air_level(aqi: int) -> str:
+    """The European Environment Agency's words for the European AQI."""
+    for limit, word in ((20, "good"), (40, "fair"), (60, "moderate"), (80, "poor"), (100, "very poor")):
+        if aqi <= limit:
+            return word
+    return "extremely poor"
+
+
+def headline(today: list[str]) -> str:
+    """E.g. "Humid and strong sun"; "A mild day" when nothing stands out."""
+    words = [HEADLINE_WORDS[c] for c in today if c in HEADLINE_WORDS]
+    if not words:
+        return "A mild day"
+    text = words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+    return text[0].upper() + text[1:]
+
+
+@dataclass(frozen=True)
+class Forecast:
+    message: str  # the push and inbox text (unchanged)
+    details: dict[str, Any]  # the same forecast in parts, for "Today's skin forecast" (screen 29)
+
+
+def build(
+    weather: DailyWeather,
+    tips: Iterable[WeatherSkinTip],
+    skin_type: str | None,
+    concern_ids: set[int],
+) -> Forecast:
+    today = conditions(weather)
+    tip = choose_tip(tips, today, skin_type, concern_ids)
+    tip_text = tip.tip_text if tip else MILD_DAY
+    sun_tip_given = tip is not None and tip.weather_condition == "high_uv"
+    sunscreen = (
+        SUNSCREEN_LINE if round(weather.uv_index) >= SUNSCREEN_UV and not sun_tip_given else None
+    )
+    lines = [f"{facts(weather, today)}.", tip_text] + ([sunscreen] if sunscreen else [])
+    details = {
+        "temp_max": round(weather.temp_max),
+        "temp_min": round(weather.temp_min),
+        "humidity": round(weather.humidity),
+        "uv_index": round(weather.uv_index),
+        "uv_level": uv_level(weather.uv_index),
+        "wind_max": round(weather.wind_max),
+        "air_quality": weather.air_quality,
+        "air_level": air_level(weather.air_quality) if weather.air_quality is not None else None,
+        "conditions": today,
+        "headline": headline(today),
+        "tip": tip_text,
+        "sunscreen": sunscreen,
+    }
+    return Forecast(message=" ".join(lines), details=details)
+
+
 def build_message(
     weather: DailyWeather,
     tips: Iterable[WeatherSkinTip],
     skin_type: str | None,
     concern_ids: set[int],
 ) -> str:
-    today = conditions(weather)
-    tip = choose_tip(tips, today, skin_type, concern_ids)
-    lines = [f"{facts(weather, today)}.", tip.tip_text if tip else MILD_DAY]
-    sun_tip_given = tip is not None and tip.weather_condition == "high_uv"
-    if round(weather.uv_index) >= SUNSCREEN_UV and not sun_tip_given:
-        lines.append("Don't forget sunscreen (SPF 30+) if you go out.")
-    return " ".join(lines)
+    return build(weather, tips, skin_type, concern_ids).message

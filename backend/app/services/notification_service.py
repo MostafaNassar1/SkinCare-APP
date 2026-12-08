@@ -10,6 +10,7 @@ Phones that Google no longer knows are deleted.
 
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
@@ -42,6 +43,7 @@ def notify(
     message: str,
     title: str | None = None,
     dedupe_key: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> Notification | None:
     """Save a notification; None if this automatic notification (dedupe_key) already exists."""
     return notification_repository.create(
@@ -51,6 +53,7 @@ def notify(
         title=title or DEFAULT_TITLES[type],
         message=message,
         dedupe_key=dedupe_key,
+        details=details,
     )
 
 

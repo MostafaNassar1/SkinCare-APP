@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 from app.repositories import notification_repository, user_repository
-from app.schemas.forecast import SkinForecastOut
+from app.schemas.forecast import ForecastWeatherOut, SkinForecastOut
 from app.schemas.notification import NotificationOut
 from app.services.local_time import user_today
 from app.services.weather_service import ATTRIBUTION
@@ -19,5 +19,6 @@ def get_today(db: Session, user: User) -> SkinForecastOut:
         enabled=profile.daily_forecast_enabled,
         has_location=user.last_latitude is not None,
         forecast=NotificationOut.model_validate(saved) if saved else None,
+        weather=ForecastWeatherOut.model_validate(saved.details) if saved and saved.details else None,
         attribution=ATTRIBUTION,
     )
