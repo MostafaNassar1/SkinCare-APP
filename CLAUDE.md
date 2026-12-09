@@ -957,3 +957,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     importing them; `ReviewRoutineScreen` is stateful (`leaveOut`). Tests at 360x640 and landscape, 100 % and 200 %;
     6 deliberate breaks caught (the first "never over another screen" test did NOT catch its break: Riverpod's pause
     did the work; the dialog test was added). 391 Flutter tests.
+    3.3 real run (2026-12-09, temporary copy `skincare_app_run33`, dropped after, 0 server errors): quiz retaken IN the
+    app with severe acne = yes → result alert → Today opened 39 by itself → Pause (step "paused") → "Change my answer"
+    → Continue (Today reloaded); pregnancy yes → retinol card → 40 → Remove → review → save; fragrance allergy → 40
+    "Choose another product" → 20 → save; changing spot → 19 alerts + clinic button → Map tab; 200 % text + landscape.
+    Fixed (each with tests that fail on the old code): **a paused step with NO safe product left** (during a pregnancy
+    every anti-aging product is a retinoid, so the step is skipped) opened an empty "This step changed" screen →
+    `GET /me/routine/paused` steps + `can_choose_another` (the recommendations still offer that step) + `note` (server
+    text); the app shows only "Remove" and the note. **"You chose to continue" with nothing left to pause** (a routine
+    saved since then has no treatment for the reason) → the CONTINUED message only while the routine has such a
+    treatment step (`referral_service.State.treatment`), so no card, as for a user who saved after the referral (the
+    "Your skin today" alert stays). Two stacked clinic buttons on screen 19 → one, on the first alert. Noted, not
+    changed: in landscape at 200 % the review's list window is small (message + button pinned; it scrolls). Open
+    question for the student: a saved cleanser whose rule changed (acne cleanser → oiliness cleanser after severe acne)
+    leaves as "No longer recommended" and the new Cleanse starts OUT ("Add"), so a user who does not notice saves
+    without a cleanser (Step 1 behaviour). 1,220 backend + 394 Flutter tests.

@@ -37,6 +37,9 @@ class State:
     reasons: list[str]
     choice: str | None  # pause | continue | None (not answered yet)
     paused: list[RoutineStep]
+    # the routine's treatment steps the reasons apply to (what "pause" would stop); none after a
+    # routine saved since then, as the rules engine no longer proposes them
+    treatment: list[RoutineStep]
 
     @property
     def needs_choice(self) -> bool:
@@ -73,6 +76,9 @@ def state(db: Session, user: User) -> State:
         reasons=list(referral.reasons) if referral else [],
         choice=referral.choice if referral else None,
         paused=_paused_steps(db, user),
+        treatment=referral_repository.treatment_steps(
+            db, user.id, _stopped(referral.reasons if referral else [])
+        ),
     )
 
 
@@ -96,10 +102,14 @@ def _paused_steps(db: Session, user: User) -> list[RoutineStep]:
     return routine_pause_repository.paused_steps(db, user.id, REFERRAL)
 
 
+def _stopped(reasons) -> set[str]:
+    """The concerns whose treatment these reasons stop."""
+    return {name for reason in reasons for name in STOPS.get(reason, (reason,))}
+
+
 def _pause(db: Session, user: User, reasons: set[str]) -> None:
-    concerns = {name for reason in reasons for name in STOPS.get(reason, (reason,))}
     today = user_today(user)
-    for step in referral_repository.treatment_steps(db, user.id, concerns):
+    for step in referral_repository.treatment_steps(db, user.id, _stopped(reasons)):
         routine_pause_repository.pause(step, today, REFERRAL)
     db.flush()
 

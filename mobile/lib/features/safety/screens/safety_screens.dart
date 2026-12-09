@@ -319,13 +319,20 @@ class UnsafeStepCard extends StatelessWidget {
                 ],
               ),
             ],
+            if (step.note case final note?) ...[
+              const SizedBox(height: 10),
+              Text(
+                note,
+                style: text.bodyMedium!.copyWith(color: AppColors.muted),
+              ),
+            ],
             const SizedBox(height: 14),
             Wrap(
               spacing: 10,
               runSpacing: 10,
               children: [
                 // no "continue" on purpose (decided 2026-11-30): only a safe product or no step
-                if (step.key != null)
+                if (step.key != null && step.canChooseAnother)
                   FilledButton(
                     onPressed: () => _chooseAnother(context),
                     child: const Text(chooseLabel),

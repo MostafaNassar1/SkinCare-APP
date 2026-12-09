@@ -56,6 +56,10 @@ class UnsafeStepOut(BaseModel):
     product_name: str | None
     image_url: str | None  # the product's picture (null for an own product)
     problems: list[SafetyProblemOut]
+    # false when today's recommendations offer no safe product for this step (e.g. every
+    # anti-aging product is a retinoid during pregnancy): the step can only be removed
+    can_choose_another: bool
+    note: str | None  # why there is nothing else to choose (null when can_choose_another)
 
 
 class PausedForSafetyOut(BaseModel):

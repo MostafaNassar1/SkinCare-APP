@@ -229,6 +229,22 @@ void main() {
       expect(find.text('Continue'), findsNothing, reason: 'never "continue"');
     });
 
+    testWidgets('no safe product left for the step: only Remove, and why', (
+      tester,
+    ) async {
+      // real run 2026-12-09: during a pregnancy every anti-aging product is a retinoid, and
+      // "Choose another product" opened an empty "This step changed" screen
+      await openAlerts(
+        tester,
+        unsafe: [unsafeStepJson(mappingId: 9, canChooseAnother: false)],
+      );
+      await tap(tester, 'See what to do');
+
+      expect(find.text(noOtherProductNote), findsOneWidget);
+      expect(find.text(UnsafeStepCard.chooseLabel), findsNothing);
+      expect(find.text(UnsafeStepCard.removeLabel), findsOneWidget);
+    });
+
     testWidgets('Choose another product: the choice, then the review to save', (
       tester,
     ) async {
@@ -311,6 +327,33 @@ void main() {
         Routes.map,
       );
     });
+
+    // real run 2026-12-09: with both alerts, two identical red buttons were stacked
+    for (final changingSpot in [null, 'Please have it checked.']) {
+      testWidgets(
+        'one clinic button (changing spot: ${changingSpot != null})',
+        (tester) async {
+          await openAlerts(
+            tester,
+            before: (backend) => backend.answers['GET /me/recommendations'] = [
+              FakeAnswer(
+                200,
+                recommendationsJson(
+                  seeDermatologist: ['acne'],
+                  changingSpotWarning: changingSpot,
+                ),
+              ),
+            ],
+          );
+          await tap(tester, 'Your skin today');
+          expect(
+            find.text('Please see a dermatologist'),
+            findsNWidgets(changingSpot == null ? 1 : 2),
+          );
+          expect(find.text(FindClinicButton.label), findsOneWidget);
+        },
+      );
+    }
   });
 
   group('every size', () {

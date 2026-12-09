@@ -143,7 +143,10 @@ class SkinTodayScreen extends ConsumerWidget {
                   concern.advice ??
                       '${concern.displayName}: a dermatologist can help.',
               ].join('\n'),
-              action: const FindClinicButton(filled: true),
+              // one clinic button is enough when the changing-spot alert above has it
+              action: r.changingSpotWarning == null
+                  ? const FindClinicButton(filled: true)
+                  : null,
             ),
             const SizedBox(height: 12),
           ],

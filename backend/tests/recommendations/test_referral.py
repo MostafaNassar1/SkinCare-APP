@@ -295,6 +295,26 @@ def test_saving_the_routine_starts_afresh(db, app_user, acne):
     assert referral_service.state(db, app_user).needs_choice is False
 
 
+def test_continued_then_saved_without_the_treatment_shows_no_card(
+    db, app_user, acne, client, user_headers
+):
+    """Found in the real run of 2026-12-09: after "continue" and a routine saved since then (no
+    acne treatment proposed any more), Today still said "You chose to continue your treatment
+    steps. You can still pause them" with nothing to pause. Now as for a user who saved the
+    routine after the referral: no message, so no card (the alert of "Your skin today" stays)."""
+    new_scan(db, app_user, acne="severe", wrinkles="mild")
+    choose(client, user_headers, "continue")
+    assert client.get("/me/referral", headers=user_headers).json()["message"].startswith(
+        "You chose to continue"
+    )
+    routine_builder_service.save(db, app_user, top_picks(db, app_user))
+    referral_service.refresh(db, app_user)
+    db.commit()
+    answer = client.get("/me/referral", headers=user_headers).json()
+    assert answer["reasons"] and answer["choice"] == "continue"
+    assert answer["message"] is None and answer["needs_choice"] is False
+
+
 # ---------- every place the concerns change ----------
 
 

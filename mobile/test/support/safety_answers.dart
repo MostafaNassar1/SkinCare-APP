@@ -65,6 +65,7 @@ Map<String, Object?> unsafeStepJson({
   String? productName = 'La Roche-Posay Retinol B3 Serum',
   String? imageUrl,
   String reason = 'pregnancy',
+  bool canChooseAnother = true,
 }) => {
   'id': id,
   'mapping_id': mappingId,
@@ -81,7 +82,12 @@ Map<String, Object?> unsafeStepJson({
           : 'Contains Retinol, which your declared allergies rule out.',
     },
   ],
+  'can_choose_another': canChooseAnother,
+  'note': canChooseAnother ? null : noOtherProductNote,
 };
+
+const noOtherProductNote =
+    'None of our products for this step is safe for you now, so remove it.';
 
 Map<String, Object?> pausedForSafetyJson([
   List<Map<String, Object?>> steps = const [],

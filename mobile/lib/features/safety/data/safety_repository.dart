@@ -117,6 +117,8 @@ class UnsafeStep {
     required this.productName,
     required this.imageUrl,
     required this.problems,
+    required this.canChooseAnother,
+    required this.note,
   });
 
   factory UnsafeStep.fromJson(Json json) => UnsafeStep(
@@ -130,6 +132,8 @@ class UnsafeStep {
       for (final problem in json['problems'] as List)
         SafetyProblem.fromJson(problem as Json),
     ],
+    canChooseAnother: json['can_choose_another'] as bool,
+    note: json['note'] as String?,
   );
 
   final int id;
@@ -143,7 +147,14 @@ class UnsafeStep {
   final String? imageUrl;
   final List<SafetyProblem> problems;
 
-  /// Where "Choose another product" opens; null = no recommendation to choose from.
+  /// False when the recommendations offer no safe product for this step any more (e.g. every
+  /// anti-aging product is a retinoid during pregnancy): the step can only be removed.
+  final bool canChooseAnother;
+
+  /// The server's reason why there is nothing else to choose (null when [canChooseAnother]).
+  final String? note;
+
+  /// The step's recommendation (also what "Remove" leaves out); null when its rule is gone.
   StepKey? get key =>
       mappingId == null ? null : (timeOfDay: timeOfDay, mappingId: mappingId!);
 }

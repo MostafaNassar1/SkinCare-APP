@@ -57,6 +57,8 @@ def _message(state: referral_service.State) -> str | None:
         if not state.reasons:
             return OVER_MESSAGE
         return ASK_MESSAGE if state.choice is None else PAUSED_MESSAGE
-    if state.reasons and state.choice == "continue":
+    # "continue" means something only while the routine has a treatment step to pause (a routine
+    # saved since then has none: like a user who saved it after the referral, no card)
+    if state.reasons and state.choice == "continue" and state.treatment:
         return CONTINUED_MESSAGE
     return None
