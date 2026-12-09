@@ -11,6 +11,7 @@ import 'package:skincare/features/today/screens/today_widgets.dart';
 import 'package:skincare/features/routine/screens/own_product_sheet.dart';
 import 'package:skincare/features/routine/screens/routine_screens.dart';
 
+import '../../support/safety_answers.dart';
 import '../../support/fake_backend.dart';
 import '../../support/fake_device.dart';
 import '../../support/fake_google.dart';
@@ -44,6 +45,9 @@ Future<FakeBackend> openToday(
     ..on('GET /me/reminders', FakeAnswer(200, remindersJson()))
     ..on('GET /me/streak', FakeAnswer(200, streakJson()))
     ..on('GET /me/skin-forecast', FakeAnswer(200, forecastJson(made: false)))
+    // the safety alerts on Today (Step 3): nothing to report, as for most users
+    ..on('GET /me/referral', FakeAnswer(200, noReferralJson()))
+    ..on('GET /me/routine/paused', FakeAnswer(200, pausedForSafetyJson()))
     ..on(
       'GET /me/recommendations',
       FakeAnswer(200, recommendations ?? recommendationsJson()),

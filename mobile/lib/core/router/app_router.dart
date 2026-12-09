@@ -23,6 +23,7 @@ import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/reminders_screen.dart';
 import '../../features/routine/data/routine_repository.dart';
 import '../../features/routine/screens/routine_screens.dart';
+import '../../features/safety/screens/safety_screens.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shell/today_tab.dart';
 import '../../features/start/start_screens.dart';
@@ -165,7 +166,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.routineReview,
-        builder: (context, state) => const ReviewRoutineScreen(),
+        builder: (context, state) => switch (state.extra) {
+          final ReviewArgs args => ReviewRoutineScreen(leaveOut: args.leaveOut),
+          _ => const ReviewRoutineScreen(),
+        },
       ),
       GoRoute(
         path: Routes.routineReady,
@@ -186,6 +190,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.tips,
         builder: (context, state) => const SkinTipsScreen(),
+      ),
+      // the safety alerts (Phase 5 Step 3), above the tabs
+      GoRoute(
+        path: Routes.safetyPaused,
+        builder: (context, state) => const SafetyPausedScreen(),
       ),
       GoRoute(
         path: Routes.notifications,

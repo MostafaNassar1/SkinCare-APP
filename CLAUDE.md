@@ -940,3 +940,20 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     closed already, `choose` pause | continue, 409 `no_referral` re-reads). `RoutineBuilder.leaveOut(key)` waits for the
     first load ("Remove" on screen 40 opens the review with the step out; the USER saves, so steps no longer recommended
     are seen first). 4 deliberate breaks caught. 1,217 backend + 375 Flutter tests.
+    3.2 screens (`features/safety/screens/safety_screens.dart`): 39 `showReferralSheet` / `ReferralSheet` (root
+    navigator, scroll-controlled: reasons + the server's message + the steps it pauses, "Pause treatment (recommended)",
+    "Continue my treatment", the clinic link; closes on an answer; closed without one = `closedWithoutAnswer`); 40
+    `SafetyPausedScreen` (route `/safety/paused` above the tabs: server message, `UnsafeStepCard` = picture, product, why,
+    "Choose another product" (pushes the review THEN screen 20 for that step: the user chooses, then saves; hidden when
+    `mapping_id` is null) and "Remove" (confirm, then the review with `ReviewArgs(leaveOut:)`), "Nothing is paused",
+    "Go to my profile"); `SafetyAlerts` (red cards at the top of Today: "Paused for your safety" → 40; "See a
+    dermatologist" / "Treatment steps paused" with "Answer" / "Change my answer" + clinic link; opens 39 by itself only
+    when Today is in front: tab selected, screen current AND nothing open on the root navigator, e.g. the new-badge
+    dialog; Riverpod 3 already pauses widgets of hidden tabs / covered screens). 41: `FindClinicButton`
+    (`core/widgets`, goes to the Map tab) on the changing-spot and severe alerts of "Your skin today". The shell passes
+    `alerts` + `refreshAlerts` to `TodayScreen` and keeps `safetyProvider` alive with the tab (a lazy list rebuilds the
+    cards on scroll: re-reads otherwise, found by a pending-timer test). `ChooseStepArgs` + `ReviewArgs` moved to
+    `features/routine/routine_args.dart` (re-exported by routine_screens) so other features open those screens without
+    importing them; `ReviewRoutineScreen` is stateful (`leaveOut`). Tests at 360x640 and landscape, 100 % and 200 %;
+    6 deliberate breaks caught (the first "never over another screen" test did NOT catch its break: Riverpod's pause
+    did the work; the dialog test was added). 391 Flutter tests.

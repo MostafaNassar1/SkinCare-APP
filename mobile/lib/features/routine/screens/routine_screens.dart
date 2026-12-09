@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_images.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_tag.dart';
+import '../../../core/widgets/find_clinic_button.dart';
 import '../../../core/widgets/icon_circle.dart';
 import '../../../core/widgets/level_tag.dart';
 import '../../../core/widgets/message_card.dart';
@@ -17,8 +18,11 @@ import '../../../core/widgets/tone.dart';
 import '../controllers/routine_builder.dart';
 import '../controllers/routine_screen_controllers.dart';
 import '../data/routine_repository.dart';
+import '../routine_args.dart';
 import 'own_product_sheet.dart';
 import 'routine_widgets.dart';
+
+export '../routine_args.dart';
 
 /// Screens 19-24 (deck v2): "Your skin today" → choose a product per step → review and save →
 /// "Your routine is ready". Every concern, step, product and message comes from the server; the
@@ -100,15 +104,6 @@ Widget _builderPage(
 void openChooseStep(BuildContext context, StepKey key, {int? wizard}) =>
     context.push(Routes.routineChoose, extra: ChooseStepArgs(key, wizard));
 
-class ChooseStepArgs {
-  const ChooseStepArgs(this.key, this.wizard);
-
-  final StepKey key;
-
-  /// 0-based position in the first-time walk; null = opened from the review (one step only).
-  final int? wizard;
-}
-
 // ---------------------------------------------------------------- 19 your skin today
 
 class SkinTodayScreen extends ConsumerWidget {
@@ -133,6 +128,8 @@ class SkinTodayScreen extends ConsumerWidget {
               kind: MessageKind.alert,
               title: 'Please see a dermatologist',
               message: r.changingSpotWarning!,
+              // screen 41: the clinic link right in the alert
+              action: const FindClinicButton(filled: true),
             ),
             const SizedBox(height: 12),
           ],
@@ -146,6 +143,7 @@ class SkinTodayScreen extends ConsumerWidget {
                   concern.advice ??
                       '${concern.displayName}: a dermatologist can help.',
               ].join('\n'),
+              action: const FindClinicButton(filled: true),
             ),
             const SizedBox(height: 12),
           ],
@@ -661,8 +659,32 @@ class _DaysEditor extends ConsumerWidget {
 
 // ---------------------------------------------------------------- 22 review and save
 
-class ReviewRoutineScreen extends ConsumerWidget {
-  const ReviewRoutineScreen({super.key});
+class ReviewRoutineScreen extends ConsumerStatefulWidget {
+  const ReviewRoutineScreen({super.key, this.leaveOut});
+
+  /// Screen 40's "Remove": this step starts left out (the user still saves).
+  final StepKey? leaveOut;
+
+  @override
+  ConsumerState<ReviewRoutineScreen> createState() =>
+      _ReviewRoutineScreenState();
+}
+
+class _ReviewRoutineScreenState extends ConsumerState<ReviewRoutineScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final key = widget.leaveOut;
+    // the body below watches the builder in this same frame, which keeps it alive
+    if (key != null) ref.read(routineBuilderProvider.notifier).leaveOut(key);
+  }
+
+  @override
+  Widget build(BuildContext context) => const _ReviewRoutineBody();
+}
+
+class _ReviewRoutineBody extends ConsumerWidget {
+  const _ReviewRoutineBody();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

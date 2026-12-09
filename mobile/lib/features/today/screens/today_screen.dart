@@ -17,11 +17,22 @@ import 'today_widgets.dart';
 /// progress, reminder times, forecast, then the morning and evening steps to tick. Scrolls in
 /// every orientation and text size.
 class TodayScreen extends ConsumerStatefulWidget {
-  const TodayScreen({super.key, required this.noRoutine});
+  const TodayScreen({
+    super.key,
+    required this.noRoutine,
+    this.alerts,
+    this.refreshAlerts,
+  });
 
   /// Shown when no routine is saved yet ("Get your routine", screen 12; given by the shell, as a
   /// feature never imports another's screens).
   final Widget noRoutine;
+
+  /// The safety alerts at the top (Phase 5 Step 3), also given by the shell.
+  final Widget? alerts;
+
+  /// Reads them again with Today (pull to refresh, back in the app).
+  final Future<void> Function(WidgetRef ref)? refreshAlerts;
 
   @override
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
@@ -51,7 +62,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ..invalidate(skinForecastProvider)
       ..invalidate(todayRemindersProvider)
       ..invalidate(greetingNameProvider);
-    await ref.read(todayProvider.notifier).refresh();
+    await Future.wait([
+      ref.read(todayProvider.notifier).refresh(),
+      ?widget.refreshAlerts?.call(ref),
+    ]);
   }
 
   Future<void> _showBadges(List<Achievement> queue) async {
@@ -118,6 +132,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               const SizedBox(height: 16),
               const TurnOnNotificationsCard(),
               const SizedBox(height: 4),
+              // safety first: above the routine, whatever its state
+              ?widget.alerts,
               ...body,
             ],
           ),
