@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Ingredient, ProductIngredient, Routine, RoutineStepPause
+from app.models import Ingredient, Product, ProductIngredient, Routine, RoutineStepPause
 from app.repositories.routine_pause_repository import paused_steps
 from app.services import referral_service, routine_builder_service, skin_quiz_service
 from app.services.local_time import user_today
@@ -92,6 +92,23 @@ def test_a_declared_pregnancy_pauses_the_retinol(db, app_user, routine, client, 
     assert {p["reason"] for p in step["problems"]} == {"pregnancy"}
     assert "not advised during pregnancy" in step["problems"][0]["message"]
     assert "Choose another product" in answer["message"]
+
+
+def test_the_paused_step_says_where_to_choose_another_product(
+    db, app_user, routine, client, user_headers
+):
+    """Screen 40 opens "choose another product" on the step's recommendation and shows the
+    product's picture: both as GET /me/routine gives them for the same step."""
+    retinol = next(s for s in routine.steps if s.title == RETINOL_STEP)
+    db.get(Product, retinol.product_id).image_url = "https://pictures.test/retinol.jpg"
+    db.flush()
+    pregnant(client, user_headers, True)
+    (step,) = paused_answer(client, user_headers)["steps"]
+    day = client.get("/me/routine", headers=user_headers).json()
+    same = next(s for s in day["morning"] + day["evening"] if s["id"] == step["id"])
+    assert step["mapping_id"] is not None and step["mapping_id"] == same["mapping_id"]
+    assert step["image_url"] == "https://pictures.test/retinol.jpg"
+    assert same["product"]["image_url"] == step["image_url"]
 
 
 def test_the_quiz_answer_pauses_it_too(db, app_user, routine, client, user_headers):

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/auth/profile_gate.dart';
+import 'package:skincare/core/care_signal.dart';
 import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/core/device/device_location.dart';
 import 'package:skincare/core/device/device_time_zone.dart';
@@ -206,9 +207,12 @@ void main() {
         'is_pregnant_or_breastfeeding': true,
       });
       expect(state().profile!.pregnant, isTrue);
+      // Today and its safety alerts read again: unsafe products are now paused
+      expect(s.h.container.read(careChangedSignalProvider), 1);
 
       expect(await tab().setPregnant(true), isTrue);
       expect(s.backend.count('PATCH /me/profile'), 1, reason: 'unchanged');
+      expect(s.h.container.read(careChangedSignalProvider), 1);
     });
 
     test('pregnancy not saved: the message, the answer unchanged', () async {
@@ -218,6 +222,7 @@ void main() {
 
       expect(await tab().setPregnant(true), isFalse);
       expect(state().profile!.pregnant, isFalse);
+      expect(s.h.container.read(careChangedSignalProvider), 0);
       expect(state().message, isNotNull);
       tab().messageShown();
       expect(state().message, isNull);

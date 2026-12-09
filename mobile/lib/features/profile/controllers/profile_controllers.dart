@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/care_signal.dart';
 import '../../../core/device/device_location.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
@@ -134,11 +135,15 @@ class ProfileController extends Notifier<ProfileOverview> {
     if (profile == null || state.busy) return false;
     if (profile.pregnant == value) return true;
     state = state.copyWith(busy: true, clearMessage: true);
+    // taken now: the screen may be closed when the answer comes, and the signal matters then too
+    final care = ref.read(careChangedSignalProvider.notifier);
     try {
       final saved = await _repository.updateProfile({
         'is_pregnant_or_breastfeeding': value,
       });
       if (ref.mounted) state = state.copyWith(profile: saved, busy: false);
+      // a declared pregnancy pauses unsafe products, a corrected one resumes them
+      care.changed();
       return true;
     } on ApiException catch (failure) {
       if (ref.mounted) {

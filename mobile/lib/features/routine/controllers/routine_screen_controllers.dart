@@ -14,18 +14,6 @@ final savedRoutineProvider = FutureProvider.autoDispose<RoutineDay?>(
   (ref) => ref.watch(routineRepositoryProvider).today(),
 );
 
-/// Grows by one each time the routine is saved (first time or edit): Today reads it again.
-class RoutineSavedSignal extends Notifier<int> {
-  @override
-  int build() => 0;
-
-  void saved() => state++;
-}
-
-final routineSavedSignalProvider = NotifierProvider<RoutineSavedSignal, int>(
-  RoutineSavedSignal.new,
-);
-
 /// The reminder times for screen 24; null when they cannot be read (the line is then left out).
 final routineReadyRemindersProvider = FutureProvider.autoDispose<Reminders?>((
   ref,

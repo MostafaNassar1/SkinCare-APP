@@ -243,9 +243,11 @@ def get_paused_for_safety(db: Session, user: User) -> PausedForSafetyOut:
         steps=[
             UnsafeStepOut(
                 id=p.step.id,
+                mapping_id=p.step.mapping_id,
                 time_of_day=p.step.time_of_day,
                 title=p.step.title,
                 product_name=p.product_name,
+                image_url=p.image_url,
                 problems=[
                     SafetyProblemOut(
                         reason=q.reason,

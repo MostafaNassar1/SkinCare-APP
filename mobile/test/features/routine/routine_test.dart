@@ -258,6 +258,41 @@ void main() {
       ], reason: "the user's days");
     });
 
+    test(
+      '"Remove" (screen 40): the review opens with the step left out',
+      () async {
+        final (h, b) = await builder(routine: FakeAnswer(200, savedRoutine()));
+        expect(stateOf(h).draftOf(retinol)!.included, isTrue);
+
+        await b.leaveOut(retinol);
+
+        expect(stateOf(h).draftOf(retinol)!.included, isFalse);
+        expect(b.body().map((s) => s.key), isNot(contains(retinol)));
+        expect(h.backend.count('PUT /me/routine'), 0, reason: 'the user saves');
+      },
+    );
+
+    test('"Remove" right away waits for the routine to load first', () async {
+      final h = await signedIn();
+      h.backend
+        ..on(
+          'GET /me/recommendations',
+          FakeAnswer(
+            200,
+            recommendationsJson(),
+            const {},
+            const Duration(milliseconds: 150),
+          ),
+        )
+        ..on('GET /me/routine', FakeAnswer(200, savedRoutine()));
+      final b = h.container.read(routineBuilderProvider.notifier);
+      h.read(routineBuilderProvider);
+
+      await b.leaveOut(retinol);
+
+      expect(stateOf(h).draftOf(retinol)!.included, isFalse);
+    });
+
     test('a recommended step the routine does not have starts OUT', () async {
       final (h, _) = await builder(routine: FakeAnswer(200, savedRoutine()));
       expect(stateOf(h).draftOf(cleansePm)!.included, isFalse);

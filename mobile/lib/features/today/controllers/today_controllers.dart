@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/care_signal.dart';
 import '../../../core/network/api_exception.dart';
 import '../../profile/data/profile_repository.dart';
-import '../../routine/controllers/routine_screen_controllers.dart';
 import '../../routine/data/routine_repository.dart';
 import '../data/today_repository.dart';
 
@@ -81,8 +81,9 @@ bool canTick(RoutineDay day, RoutineStep step) =>
 class TodayController extends Notifier<TodayState> {
   @override
   TodayState build() {
-    // a routine saved (or edited) elsewhere: read today again
-    ref.listen(routineSavedSignalProvider, (_, _) => refresh());
+    // a routine saved, a referral answered, a pregnancy / allergy / quiz answer: steps may have
+    // been paused or resumed, read today again
+    ref.listen(careChangedSignalProvider, (_, _) => refresh());
     Future.microtask(load);
     return const TodayState();
   }

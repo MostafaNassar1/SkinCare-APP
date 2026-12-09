@@ -256,9 +256,11 @@ List<String> _ordered(Iterable<String> days) => [
 class RoutineBuilder extends Notifier<RoutineBuilderState> {
   @override
   RoutineBuilderState build() {
-    Future.microtask(load);
+    _firstLoad = Future.microtask(load);
     return const RoutineBuilderState();
   }
+
+  late Future<void> _firstLoad;
 
   RoutineRepository get _repository => ref.read(routineRepositoryProvider);
 
@@ -310,6 +312,15 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
   /// Adds the step back to the routine, or leaves it out.
   void include(StepKey key, bool included) =>
       _update(key, (draft) => draft.copyWith(included: included));
+
+  /// Screen 40's "Remove": the review opens with this step already left out, and the user saves
+  /// (so every other change the save brings is seen first: steps no longer recommended, other
+  /// paused steps). Waits for the first load; a step the recommendations no longer have is
+  /// already listed as leaving.
+  Future<void> leaveOut(StepKey key) async {
+    await _firstLoad;
+    if (ref.mounted) include(key, false);
+  }
 
   /// One of the step's safe products (never another one).
   void chooseProduct(StepKey key, int productId) {

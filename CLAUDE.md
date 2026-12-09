@@ -927,3 +927,16 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     steps.", "You took your first skin scan."; built from criteria_type + value, None for an unknown kind), used in
     the push / inbox text and sent as `earned_text` in `new_achievements` (ticks and scans) for the app's "New badge"
     window; `description` stays the goal for badges still to earn. 1,216 backend + 358 Flutter tests.
+    PR #33 squash-merged 2026-12-08, tag `phase5-step2`. Daily summary Day 20 (8 December 2026, evening) written.
+  - Step 3 (safety alerts, screens 39-41, branch `mostafa/feature/phase5-step3-safety-alerts`). Decisions (2026-12-09):
+    "Find a clinic near me" opens the Map tab now (its placeholder until Step 5: written and tested once); a Today card
+    "Treatment paused: see a dermatologist" with "Change my answer" reopens screen 39 (not drawn in the deck; the student
+    needs no screenshots for it). 3.1 logic: backend `GET /me/routine/paused` steps + `mapping_id` + `image_url`;
+    `lib/core/care_signal.dart` (`careChangedSignalProvider` REPLACES routineSavedSignal: bumped after a saved routine, a
+    referral answer, a sent quiz, a pregnancy change, saved allergies; the signal is read BEFORE the request so it fires
+    even if the screen closed; Today and the alerts listen). `features/safety/` (`SafetyRepository`: Referral,
+    PausedForSafety, UnsafeStep with `key`; `SafetyController`: both alerts at once, a failing one never blocks Today,
+    numbered loads so an older read never wins, `askNow` = server asks and this question (reasons + paused steps) was not
+    closed already, `choose` pause | continue, 409 `no_referral` re-reads). `RoutineBuilder.leaveOut(key)` waits for the
+    first load ("Remove" on screen 40 opens the review with the step out; the USER saves, so steps no longer recommended
+    are seen first). 4 deliberate breaks caught. 1,217 backend + 375 Flutter tests.

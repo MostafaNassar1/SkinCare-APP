@@ -53,6 +53,7 @@ class Problem:
 class PausedStep:
     step: RoutineStep
     product_name: str | None
+    image_url: str | None  # the catalogue product's picture (None for an own product)
     problems: list[Problem]
 
 
@@ -96,10 +97,15 @@ def paused(db: Session, user: User) -> list[PausedStep]:
         product = products.get(step.product_id)
         return f"{product.brand} {product.name}" if product else step.custom_product_name
 
+    def image_url(step: RoutineStep) -> str | None:
+        product = products.get(step.product_id)
+        return product.image_url if product else None
+
     return [
         PausedStep(
             step=step,
             product_name=product_name(step),
+            image_url=image_url(step),
             problems=[
                 Problem(reason, names[i])
                 for reason, ids in (("pregnancy", unsafe.pregnancy), ("allergy", unsafe.allergy))

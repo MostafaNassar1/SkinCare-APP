@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/care_signal.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -681,7 +682,7 @@ class ReviewRoutineScreen extends ConsumerWidget {
       Future<void> save() async {
         if (!await builder.save() || !context.mounted) return;
         ref.invalidate(savedRoutineProvider);
-        ref.read(routineSavedSignalProvider.notifier).saved();
+        ref.read(careChangedSignalProvider.notifier).changed();
         context.go(
           Routes.routineReady,
           extra: ref.read(routineBuilderProvider).result,

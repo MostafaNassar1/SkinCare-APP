@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/care_signal.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../data/onboarding_repository.dart';
@@ -132,8 +133,12 @@ class SkinQuizController extends Notifier<QuizState> {
   Future<bool> submit() async {
     if (state.busy || !state.complete) return false;
     state = state.copyWith(busy: true, clearMessage: true);
+    // taken now: the screen may be closed when the answer comes, and the signal matters then too
+    final care = ref.read(careChangedSignalProvider.notifier);
     try {
       final result = await _repository.submitQuiz(state.answers);
+      // new answers can bring a referral or pause unsafe products (or end them)
+      care.changed();
       if (!ref.mounted) return false;
       state = state.copyWith(busy: false, result: result);
       return true;
@@ -307,11 +312,14 @@ class AllergiesController extends Notifier<AllergiesState> {
       return false;
     }
     state = state.copyWith(busy: true, clearMessage: true);
+    final care = ref.read(careChangedSignalProvider.notifier); // as in submit()
     try {
       await _repository.saveAllergies(
         state.selected,
         notes.isEmpty ? null : notes,
       );
+      // a new allergy pauses the products that contain it, a removed one resumes them
+      care.changed();
       if (ref.mounted) state = state.copyWith(busy: false);
       return true;
     } on ApiException catch (failure) {
