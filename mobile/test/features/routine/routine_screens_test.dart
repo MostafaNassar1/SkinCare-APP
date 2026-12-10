@@ -8,6 +8,7 @@ import 'package:skincare/core/providers.dart';
 import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/today/screens/today_widgets.dart';
+import 'package:skincare/features/routine/controllers/routine_builder.dart';
 import 'package:skincare/features/routine/screens/own_product_sheet.dart';
 import 'package:skincare/features/routine/screens/routine_screens.dart';
 
@@ -321,6 +322,86 @@ void main() {
       semantics.dispose();
     },
   );
+
+  group('a cleanser whose recommendation changed: the swap card', () {
+    // real run 2026-12-09: the new Cleanse started out ("Add"), so the routine could be saved
+    // without any cleanser
+    Map<String, Object?> savedWithOldCleanser() => routineDayJson(
+      morning: [
+        routineStepJson(
+          1,
+          'morning',
+          30,
+          'Cleanse',
+          category: 'cleanse',
+          product: productJson(31, 'SA Smoothing Cleanser'),
+        ),
+      ],
+    );
+
+    testWidgets('old → new; Replace; saved with the new one', (tester) async {
+      final backend = await openToday(tester, routine: savedWithOldCleanser());
+      await tap(tester, 'Edit my routine');
+
+      expect(find.text('Cleanse: new product suggested'), findsOneWidget);
+      expect(find.text('CeraVe SA Smoothing Cleanser'), findsOneWidget);
+      expect(find.text('CeraVe Foaming Cleanser'), findsOneWidget);
+      expect(
+        find.text('No longer recommended'),
+        findsNothing,
+        reason: 'shown once, as a swap',
+      );
+
+      await tap(tester, 'Save my routine');
+      expect(find.text(RoutineBuilder.chooseSwaps), findsOneWidget);
+      expect(backend.count('PUT /me/routine'), 0);
+
+      await tap(tester, 'Replace');
+      expect(find.text('Cleanse: new product suggested'), findsNothing);
+      expect(
+        find.text('Replaces CeraVe SA Smoothing Cleanser'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Save my routine');
+
+      final steps = lastBody(backend, 'PUT /me/routine')['steps'] as List;
+      expect(steps.map((s) => ((s as Map)['mapping_id'], s['product_id'])), [
+        (1, 11),
+      ]);
+    });
+
+    testWidgets('fits a small phone at 200 % text', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await openToday(tester, routine: savedWithOldCleanser());
+      await tap(tester, 'Edit my routine');
+      await tap(tester, 'Replace');
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text('Replaces CeraVe SA Smoothing Cleanser'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Choose another: the product screen says why', (tester) async {
+      await openToday(tester, routine: savedWithOldCleanser());
+      await tap(tester, 'Edit my routine');
+      await tap(tester, 'Choose another');
+
+      expect(find.byType(ChooseProductScreen), findsOneWidget);
+      expect(
+        find.textContaining(
+          'CeraVe SA Smoothing Cleanser is no longer suggested',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text("I don't have it yet"), findsOneWidget);
+    });
+  });
 
   testWidgets('a step can be left out from the review, and added back', (
     tester,

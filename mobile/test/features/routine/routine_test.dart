@@ -385,6 +385,100 @@ void main() {
     );
   });
 
+  // real run 2026-12-09: severe acne moved the cleanser to another rule; the new Cleanse started
+  // OUT ("Add") and the old one left, so a user who did not notice saved without a cleanser
+  group('a base step whose recommendation changed is swapped', () {
+    /// Saved: the acne cleanser (rule 30) morning and evening + a treatment whose rule is gone.
+    /// Now recommended: the oiliness cleanser (rule 1) morning and evening.
+    Map<String, Object?> savedWithOldCleanser() => routineDayJson(
+      morning: [
+        routineStepJson(
+          1,
+          'morning',
+          30,
+          'Cleanse',
+          category: 'cleanse',
+          product: productJson(31, 'SA Smoothing Cleanser'),
+        ),
+      ],
+      evening: [
+        routineStepJson(
+          2,
+          'evening',
+          30,
+          'Cleanse',
+          category: 'cleanse',
+          product: productJson(31, 'SA Smoothing Cleanser'),
+        ),
+        routineStepJson(
+          3,
+          'evening',
+          40,
+          'Brightening Serum',
+          product: productJson(41, 'Vitamin C Serum'),
+        ),
+      ],
+    );
+
+    test(
+      'the new step starts IN, with no product, and knows the old one',
+      () async {
+        final (h, _) = await builder(
+          routine: FakeAnswer(200, savedWithOldCleanser()),
+        );
+        for (final key in [cleanseAm, cleansePm]) {
+          final draft = stateOf(h).draftOf(key)!;
+          expect(draft.included, isTrue, reason: '$key');
+          expect(draft.productId, isNull, reason: 'never chosen silently');
+          expect(draft.replaces!.product!.name, 'SA Smoothing Cleanser');
+          expect(draft.swapPending, isTrue);
+        }
+        expect(
+          stateOf(h).draftOf(cleanseAm)!.replaces!.timeOfDay,
+          'morning',
+          reason: 'morning swaps with morning',
+        );
+        expect(
+          stateOf(h).leaving.map((s) => s.title),
+          ['Brightening Serum'],
+          reason: 'a swapped step is shown once, on its new step; a treatment still leaves',
+        );
+        expect(
+          stateOf(h).draftOf(acne)!.included,
+          isFalse,
+          reason: 'treatments still start out ("Add")',
+        );
+      },
+    );
+
+    test('no save until replaced; Replace = the Top pick', () async {
+      final (h, b) = await builder(
+        routine: FakeAnswer(200, savedWithOldCleanser()),
+      );
+      expect(await b.save(), isFalse);
+      expect(stateOf(h).message, RoutineBuilder.chooseSwaps);
+      expect(h.backend.count('PUT /me/routine'), 0);
+
+      b.replaceWithTopPick(cleanseAm);
+      b.chooseProduct(cleansePm, 11);
+      final draft = stateOf(h).draftOf(cleanseAm)!;
+      expect(draft.productId, 11);
+      expect(draft.swapPending, isFalse);
+      expect(draft.replaces, isNotNull, reason: 'still says what it replaces');
+      expect(stateOf(h).canSave, isTrue);
+      expect(
+        b.body().map((s) => (s.key.timeOfDay, s.key.mappingId, s.productId)),
+        [('morning', 1, 11), ('evening', 1, 11)],
+      );
+    });
+
+    test('a base step still recommended is not a swap', () async {
+      final (h, _) = await builder(routine: FakeAnswer(200, savedRoutine()));
+      expect(stateOf(h).draftOf(cleanseAm)!.replaces, isNull);
+      expect(stateOf(h).draftOf(cleansePm)!.included, isFalse);
+    });
+  });
+
   group('choices', () {
     test('only one of the step\'s safe products can be chosen', () async {
       final (h, b) = await builder();

@@ -972,3 +972,15 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     question for the student: a saved cleanser whose rule changed (acne cleanser → oiliness cleanser after severe acne)
     leaves as "No longer recommended" and the new Cleanse starts OUT ("Add"), so a user who does not notice saves
     without a cleanser (Step 1 behaviour). 1,220 backend + 394 Flutter tests.
+    PR #34 squash-merged 2026-12-10, tag `phase5-step3`.
+  - Bug `mostafa/bug/phase5-step1-base-step-swap` (2026-12-10, the student's design: a SWAP card, not a silent add):
+    a saved cleanser / moisturizer / sunscreen whose recommendation changed (other rule, same time of day and kind,
+    `baseCategories` in routine_builder) is never lost: the new step starts IN with no product and
+    `StepDraft.replaces` = the old step (not listed again under "No longer recommended"); the review shows
+    "Cleanse: new product suggested", old product struck through → the new Top pick, why, "Replace" (Top pick) /
+    "Choose another" (screen 20 with the reason; "I don't have it yet" as usual); save blocked until chosen
+    (`RoutineBuilder.chooseSwaps`); the row then says "Replaces ...". Keeping the OLD product is not offered on
+    purpose (e.g. the salicylic-acid cleanser after severe acne goes against "gentle products only"; an own product
+    with its warnings stays possible). Treatment steps unchanged ("Add"). App only, no server change. Real run
+    (temporary copy, dropped, 0 server errors): severe acne → 2 swap cards → Replace + Choose another → both
+    cleansers saved (checked in the DB). 3 deliberate breaks caught. 1,220 backend + 400 Flutter tests.
