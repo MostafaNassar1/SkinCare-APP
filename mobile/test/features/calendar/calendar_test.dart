@@ -299,6 +299,40 @@ void main() {
     );
 
     test(
+      'after a save the calendar shows the event day, in its month',
+      () async {
+        final (h, _) = await calendar();
+        final before = CalendarEvent.fromJson(personalEventJson());
+        h.backend.on(
+          'PATCH /me/calendar/events/7',
+          FakeAnswer(200, personalEventJson()),
+        );
+
+        await editorOf(h).save(
+          before,
+          EventDraft(title: before.title, at: DateTime(2026, 12, 12, 20, 30)),
+        );
+        await settle(() => !stateOf(h).loading);
+        expect(stateOf(h).selected, DateTime(2026, 12, 12));
+        expect(stateOf(h).shown, DateTime(2026, 12));
+
+        answerNow(
+          h,
+          'GET /me/calendar',
+          FakeAnswer(200, calendarMonthJson(year: 2027, month: 1)),
+        );
+        await editorOf(h).save(
+          before,
+          EventDraft(title: before.title, at: DateTime(2027, 1, 5, 9)),
+        );
+        await settle(() => !stateOf(h).loading);
+        expect(stateOf(h).shown, DateTime(2027));
+        expect(stateOf(h).selected, DateTime(2027, 1, 5));
+        expect(monthsAsked(h).last, '2027-01');
+      },
+    );
+
+    test(
       'a change sends only the changed fields; emptied notes are cleared',
       () async {
         final (h, _) = await calendar();

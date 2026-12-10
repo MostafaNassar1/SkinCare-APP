@@ -411,7 +411,12 @@ class EventRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final details = [
       clockText(event.at),
-      if (event.isAppointment) ...[?event.placeName, 'Appointment'],
+      if (event.isAppointment) ...[
+        // "Appointment at <place>" already names it (no doctor recorded)
+        if (event.placeName != null && !event.title.contains(event.placeName!))
+          event.placeName!,
+        'Appointment',
+      ],
       if (event.isPersonal) 'Personal',
     ].join(' · ');
     final status = switch (event.status) {

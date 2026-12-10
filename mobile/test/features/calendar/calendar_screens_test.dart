@@ -127,7 +127,15 @@ void main() {
           reason: 'legend: $word',
         );
       }
-      expect(find.byTooltip('Go to today'), findsNothing);
+      // there but greyed out: nothing in the bar moves
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.today_rounded),
+            )
+            .onPressed,
+        isNull,
+      );
     });
 
     testWidgets(
@@ -156,6 +164,22 @@ void main() {
       },
     );
 
+    testWidgets('no doctor recorded: the place is named once', (tester) async {
+      await openCalendar(
+        tester,
+        month: calendarMonthJson(
+          events: [
+            appointmentEventJson(
+              title: 'Appointment at Rosary Sisters Hospital',
+            ),
+          ],
+        ),
+      );
+      await tester.tap(day(3));
+      await tester.pumpAndSettle();
+      expect(find.text('16:00 · Appointment'), findsOneWidget);
+    });
+
     testWidgets('a cancelled appointment: crossed out, tagged, no dot', (
       tester,
     ) async {
@@ -183,9 +207,15 @@ void main() {
         FakeAnswer(200, calendarMonthJson(year: 2027, month: 1)),
       ];
 
+      final arrow = tester.getCenter(find.byTooltip('Next month'));
       await tester.tap(find.byTooltip('Next month'));
       await tester.pumpAndSettle();
       expect(find.text('January 2027'), findsOneWidget);
+      expect(
+        tester.getCenter(find.byTooltip('Next month')),
+        arrow,
+        reason: 'a shorter month name never moves the arrow',
+      );
       expect(find.text('Friday 1 January'), findsOneWidget);
       expect(labelOf(tester, 1), 'Friday 1 January');
 
@@ -329,6 +359,11 @@ void main() {
       expect(find.text('Event added'), findsOneWidget);
       expect(find.text('Patch test'), findsOneWidget, reason: 'read again');
       expect(labelOf(tester, 9), contains('1 event'));
+      expect(
+        backend.count('GET /me/calendar'),
+        2,
+        reason: 'one read after the save, not one more on return',
+      );
     });
 
     testWidgets('edit: only the changed title is sent', (tester) async {

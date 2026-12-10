@@ -131,6 +131,10 @@ class CalendarController extends Notifier<CalendarState> {
   /// the server answers).
   int _loads = 0;
 
+  /// How many reads have started so far (the screen uses it to tell whether the month was read
+  /// while it was hidden).
+  int get reads => _loads;
+
   Future<void> _load() async {
     // the calendar closed meanwhile (e.g. a save finished after a logout): nothing to update
     if (!ref.mounted) return;
@@ -174,6 +178,18 @@ class CalendarController extends Notifier<CalendarState> {
   }
 
   void select(DateTime day) => state = state.copyWith(selected: dateOnly(day));
+
+  /// After an event was saved: its day is chosen (its month shown) and read again.
+  Future<void> showDay(DateTime day) async {
+    if (!ref.mounted) return;
+    final shown = state.shown;
+    if (shown.year == day.year && shown.month == day.month) {
+      select(day);
+      await _load();
+    } else {
+      _show(DateTime(day.year, day.month), select: dateOnly(day));
+    }
+  }
 
   /// Another month: its first day is selected (today in the current month); the old month's
   /// marks are cleared at once, never drawn on the new grid.
@@ -267,12 +283,16 @@ class EventEditorController extends Notifier<EventEditorState> {
         } else {
           await _repository.updateEvent(before, cleaned);
         }
-      });
+      }, showDay: draft.at);
 
   Future<EventResult> delete(CalendarEvent event) =>
       _run(() => _repository.deleteEvent(event.id));
 
-  Future<EventResult> _run(Future<void> Function() send) async {
+  /// [showDay]: the day the calendar shows afterwards (the saved event's day).
+  Future<EventResult> _run(
+    Future<void> Function() send, {
+    DateTime? showDay,
+  }) async {
     if (state.busy) return EventResult.failed; // a double tap sends once
     state = const EventEditorState(busy: true);
     // taken now: the calendar must hear of the change even if this screen closed meanwhile
@@ -280,7 +300,9 @@ class EventEditorController extends Notifier<EventEditorState> {
     try {
       await send();
       if (ref.mounted) state = const EventEditorState();
-      unawaited(calendar.refresh());
+      unawaited(
+        showDay == null ? calendar.refresh() : calendar.showDay(showDay),
+      );
       return EventResult.done;
     } on ApiException catch (failure) {
       if (failure.code == 'calendar_event_not_found') {

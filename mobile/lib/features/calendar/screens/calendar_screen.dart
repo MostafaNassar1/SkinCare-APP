@@ -29,6 +29,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   /// off. Coming back to the tab reads the month again (ticks on Today change today's mark).
   bool? _visible;
 
+  /// The controller's read count when the tab was hidden.
+  int _readsWhenHidden = 0;
+
   CalendarController get _calendar => ref.read(calendarProvider.notifier);
 
   @override
@@ -43,10 +46,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final visible = TickerMode.valuesOf(context).enabled;
+    if (_visible == true && !visible) _readsWhenHidden = _calendar.reads;
     if (_visible == false && visible) {
       // after this frame: a provider never changes while the screens are being built
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_calendar.refresh());
+        // read again only if nothing was read meanwhile (a save on screen 32 already did)
+        if (mounted && _calendar.reads == _readsWhenHidden) {
+          unawaited(_calendar.refresh());
+        }
       });
     }
     _visible = visible;
@@ -90,12 +97,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               icon: const Icon(Icons.chevron_left_rounded),
               onPressed: state.canGoBack ? _calendar.previousMonth : null,
             ),
-            Flexible(
+            // takes all the room left, so the arrows never move when the month name is
+            // longer or shorter (a second tap lands on the same arrow)
+            Expanded(
               child: Semantics(
                 header: true,
                 liveRegion: true,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
                   child: Text(monthTitle(state.shown)),
                 ),
               ),
@@ -108,12 +118,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ],
         ),
         actions: [
-          if (!onTodayPage)
-            IconButton(
-              tooltip: 'Go to today',
-              icon: const Icon(Icons.today_rounded),
-              onPressed: _calendar.goToToday,
-            ),
+          // always there (greyed out on today), so nothing in the bar moves
+          IconButton(
+            tooltip: 'Go to today',
+            icon: const Icon(Icons.today_rounded),
+            onPressed: onTodayPage ? null : _calendar.goToToday,
+          ),
           IconButton(
             tooltip: "Add to my phone's calendar",
             icon: state.exporting
