@@ -56,6 +56,10 @@ abstract final class Routes {
   /// card on "Your skin today".
   static const safetyPaused = '/safety/paused';
 
+  /// A new or changed personal event (screen 32, Phase 5 Step 4), full screen above the tabs;
+  /// opened from the Calendar tab (31) with an EventArgs in `extra`.
+  static const calendarEvent = '/calendar/event';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 

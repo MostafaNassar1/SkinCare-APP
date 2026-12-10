@@ -16,38 +16,6 @@ import '../data/today_repository.dart';
 
 /// Pieces of the Today screens (25-30, deck v2).
 
-const _weekdayNames = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-const _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/// "Wednesday 2 December" (English only, like every text of the app).
-String longDateText(DateTime day) =>
-    '${_weekdayNames[day.weekday - 1]} ${day.day} ${_monthNames[day.month - 1]}';
-
-/// "28 Nov" (when a badge was earned).
-String shortDateText(DateTime day) =>
-    '${day.day} ${_monthNames[day.month - 1].substring(0, 3)}';
-
 /// "Good morning" until 12:00, "Good afternoon" until 18:00, then "Good evening".
 String greetingFor(int hour) => hour < 12
     ? 'Good morning'

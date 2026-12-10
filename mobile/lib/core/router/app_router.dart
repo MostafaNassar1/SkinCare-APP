@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/today/screens/today_more_screens.dart';
 import '../../features/auth/controllers/auth_controllers.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/password_reset_screens.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/verify_email_screen.dart';
+import '../../features/calendar/screens/calendar_screen.dart';
+import '../../features/calendar/screens/event_screen.dart';
 import '../../features/dev/connection_screen.dart';
 import '../../features/dev/design_gallery_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
@@ -27,6 +28,7 @@ import '../../features/safety/screens/safety_screens.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shell/today_tab.dart';
 import '../../features/start/start_screens.dart';
+import '../../features/today/screens/today_more_screens.dart';
 import '../auth/profile_gate.dart';
 import '../device/device_time_zone.dart';
 import '../providers.dart';
@@ -211,11 +213,27 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          tab(
-            Routes.calendar,
-            'Calendar',
-            Icons.calendar_month_rounded,
-            'Phase 5',
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.calendar,
+                builder: (context, state) => const CalendarScreen(),
+                routes: [
+                  GoRoute(
+                    // relative to /calendar; above the tabs (no tab bar), as in the deck
+                    path: Routes.calendarEvent.substring(
+                      Routes.calendar.length + 1,
+                    ),
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => switch (state.extra) {
+                      final EventArgs args => EventScreen(args: args),
+                      // without it (e.g. an old link): a new event today
+                      _ => const EventScreen(),
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
           tab(Routes.scan, 'Scan', Icons.photo_camera_rounded, 'Phase 6'),
           tab(Routes.map, 'Map', Icons.location_on_rounded, 'Phase 5'),
