@@ -1008,3 +1008,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     minutes every 5; a saved odd minute such as :32 is kept until another is tapped; Cancel / Done pinned). The
     CALENDAR now writes times on the 12-hour clock ("4:30 PM", `hourMinuteText` / `clockText` in date_text); the
     Profile reminder times are NOT changed (the student's decision). 441 Flutter tests (7 more breaks caught).
+    PR #36 squash-merged 2026-12-10, tag `phase5-step4`.
