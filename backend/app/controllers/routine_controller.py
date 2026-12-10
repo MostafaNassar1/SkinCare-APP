@@ -31,7 +31,9 @@ from app.schemas.routine import (
 )
 from app.services import (
     achievement_service,
+    concern_service,
     notification_service,
+    recommendation_service,
     referral_service,
     routine_builder_service,
     routine_safety_service,
@@ -60,6 +62,7 @@ PAUSED_FOR_SAFETY_MESSAGE = (
     "These steps are paused because their product is not safe for you. Choose another product, or "
     "remove the step."
 )
+NO_OTHER_PRODUCT_NOTE = "None of our products for this step is safe for you now, so remove it."
 
 
 def _no_routine() -> AppError:
@@ -239,13 +242,25 @@ def get_day(db: Session, user: User, day: date | None) -> RoutineDayOut:
 
 def get_paused_for_safety(db: Session, user: User) -> PausedForSafetyOut:
     paused = routine_safety_service.paused(db, user)
+    # "choose another product" only where the recommendations still offer this step
+    offered: set[tuple[str, int]] = set()
+    if paused:
+        concerns = concern_service.current_concerns(db, user).concerns
+        proposal = recommendation_service.propose(db, user, concerns)
+        offered = {(s.time_of_day, s.mapping_id) for s in proposal.steps}
+
+    def can_choose(step: RoutineStep) -> bool:
+        return (step.time_of_day, step.mapping_id) in offered
+
     return PausedForSafetyOut(
         steps=[
             UnsafeStepOut(
                 id=p.step.id,
+                mapping_id=p.step.mapping_id,
                 time_of_day=p.step.time_of_day,
                 title=p.step.title,
                 product_name=p.product_name,
+                image_url=p.image_url,
                 problems=[
                     SafetyProblemOut(
                         reason=q.reason,
@@ -254,6 +269,8 @@ def get_paused_for_safety(db: Session, user: User) -> PausedForSafetyOut:
                     )
                     for q in p.problems
                 ],
+                can_choose_another=can_choose(p.step),
+                note=None if can_choose(p.step) else NO_OTHER_PRODUCT_NOTE,
             )
             for p in paused
         ],

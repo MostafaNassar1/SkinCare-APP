@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/auth/profile_gate.dart';
 import 'package:skincare/core/auth/session_manager.dart';
+import 'package:skincare/core/care_signal.dart';
 import 'package:skincare/core/network/api_exception.dart';
 import 'package:skincare/core/router/app_router.dart';
 import 'package:skincare/features/onboarding/controllers/onboarding_controllers.dart';
@@ -243,10 +244,13 @@ void main() {
       expect(state().isLast, isTrue);
       expect(await quiz().submit(), isFalse, reason: 'last one unanswered');
       expect(h.backend.count('POST /me/skin-quiz'), 0);
+      expect(h.container.read(careChangedSignalProvider), 0);
 
       quiz().choose('type_3');
       expect(quiz().next(), isFalse, reason: 'no question after the last');
       expect(await quiz().submit(), isTrue);
+      // new answers can bring a referral or pause unsafe products: Today reads again
+      expect(h.container.read(careChangedSignalProvider), 1);
 
       expect(h.lastBody('POST /me/skin-quiz'), {
         'answers': {
@@ -393,6 +397,8 @@ void main() {
         'ingredient_ids': [2],
         'other_allergies_notes': null,
       });
+      // a new allergy pauses the products containing it: Today reads again
+      expect(h.container.read(careChangedSignalProvider), 1);
     });
 
     test('nothing ticked is a valid answer (saved as an empty list)', () async {
@@ -420,6 +426,7 @@ void main() {
 
       expect(await allergies().save(), isFalse);
       expect(state().message, AllergiesController.notesTooLong);
+      expect(h.container.read(careChangedSignalProvider), 0);
       expect(h.backend.count('PUT /me/allergies'), 0);
     });
 

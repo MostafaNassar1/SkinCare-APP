@@ -51,6 +51,11 @@ abstract final class Routes {
   static const forecast = '/forecast';
   static const tips = '/tips';
 
+  /// "Paused for your safety" (screen 40, Phase 5 Step 3), full screen above the tabs; opened
+  /// from its card on Today. The referral (39) is a sheet over Today, the changing spot (41) a
+  /// card on "Your skin today".
+  static const safetyPaused = '/safety/paused';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 

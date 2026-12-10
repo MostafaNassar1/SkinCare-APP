@@ -927,3 +927,48 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     steps.", "You took your first skin scan."; built from criteria_type + value, None for an unknown kind), used in
     the push / inbox text and sent as `earned_text` in `new_achievements` (ticks and scans) for the app's "New badge"
     window; `description` stays the goal for badges still to earn. 1,216 backend + 358 Flutter tests.
+    PR #33 squash-merged 2026-12-08, tag `phase5-step2`. Daily summary Day 20 (8 December 2026, evening) written.
+  - Step 3 (safety alerts, screens 39-41, branch `mostafa/feature/phase5-step3-safety-alerts`). Decisions (2026-12-09):
+    "Find a clinic near me" opens the Map tab now (its placeholder until Step 5: written and tested once); a Today card
+    "Treatment paused: see a dermatologist" with "Change my answer" reopens screen 39 (not drawn in the deck; the student
+    needs no screenshots for it). 3.1 logic: backend `GET /me/routine/paused` steps + `mapping_id` + `image_url`;
+    `lib/core/care_signal.dart` (`careChangedSignalProvider` REPLACES routineSavedSignal: bumped after a saved routine, a
+    referral answer, a sent quiz, a pregnancy change, saved allergies; the signal is read BEFORE the request so it fires
+    even if the screen closed; Today and the alerts listen). `features/safety/` (`SafetyRepository`: Referral,
+    PausedForSafety, UnsafeStep with `key`; `SafetyController`: both alerts at once, a failing one never blocks Today,
+    numbered loads so an older read never wins, `askNow` = server asks and this question (reasons + paused steps) was not
+    closed already, `choose` pause | continue, 409 `no_referral` re-reads). `RoutineBuilder.leaveOut(key)` waits for the
+    first load ("Remove" on screen 40 opens the review with the step out; the USER saves, so steps no longer recommended
+    are seen first). 4 deliberate breaks caught. 1,217 backend + 375 Flutter tests.
+    3.2 screens (`features/safety/screens/safety_screens.dart`): 39 `showReferralSheet` / `ReferralSheet` (root
+    navigator, scroll-controlled: reasons + the server's message + the steps it pauses, "Pause treatment (recommended)",
+    "Continue my treatment", the clinic link; closes on an answer; closed without one = `closedWithoutAnswer`); 40
+    `SafetyPausedScreen` (route `/safety/paused` above the tabs: server message, `UnsafeStepCard` = picture, product, why,
+    "Choose another product" (pushes the review THEN screen 20 for that step: the user chooses, then saves; hidden when
+    `mapping_id` is null) and "Remove" (confirm, then the review with `ReviewArgs(leaveOut:)`), "Nothing is paused",
+    "Go to my profile"); `SafetyAlerts` (red cards at the top of Today: "Paused for your safety" → 40; "See a
+    dermatologist" / "Treatment steps paused" with "Answer" / "Change my answer" + clinic link; opens 39 by itself only
+    when Today is in front: tab selected, screen current AND nothing open on the root navigator, e.g. the new-badge
+    dialog; Riverpod 3 already pauses widgets of hidden tabs / covered screens). 41: `FindClinicButton`
+    (`core/widgets`, goes to the Map tab) on the changing-spot and severe alerts of "Your skin today". The shell passes
+    `alerts` + `refreshAlerts` to `TodayScreen` and keeps `safetyProvider` alive with the tab (a lazy list rebuilds the
+    cards on scroll: re-reads otherwise, found by a pending-timer test). `ChooseStepArgs` + `ReviewArgs` moved to
+    `features/routine/routine_args.dart` (re-exported by routine_screens) so other features open those screens without
+    importing them; `ReviewRoutineScreen` is stateful (`leaveOut`). Tests at 360x640 and landscape, 100 % and 200 %;
+    6 deliberate breaks caught (the first "never over another screen" test did NOT catch its break: Riverpod's pause
+    did the work; the dialog test was added). 391 Flutter tests.
+    3.3 real run (2026-12-09, temporary copy `skincare_app_run33`, dropped after, 0 server errors): quiz retaken IN the
+    app with severe acne = yes → result alert → Today opened 39 by itself → Pause (step "paused") → "Change my answer"
+    → Continue (Today reloaded); pregnancy yes → retinol card → 40 → Remove → review → save; fragrance allergy → 40
+    "Choose another product" → 20 → save; changing spot → 19 alerts + clinic button → Map tab; 200 % text + landscape.
+    Fixed (each with tests that fail on the old code): **a paused step with NO safe product left** (during a pregnancy
+    every anti-aging product is a retinoid, so the step is skipped) opened an empty "This step changed" screen →
+    `GET /me/routine/paused` steps + `can_choose_another` (the recommendations still offer that step) + `note` (server
+    text); the app shows only "Remove" and the note. **"You chose to continue" with nothing left to pause** (a routine
+    saved since then has no treatment for the reason) → the CONTINUED message only while the routine has such a
+    treatment step (`referral_service.State.treatment`), so no card, as for a user who saved after the referral (the
+    "Your skin today" alert stays). Two stacked clinic buttons on screen 19 → one, on the first alert. Noted, not
+    changed: in landscape at 200 % the review's list window is small (message + button pinned; it scrolls). Open
+    question for the student: a saved cleanser whose rule changed (acne cleanser → oiliness cleanser after severe acne)
+    leaves as "No longer recommended" and the new Cleanse starts OUT ("Add"), so a user who does not notice saves
+    without a cleanser (Step 1 behaviour). 1,220 backend + 394 Flutter tests.

@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Ingredient, ProductIngredient, Routine, RoutineStepPause
+from app.models import Ingredient, Product, ProductIngredient, Routine, RoutineStepPause
 from app.repositories.routine_pause_repository import paused_steps
 from app.services import referral_service, routine_builder_service, skin_quiz_service
 from app.services.local_time import user_today
@@ -92,6 +92,65 @@ def test_a_declared_pregnancy_pauses_the_retinol(db, app_user, routine, client, 
     assert {p["reason"] for p in step["problems"]} == {"pregnancy"}
     assert "not advised during pregnancy" in step["problems"][0]["message"]
     assert "Choose another product" in answer["message"]
+
+
+def test_the_paused_step_says_where_to_choose_another_product(
+    db, app_user, routine, client, user_headers
+):
+    """Screen 40 opens "choose another product" on the step's recommendation and shows the
+    product's picture: both as GET /me/routine gives them for the same step."""
+    retinol = next(s for s in routine.steps if s.title == RETINOL_STEP)
+    db.get(Product, retinol.product_id).image_url = "https://pictures.test/retinol.jpg"
+    db.flush()
+    pregnant(client, user_headers, True)
+    (step,) = paused_answer(client, user_headers)["steps"]
+    day = client.get("/me/routine", headers=user_headers).json()
+    same = next(s for s in day["morning"] + day["evening"] if s["id"] == step["id"])
+    assert step["mapping_id"] is not None and step["mapping_id"] == same["mapping_id"]
+    assert step["image_url"] == "https://pictures.test/retinol.jpg"
+    assert same["product"]["image_url"] == step["image_url"]
+
+
+def offered(client, headers) -> set[tuple[str, int]]:
+    steps = client.get("/me/recommendations", headers=headers).json()["steps"]
+    return {(s["time_of_day"], s["mapping_id"]) for s in steps}
+
+
+def test_a_step_with_no_safe_product_left_can_only_be_removed(
+    db, app_user, routine, client, user_headers
+):
+    """Found in the real run of 2026-12-09: every anti-aging product is a retinoid, so during a
+    pregnancy the step is left out of the recommendations and "choose another product" opened an
+    empty screen. The server now says there is nothing else to choose, and why."""
+    pregnant(client, user_headers, True)
+    (step,) = paused_answer(client, user_headers)["steps"]
+    assert (step["time_of_day"], step["mapping_id"]) not in offered(client, user_headers)
+    assert step["can_choose_another"] is False
+    assert step["note"] == "None of our products for this step is safe for you now, so remove it."
+
+
+def test_a_step_with_other_safe_products_can_choose_one(
+    db, app_user, routine, client, user_headers
+):
+    cleanse = next(s for s in routine.steps if s.step_category == "cleanse")
+    others = {
+        p["id"]
+        for s in client.get("/me/recommendations", headers=user_headers).json()["steps"]
+        if s["mapping_id"] == cleanse.mapping_id
+        for p in s["products"]
+        if p["id"] != cleanse.product_id
+    }
+    # an ingredient of the chosen cleanser that another cleanser lacks: that one stays safe
+    allergen = next(
+        min(ingredients_of(db, cleanse.product_id) - ingredients_of(db, other))
+        for other in sorted(others)
+        if ingredients_of(db, cleanse.product_id) - ingredients_of(db, other)
+    )
+    allergic(client, user_headers, allergen)
+    steps = paused_answer(client, user_headers)["steps"]
+    step = next(s for s in steps if s["id"] == cleanse.id)
+    assert (step["time_of_day"], step["mapping_id"]) in offered(client, user_headers)
+    assert step["can_choose_another"] is True and step["note"] is None
 
 
 def test_the_quiz_answer_pauses_it_too(db, app_user, routine, client, user_headers):

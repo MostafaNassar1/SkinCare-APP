@@ -48,10 +48,18 @@ class SafetyProblemOut(BaseModel):
 
 class UnsafeStepOut(BaseModel):
     id: int
+    # the recommendation step it was saved from (as in GET /me/routine): the app opens "choose
+    # another product" on it; null when its rule is gone (the step then leaves at the next save)
+    mapping_id: int | None
     time_of_day: Literal[STEP_TIMES_OF_DAY]
     title: str
     product_name: str | None
+    image_url: str | None  # the product's picture (null for an own product)
     problems: list[SafetyProblemOut]
+    # false when today's recommendations offer no safe product for this step (e.g. every
+    # anti-aging product is a retinoid during pregnancy): the step can only be removed
+    can_choose_another: bool
+    note: str | None  # why there is nothing else to choose (null when can_choose_another)
 
 
 class PausedForSafetyOut(BaseModel):
