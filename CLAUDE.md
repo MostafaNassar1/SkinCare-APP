@@ -1002,3 +1002,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     sheet with `skincare-calendar.ics` (no calendar app on the emulator: check Google / Samsung Calendar on the real
     phone in Phase 6), 200 % text, landscape, server off. Noted, not changed: Material's date picker starts on Sunday
     (en_US) while our grid starts on Monday. 437 Flutter tests (11 deliberate breaks caught).
+    **Time sheet (the student's choice, 2026-12-10):** Android's round clock was disliked; 5 AM / PM designs in
+    `Final Year Project\Documentation\Phase 5 Step 4 - Time Picker Designs (AM PM).pdf`, Option 3 chosen:
+    `features/calendar/screens/time_sheet.dart` (tap only: AM "before noon" / PM "after noon", a grid of 12 hours,
+    minutes every 5; a saved odd minute such as :32 is kept until another is tapped; Cancel / Done pinned). The
+    CALENDAR now writes times on the 12-hour clock ("4:30 PM", `hourMinuteText` / `clockText` in date_text); the
+    Profile reminder times are NOT changed (the student's decision). 441 Flutter tests (7 more breaks caught).

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/core/care_signal.dart';
 import 'package:skincare/core/device/file_sharer.dart';
+import 'package:skincare/core/format/date_text.dart';
 import 'package:skincare/core/network/api_exception.dart';
 import 'package:skincare/features/calendar/controllers/calendar_controllers.dart';
 import 'package:skincare/features/calendar/data/calendar_repository.dart';
@@ -235,6 +236,17 @@ void main() {
           reason: 'read back as the same wall clock',
         );
       }
+    });
+
+    test('times are written on the 12-hour clock with AM / PM', () {
+      expect(hourMinuteText(0, 0), '12:00 AM', reason: 'midnight');
+      expect(hourMinuteText(0, 5), '12:05 AM');
+      expect(hourMinuteText(9, 0), '9:00 AM');
+      expect(hourMinuteText(11, 59), '11:59 AM');
+      expect(hourMinuteText(12, 0), '12:00 PM', reason: 'noon');
+      expect(hourMinuteText(16, 30), '4:30 PM');
+      expect(hourMinuteText(23, 59), '11:59 PM');
+      expect(clockText(DateTime(2026, 12, 3, 21, 32)), '9:32 PM');
     });
   });
 

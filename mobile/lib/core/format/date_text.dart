@@ -48,9 +48,16 @@ String weekdayDateText(DateTime day) =>
 String monthTitle(DateTime month) =>
     '${monthNames[month.month - 1]} ${month.year}';
 
-/// "09:05" (24-hour clock, as in the deck).
-String clockText(DateTime time) =>
-    '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+/// "4:30 PM", "12:05 AM" (just after midnight), "12:00 PM" (noon): the 12-hour clock with AM / PM,
+/// the student's choice for the calendar (2026-12-10). The reminder times keep their own text.
+String hourMinuteText(int hour, int minute) {
+  final twelve = hour % 12 == 0 ? 12 : hour % 12;
+  final half = hour < 12 ? 'AM' : 'PM';
+  return '$twelve:${minute.toString().padLeft(2, '0')} $half';
+}
+
+/// [hourMinuteText] of a date and time.
+String clockText(DateTime time) => hourMinuteText(time.hour, time.minute);
 
 /// The same calendar day (the time is ignored).
 bool sameDay(DateTime a, DateTime b) =>

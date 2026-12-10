@@ -8,6 +8,7 @@ import '../../../core/providers.dart';
 import '../../auth/screens/auth_widgets.dart';
 import '../controllers/calendar_controllers.dart';
 import '../data/calendar_repository.dart';
+import 'time_sheet.dart';
 
 /// What screen 32 opens with: a new event on [day] (today when null), or [event] to edit.
 class EventArgs {
@@ -41,7 +42,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   DateTime _defaultTime() {
     final day = widget.args.day ?? ref.read(clockProvider)();
-    return DateTime(day.year, day.month, day.day, 9); // 09:00, as in the deck
+    return DateTime(day.year, day.month, day.day, 9); // 9:00 AM, as in the deck
   }
 
   @override
@@ -148,17 +149,12 @@ class _EventScreenState extends ConsumerState<EventScreen> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_at),
-      helpText: 'Time',
-      // the app writes times on the 24-hour clock everywhere
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+    // our own tap-only sheet with AM / PM (the student's choice), not Android's round clock
+    final picked = await showTimeSheet(
+      context,
+      initial: TimeOfDay.fromDateTime(_at),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     _at = DateTime(_at.year, _at.month, _at.day, picked.hour, picked.minute);
     _check();
   }

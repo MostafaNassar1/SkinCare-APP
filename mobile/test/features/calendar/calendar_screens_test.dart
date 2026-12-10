@@ -8,6 +8,7 @@ import 'package:skincare/features/calendar/data/calendar_repository.dart';
 import 'package:skincare/features/calendar/screens/calendar_screen.dart';
 import 'package:skincare/features/calendar/screens/calendar_widgets.dart';
 import 'package:skincare/features/calendar/screens/event_screen.dart';
+import 'package:skincare/features/calendar/screens/time_sheet.dart';
 
 import '../../support/calendar_answers.dart';
 import '../../support/fake_backend.dart';
@@ -67,6 +68,28 @@ Finder day(int number) => find.byKey(ValueKey('day-$number'));
 /// What a screen reader says for a day of the grid.
 String labelOf(WidgetTester tester, int number) =>
     tester.getSemantics(day(number)).label;
+
+Finder key(String name) => find.byKey(ValueKey(name));
+
+/// Taps the widget with the key [name] (scrolled into view first).
+Future<void> press(WidgetTester tester, String name) async {
+  await tester.ensureVisible(key(name));
+  await tester.pumpAndSettle();
+  await tester.tap(key(name));
+  await tester.pumpAndSettle();
+}
+
+/// Whether a screen reader hears the time sheet's button [name] as chosen.
+bool chosen(WidgetTester tester, String name) =>
+    tester.getSemantics(key(name)).flagsCollection.isSelected ==
+    Tristate.isTrue;
+
+/// The time written at the top of the open time sheet.
+String sheetTime(WidgetTester tester) => tester
+    .widget<Text>(
+      find.descendant(of: key('time-chosen'), matching: find.byType(Text)),
+    )
+    .data!;
 
 List<String?> monthsAsked(FakeBackend backend) => [
   for (final r in backend.seen)
@@ -147,10 +170,10 @@ void main() {
 
         expect(find.text('Thursday 3 December'), findsOneWidget);
         expect(find.text('Start the new sunscreen'), findsOneWidget);
-        expect(find.text('09:00 · Personal'), findsOneWidget);
+        expect(find.text('9:00 AM · Personal'), findsOneWidget);
         expect(find.text('Appointment with Dr. Khoury'), findsOneWidget);
         expect(
-          find.text('16:00 · Rosary Sisters Hospital · Appointment'),
+          find.text('4:00 PM · Rosary Sisters Hospital · Appointment'),
           findsOneWidget,
         );
         expect(find.byTooltip('Go to today'), findsOneWidget);
@@ -177,7 +200,7 @@ void main() {
       );
       await tester.tap(day(3));
       await tester.pumpAndSettle();
-      expect(find.text('16:00 · Appointment'), findsOneWidget);
+      expect(find.text('4:00 PM · Appointment'), findsOneWidget);
     });
 
     testWidgets('a cancelled appointment: crossed out, tagged, no dot', (
@@ -316,7 +339,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('New event'), findsOneWidget);
       expect(find.text('Wed 9 Dec'), findsOneWidget, reason: 'the chosen day');
-      expect(find.text('09:00'), findsOneWidget);
+      expect(find.text('9:00 AM'), findsOneWidget);
 
       // nothing typed: a message, nothing sent
       await tap(tester, 'Save');
@@ -457,6 +480,132 @@ void main() {
     });
   });
 
+  group('32 the time sheet (AM / PM, Option 3)', () {
+    testWidgets('AM / PM, hour, minutes: Done shows and saves 4:30 PM', (
+      tester,
+    ) async {
+      final (backend, _) = await openCalendar(tester);
+      backend.on(
+        'POST /me/calendar/events',
+        FakeAnswer(
+          201,
+          personalEventJson(
+            id: 12,
+            title: 'Pharmacy',
+            startsAt: '2026-12-04T16:30:00+02:00',
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('field-title')),
+        'Pharmacy',
+      );
+
+      await press(tester, 'field-time');
+      expect(find.byType(TimeSheet), findsOneWidget);
+      expect(find.byType(TimePickerDialog), findsNothing, reason: 'no dial');
+      expect(sheetTime(tester), '9:00 AM', reason: 'opens on the time shown');
+      expect(chosen(tester, 'time-am'), isTrue);
+      expect(chosen(tester, 'time-pm'), isFalse);
+      expect(chosen(tester, 'hour-9'), isTrue);
+      expect(chosen(tester, 'minute-0'), isTrue);
+      expect(
+        tester.getSemantics(key('hour-4')).label,
+        "4 o'clock",
+        reason: 'a screen reader names each button',
+      );
+
+      await press(tester, 'time-pm');
+      expect(sheetTime(tester), '9:00 PM');
+      await press(tester, 'hour-4');
+      await press(tester, 'minute-30');
+      expect(sheetTime(tester), '4:30 PM');
+      expect(chosen(tester, 'hour-9'), isFalse, reason: 'one hour at a time');
+      expect(chosen(tester, 'minute-0'), isFalse);
+
+      await press(tester, 'time-done');
+      expect(find.byType(TimeSheet), findsNothing);
+      expect(find.text('4:30 PM'), findsOneWidget, reason: 'the Time box');
+
+      await tap(tester, 'Save');
+      expect(
+        lastBody(backend, 'POST /me/calendar/events')['starts_at'],
+        withOffset(DateTime(2026, 12, 4, 16, 30)),
+      );
+    });
+
+    testWidgets('Cancel keeps the time; 12 AM = midnight, 12 PM = noon', (
+      tester,
+    ) async {
+      final (backend, _) = await openCalendar(tester);
+      backend.on(
+        'POST /me/calendar/events',
+        FakeAnswer(201, personalEventJson(id: 12, title: 'Noon')),
+      );
+      await tester.tap(find.byTooltip('New event'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('field-title')), 'Noon');
+
+      await press(tester, 'field-time');
+      await press(tester, 'time-pm');
+      await press(tester, 'hour-4');
+      await press(tester, 'time-cancel');
+      expect(find.text('9:00 AM'), findsOneWidget, reason: 'nothing changed');
+
+      await press(tester, 'field-time');
+      await press(tester, 'hour-12');
+      expect(sheetTime(tester), '12:00 AM', reason: 'midnight');
+      await press(tester, 'time-pm');
+      expect(sheetTime(tester), '12:00 PM', reason: 'noon');
+      await press(tester, 'time-done');
+      expect(find.text('12:00 PM'), findsOneWidget);
+
+      await tap(tester, 'Save');
+      expect(
+        lastBody(backend, 'POST /me/calendar/events')['starts_at'],
+        withOffset(DateTime(2026, 12, 4, 12)),
+      );
+    });
+
+    testWidgets('a saved time between the grid minutes keeps its minutes', (
+      tester,
+    ) async {
+      final (backend, _) = await openCalendar(
+        tester,
+        month: calendarMonthJson(
+          events: [personalEventJson(startsAt: '2026-12-03T09:32:00+02:00')],
+        ),
+      );
+      backend.on(
+        'PATCH /me/calendar/events/7',
+        FakeAnswer(
+          200,
+          personalEventJson(startsAt: '2026-12-03T21:32:00+02:00'),
+        ),
+      );
+      await tester.tap(day(3));
+      await tester.pumpAndSettle();
+      expect(find.text('9:32 AM · Personal'), findsOneWidget);
+      await tap(tester, 'Start the new sunscreen');
+
+      await press(tester, 'field-time');
+      expect(sheetTime(tester), '9:32 AM');
+      for (final minute in [30, 35]) {
+        expect(chosen(tester, 'minute-$minute'), isFalse);
+      }
+      await press(tester, 'time-pm');
+      await press(tester, 'time-done');
+      expect(find.text('9:32 PM'), findsOneWidget);
+
+      await tap(tester, 'Save');
+      expect(lastBody(backend, 'PATCH /me/calendar/events/7'), {
+        'starts_at': withOffset(DateTime(2026, 12, 3, 21, 32)),
+      });
+    });
+  });
+
   group('large text and small or turned phones', () {
     for (final (size, label) in [
       (const Size(360, 640), 'small phone'),
@@ -485,6 +634,24 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(EventScreen), findsOneWidget);
         expect(tester.takeException(), isNull, reason: '32');
+
+        await press(tester, 'field-time');
+        expect(tester.takeException(), isNull, reason: 'time sheet');
+        // Cancel and Done stay pinned on the screen, whatever the text size
+        for (final button in ['time-cancel', 'time-done']) {
+          expect(
+            tester.getRect(key(button)).bottom,
+            lessThanOrEqualTo(size.height),
+            reason: '$button visible without scrolling',
+          );
+        }
+        await press(tester, 'time-pm');
+        await press(tester, 'hour-11');
+        await press(tester, 'minute-55');
+        expect(tester.takeException(), isNull, reason: 'time sheet scrolled');
+        await press(tester, 'time-done');
+        expect(find.text('11:55 PM'), findsOneWidget);
+
         await tap(tester, 'Delete event');
         expect(tester.takeException(), isNull, reason: 'dialog');
       });
