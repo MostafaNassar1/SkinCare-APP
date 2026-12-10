@@ -361,6 +361,14 @@ class ChooseProductScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
+          if (draft.replaces != null && draft.needsChoice) ...[
+            MessageCard(
+              kind: MessageKind.info,
+              message:
+                  'Your skin answers changed, so ${_productOf(draft.replaces!)} is no longer suggested. Choose the one you will use instead.',
+            ),
+            const SizedBox(height: 12),
+          ],
           for (final product in step.products) ...[
             _ProductChoice(
               product: product,
@@ -729,11 +737,20 @@ class _ReviewRoutineBody extends ConsumerWidget {
                             .where((s) => s.timeOfDay == time)
                             .indexed) ...[
                       if (i > 0) const Divider(height: 1),
-                      _ReviewRow(
-                        step: step,
-                        draft: state.draftOf(step.key)!,
-                        onEdit: () => openChooseStep(context, step.key),
-                      ),
+                      if (state.draftOf(step.key)!.swapPending)
+                        _SwapRow(
+                          step: step,
+                          old: state.draftOf(step.key)!.replaces!,
+                          onReplace: () => builder.replaceWithTopPick(step.key),
+                          onChooseAnother: () =>
+                              openChooseStep(context, step.key),
+                        )
+                      else
+                        _ReviewRow(
+                          step: step,
+                          draft: state.draftOf(step.key)!,
+                          onEdit: () => openChooseStep(context, step.key),
+                        ),
                     ],
                   ],
                 ),
@@ -895,6 +912,13 @@ class _ReviewRow extends ConsumerWidget {
                     const SizedBox(height: 8),
                     DayChips(days),
                   ],
+                  if (draft.replaces != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Replaces ${_productOf(draft.replaces!)}',
+                      style: text.bodySmall!.copyWith(color: AppColors.muted),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -905,6 +929,105 @@ class _ReviewRow extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The saved product's name, as the user knows it.
+String _productOf(RoutineStep step) => step.product == null
+    ? (step.ownProductName ?? step.title)
+    : '${step.product!.brand} ${step.product!.name}';
+
+/// A saved cleanser, moisturizer or sunscreen whose recommendation changed: old → new, and the
+/// user replaces it or chooses another (never lost, never swapped silently).
+class _SwapRow extends StatelessWidget {
+  const _SwapRow({
+    required this.step,
+    required this.old,
+    required this.onReplace,
+    required this.onChooseAnother,
+  });
+
+  final RecommendedStep step;
+  final RoutineStep old;
+  final VoidCallback onReplace;
+  final VoidCallback onChooseAnother;
+
+  static const replaceLabel = 'Replace';
+  static const chooseAnotherLabel = 'Choose another';
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final topPick = step.products.isEmpty ? null : step.products.first;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconCircle(Icons.swap_horiz_rounded, tone: Tone.warn),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '${step.title}: new product suggested',
+                  style: text.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _productOf(old),
+            style: text.bodyMedium!.copyWith(
+              color: AppColors.muted,
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+          if (topPick != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const ExcludeSemantics(
+                  child: Icon(Icons.arrow_forward_rounded, size: 20),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${topPick.brand} ${topPick.name}',
+                    semanticsLabel:
+                        'New suggestion: ${topPick.brand} ${topPick.name}',
+                    style: text.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'Your skin answers changed, so a different product is suggested for this step.',
+            style: text.bodyMedium!.copyWith(color: AppColors.muted),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              if (topPick != null)
+                FilledButton(
+                  onPressed: onReplace,
+                  child: const Text(replaceLabel),
+                ),
+              OutlinedButton(
+                onPressed: onChooseAnother,
+                child: const Text(chooseAnotherLabel),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

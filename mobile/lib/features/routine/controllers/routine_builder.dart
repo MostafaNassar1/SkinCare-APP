@@ -12,7 +12,11 @@ import '../data/routine_repository.dart';
 /// - a saved step that is no longer recommended is listed in [RoutineBuilderState.leaving]
 ///   ("removed when you save", the student's choice a, 2026-12-07);
 /// - a saved product that is no longer among the safe ones is never swapped silently: the step
-///   asks for a new choice ([StepDraft.productGone]) and the routine cannot be saved until then.
+///   asks for a new choice ([StepDraft.productGone]) and the routine cannot be saved until then;
+/// - a saved cleanser, moisturizer or sunscreen whose recommendation changed (e.g. the acne
+///   cleanser after severe acne) is SWAPPED, never lost: the new step starts in, without a product,
+///   with [StepDraft.replaces] = the old one, and the routine cannot be saved until the user
+///   replaces it or chooses another (found in the real run of 2026-12-09, the student's choice).
 /// Which product is safe, and the warnings about an own product, are decided by the server.
 
 /// The request id is shown only for server failures (5xx), where it helps find the log line.
@@ -41,6 +45,7 @@ class StepDraft {
     this.hasProduct = true,
     this.days,
     this.productGone = false,
+    this.replaces,
   });
 
   /// Part of the routine (false = left out; the user can bring it back).
@@ -61,6 +66,12 @@ class StepDraft {
   /// The product saved before is no longer among the safe ones: choose another.
   final bool productGone;
 
+  /// The saved base step (cleanse, moisturize, protect) this step takes over: shown as a swap.
+  final RoutineStep? replaces;
+
+  /// A swap still waiting for the user's choice.
+  bool get swapPending => replaces != null && needsChoice;
+
   /// Included but without a product: the routine cannot be saved yet.
   bool get needsChoice => included && productId == null && own == null;
 
@@ -80,8 +91,12 @@ class StepDraft {
     hasProduct: hasProduct ?? this.hasProduct,
     days: resetDays ? null : (days ?? this.days),
     productGone: productGone ?? this.productGone,
+    replaces: replaces,
   );
 }
+
+/// The steps everyone needs: swapped when their recommendation changes, never just dropped.
+const baseCategories = {'cleanse', 'moisturize', 'protect'};
 
 /// Two treatments that cannot share their days (409 steps_conflict): screen 23.
 class StepsConflict {
@@ -205,13 +220,50 @@ Map<StepKey, StepDraft> draftsFor(
     for (final step in saved?.steps ?? const <RoutineStep>[])
       if (step.key != null) step.key!: step,
   };
+  final swaps = _swaps(recommendations, saved);
   return {
     for (final step in recommendations.steps)
       step.key: _keepSafeProduct(
         step,
-        current?[step.key] ?? _fromSaved(step, savedByKey[step.key], saved),
+        current?[step.key] ??
+            (swaps[step.key] != null
+                ? StepDraft(included: true, replaces: swaps[step.key])
+                : _fromSaved(step, savedByKey[step.key], saved)),
       ),
   };
+}
+
+/// Saved base steps that are no longer recommended, each matched with the new recommended step
+/// of the same kind and time of day that the saved routine does not have yet.
+Map<StepKey, RoutineStep> _swaps(
+  Recommendations recommendations,
+  RoutineDay? saved,
+) {
+  if (saved == null) return const {};
+  final savedKeys = {
+    for (final step in saved.steps)
+      if (step.key != null) step.key!,
+  };
+  final gone = [
+    for (final step in saved.steps)
+      if (baseCategories.contains(step.category) &&
+          (step.key == null || recommendations.stepByKey(step.key!) == null))
+        step,
+  ];
+  final swaps = <StepKey, RoutineStep>{};
+  for (final step in recommendations.steps) {
+    if (!baseCategories.contains(step.category) ||
+        savedKeys.contains(step.key)) {
+      continue;
+    }
+    final old = gone.where(
+      (s) => s.timeOfDay == step.timeOfDay && s.category == step.category,
+    );
+    if (old.isEmpty) continue;
+    swaps[step.key] = old.first;
+    gone.remove(old.first);
+  }
+  return swaps;
 }
 
 StepDraft _fromSaved(
@@ -267,6 +319,8 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
   static const recommendationsUpdated =
       'Your recommendations were updated. Please check your routine and save again.';
   static const chooseProducts = 'Choose a product for every step first.';
+  static const chooseSwaps =
+      'Some products changed: replace them or choose another before saving.';
 
   /// The recommendations and the saved routine, both at once ("Try again" after a failure).
   Future<void> load() async {
@@ -290,14 +344,20 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
     }
   }
 
+  /// Saved steps no longer recommended, except those swapped (shown on their new step).
   static List<RoutineStep> _leaving(
     Recommendations recommendations,
     RoutineDay? saved,
-  ) => [
-    for (final step in saved?.steps ?? const <RoutineStep>[])
-      if (step.key == null || recommendations.stepByKey(step.key!) == null)
-        step,
-  ];
+  ) {
+    final swapped = _swaps(recommendations, saved).values.toSet();
+    return [
+      for (final step in saved?.steps ?? const <RoutineStep>[])
+        if ((step.key == null ||
+                recommendations.stepByKey(step.key!) == null) &&
+            !swapped.contains(step))
+          step,
+    ];
+  }
 
   void _update(StepKey key, StepDraft Function(StepDraft) change) {
     final draft = state.drafts[key];
@@ -333,8 +393,16 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
         productId: productId,
         hasProduct: draft.hasProduct,
         days: draft.days,
+        replaces: draft.replaces,
       ),
     );
+  }
+
+  /// The swap card's "Replace": the new step's Top pick.
+  void replaceWithTopPick(StepKey key) {
+    final step = state.recommendations?.stepByKey(key);
+    if (step == null || step.products.isEmpty) return;
+    chooseProduct(key, step.products.first.id);
   }
 
   /// The user's own product; false (nothing changes) when it breaks the server's limits.
@@ -352,6 +420,7 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
         own: OwnProduct(name: trimmed, ingredientIds: {...ingredientIds}),
         hasProduct: draft.hasProduct,
         days: draft.days,
+        replaces: draft.replaces,
       ),
     );
     return true;
@@ -403,7 +472,10 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
   Future<bool> save() async {
     if (state.busy || state.recommendations == null) return false;
     if (state.stepsNeedingChoice.isNotEmpty) {
-      state = state.copyWith(message: chooseProducts);
+      final swap = state.stepsNeedingChoice.any(
+        (s) => state.drafts[s.key]?.replaces != null,
+      );
+      state = state.copyWith(message: swap ? chooseSwaps : chooseProducts);
       return false;
     }
     if (state.includedSteps.isEmpty) return false;
