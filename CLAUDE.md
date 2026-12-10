@@ -984,3 +984,27 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     with its warnings stays possible). Treatment steps unchanged ("Add"). App only, no server change. Real run
     (temporary copy, dropped, 0 server errors): severe acne → 2 swap cards → Replace + Choose another → both
     cleansers saved (checked in the DB). 3 deliberate breaks caught. 1,220 backend + 400 Flutter tests.
+  - Step 4 (calendar, screens 31-32, branch `mostafa/feature/phase5-step4-calendar`, app only): the student chose our OWN
+    month grid (not table_calendar). `features/calendar/` (`CalendarRepository`: event times kept as the server's WALL
+    CLOCK, so an event stays on the day the server grouped it in; times sent with the phone's offset for that date
+    (`withOffset`; the profile zone follows the phone); PATCH sends only changed fields, empty notes = null;
+    `CalendarController`: one month at a time, numbered loads, arrows / swipe within 5 years (the events limit), a saved
+    event's day is shown afterwards; the tab re-reads on return (hidden tabs have tickers off) only if nothing was read
+    while hidden; `EventEditorController`: 404 `calendar_event_not_found` = "already deleted", 422 `invalid_event_time`
+    under the date, a double tap sends once). Grid Monday first; routine marks by SHAPE (filled = all done, light = some,
+    grey ring = missed), today = teal ring, chosen day = rounded square, peach dot = event (cancelled appointments do not
+    count); every day is read out in words. Appointments are shown (cancelled crossed out + tag) but open nothing until
+    Step 6. "Add to my phone's calendar" = `GET /me/calendar.ics` → share sheet (`share_plus` 13, BSD, behind
+    `core/device/file_sharer.dart`); MOVED from screen 32 to 31 (an event being typed would be missing from the file) and
+    worded truthfully ("appointments and personal events": the server exports no routine days). Date texts in one place
+    (`core/format/date_text.dart`, used by Today, Profile, inbox, Calendar). Real run (2026-12-10, temporary copy
+    `skincare_app_run4`, dropped, 0 server errors): marks matched the DB, create / edit / delete checked in the DB, share
+    sheet with `skincare-calendar.ics` (no calendar app on the emulator: check Google / Samsung Calendar on the real
+    phone in Phase 6), 200 % text, landscape, server off. Noted, not changed: Material's date picker starts on Sunday
+    (en_US) while our grid starts on Monday. 437 Flutter tests (11 deliberate breaks caught).
+    **Time sheet (the student's choice, 2026-12-10):** Android's round clock was disliked; 5 AM / PM designs in
+    `Final Year Project\Documentation\Phase 5 Step 4 - Time Picker Designs (AM PM).pdf`, Option 3 chosen:
+    `features/calendar/screens/time_sheet.dart` (tap only: AM "before noon" / PM "after noon", a grid of 12 hours,
+    minutes every 5; a saved odd minute such as :32 is kept until another is tapped; Cancel / Done pinned). The
+    CALENDAR now writes times on the 12-hour clock ("4:30 PM", `hourMinuteText` / `clockText` in date_text); the
+    Profile reminder times are NOT changed (the student's decision). 441 Flutter tests (7 more breaks caught).

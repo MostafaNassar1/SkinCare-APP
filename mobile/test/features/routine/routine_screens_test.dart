@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
@@ -30,6 +31,7 @@ Future<FakeBackend> openToday(
   Map<String, Object?>? routine,
   Map<String, Object?>? recommendations,
   void Function(FakeBackend backend)? before,
+  List<Override> overrides = const [],
 }) async {
   Map<String, Object?>? current = routine;
   final backend = FakeBackend()
@@ -136,6 +138,7 @@ Future<FakeBackend> openToday(
         googleAccountPickerProvider.overrideWithValue(FakeGooglePicker()),
         pushMessagingProvider.overrideWithValue(FakePush()),
         deviceTimeZoneProvider.overrideWithValue(FakeTimeZone('Asia/Beirut')),
+        ...overrides,
       ],
       child: const SkinCareApp(),
     ),

@@ -106,25 +106,6 @@ Widget loadFailed(ApiException failure, VoidCallback retry) => ErrorState(
   onRetry: retry,
 );
 
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/// "14 Mar 2003" (English only, like every text of the app).
-String dayText(DateTime day) =>
-    '${day.day} ${_months[day.month - 1]} ${day.year}';
-
 /// The gender choices, in the words the app shows (the server stores the codes). An unknown
 /// code from a newer server is shown as its own word.
 const genderLabels = {

@@ -1,3 +1,4 @@
+import 'package:skincare/core/device/file_sharer.dart';
 import 'package:skincare/core/device/device_location.dart';
 import 'package:skincare/core/device/device_time_zone.dart';
 
@@ -28,4 +29,22 @@ class FakeLocation implements DeviceLocation {
   @override
   Future<void> openSettings(LocationProblem problem) async =>
       settingsOpened.add(problem);
+}
+
+/// The share sheet: remembers what was shared; [fails] = the phone cannot share.
+class FakeSharer implements FileSharer {
+  final List<({String text, String fileName, String mimeType})> shared = [];
+  bool fails = false;
+
+  @override
+  Future<bool> shareText({
+    required String text,
+    required String fileName,
+    required String mimeType,
+    required String subject,
+  }) async {
+    if (fails) throw StateError('no share sheet');
+    shared.add((text: text, fileName: fileName, mimeType: mimeType));
+    return true;
+  }
 }

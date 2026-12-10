@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/date_text.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../data/notifications_repository.dart';
@@ -196,12 +197,6 @@ final inboxControllerProvider =
       InboxController.new,
     );
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 /// "11:00" today, "Yesterday", "Mon" within the week, "3 Dec" this year, "3 Dec 2025" before.
 String sentLabel(DateTime sent, DateTime now) {
   String two(int n) => n.toString().padLeft(2, '0');
@@ -210,8 +205,8 @@ String sentLabel(DateTime sent, DateTime now) {
   final daysAgo = today.difference(day).inHours ~/ 24;
   if (daysAgo <= 0) return '${two(sent.hour)}:${two(sent.minute)}';
   if (daysAgo == 1) return 'Yesterday';
-  if (daysAgo < 7) return _weekdays[sent.weekday - 1];
-  final date = '${sent.day} ${_months[sent.month - 1]}';
+  if (daysAgo < 7) return weekdayNames[sent.weekday - 1].substring(0, 3);
+  final date = shortDateText(sent);
   return sent.year == now.year ? date : '$date ${sent.year}';
 }
 
