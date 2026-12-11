@@ -1,0 +1,290 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/device/device_location.dart';
+import '../../../core/network/api_exception.dart';
+import '../data/places_repository.dart';
+
+typedef Position = ({double latitude, double longitude});
+
+/// Where the map opens before the user's position is known: Beirut.
+const Position mapStart = (latitude: 33.8938, longitude: 35.5018);
+
+/// The OpenStreetMap credit, shown even before the first answer arrives (ODbL licence).
+const osmCredit = '© OpenStreetMap contributors';
+
+/// Whether [place] belongs to one of [filters] (clinics = clinic, doctor, hospital).
+bool placeMatches(PlaceMarker place, Set<PlaceFilter> filters) => filters
+    .contains(place.isPharmacy ? PlaceFilter.pharmacies : PlaceFilter.clinics);
+
+// ---------------------------------------------------------------- the map (screen 35)
+
+class MapState {
+  const MapState({
+    required this.filters,
+    this.area,
+    this.places = const [],
+    this.truncated = false,
+    this.attribution = osmCredit,
+    this.loading = false,
+    this.failure,
+    this.me,
+    this.locating = false,
+    this.locationProblem,
+  });
+
+  /// Clinics, pharmacies or both (never none).
+  final Set<PlaceFilter> filters;
+
+  /// The map area last asked for.
+  final MapArea? area;
+  final List<PlaceMarker> places;
+
+  /// More than 500 places in the area: "Zoom in to see every place".
+  final bool truncated;
+  final String attribution;
+  final bool loading;
+  final ApiException? failure;
+
+  /// The user's position, once they asked for it ("my location").
+  final Position? me;
+  final bool locating;
+  final LocationProblem? locationProblem;
+
+  /// The markers to draw: a filter turned off disappears at once, before the server answers.
+  List<PlaceMarker> get visible => [
+    for (final place in places)
+      if (placeMatches(place, filters)) place,
+  ];
+
+  MapState copyWith({
+    Set<PlaceFilter>? filters,
+    MapArea? area,
+    List<PlaceMarker>? places,
+    bool? truncated,
+    String? attribution,
+    bool? loading,
+    ApiException? failure,
+    bool clearFailure = false,
+    Position? me,
+    bool? locating,
+    LocationProblem? locationProblem,
+    bool clearLocationProblem = false,
+  }) => MapState(
+    filters: filters ?? this.filters,
+    area: area ?? this.area,
+    places: places ?? this.places,
+    truncated: truncated ?? this.truncated,
+    attribution: attribution ?? this.attribution,
+    loading: loading ?? this.loading,
+    failure: clearFailure ? null : (failure ?? this.failure),
+    me: me ?? this.me,
+    locating: locating ?? this.locating,
+    locationProblem: clearLocationProblem
+        ? null
+        : (locationProblem ?? this.locationProblem),
+  );
+}
+
+class MapController extends Notifier<MapState> {
+  @override
+  MapState build() =>
+      const MapState(filters: {PlaceFilter.clinics, PlaceFilter.pharmacies});
+
+  PlacesRepository get _repository => ref.read(placesRepositoryProvider);
+
+  /// Numbers the loads: only the LAST answer is kept (the map moves faster than the server).
+  int _loads = 0;
+
+  /// The map stopped moving on [area]: its places (the same area again asks nothing).
+  Future<void> showArea(MapArea area) async {
+    if (area == state.area && state.failure == null) return;
+    state = state.copyWith(area: area);
+    await _load();
+  }
+
+  /// Turns a filter on or off; the last one stays on (a map of nothing helps no one).
+  Future<void> toggle(PlaceFilter filter) async {
+    final filters = {...state.filters};
+    if (filters.contains(filter)) {
+      if (filters.length == 1) return;
+      filters.remove(filter);
+    } else {
+      filters.add(filter);
+    }
+    state = state.copyWith(filters: filters);
+    await _load();
+  }
+
+  /// Only [filter] (e.g. "Find a clinic near me" opens the map on clinics).
+  Future<void> showOnly(PlaceFilter filter) async {
+    if (state.filters.length == 1 && state.filters.contains(filter)) return;
+    state = state.copyWith(filters: {filter});
+    await _load();
+  }
+
+  Future<void> retry() => _load();
+
+  Future<void> _load() async {
+    final area = state.area;
+    if (area == null || !ref.mounted) return; // the map has not drawn yet
+    final load = ++_loads;
+    final filters = state.filters;
+    state = state.copyWith(loading: true, clearFailure: true);
+    try {
+      final answer = await _repository.inArea(area, filters);
+      if (!ref.mounted || load != _loads) return;
+      state = state.copyWith(
+        places: answer.places,
+        truncated: answer.truncated,
+        attribution: answer.attribution,
+        loading: false,
+      );
+    } on ApiException catch (failure) {
+      if (!ref.mounted || load != _loads) return;
+      state = state.copyWith(loading: false, failure: failure);
+    }
+  }
+
+  /// The phone's approximate position (Android asks the first time); null with
+  /// [MapState.locationProblem] set when it cannot be known.
+  Future<Position?> locate() async {
+    if (state.locating) return null;
+    state = state.copyWith(locating: true, clearLocationProblem: true);
+    try {
+      final position = await ref.read(deviceLocationProvider).current();
+      if (!ref.mounted) return null;
+      state = state.copyWith(me: position, locating: false);
+      return position;
+    } on LocationUnavailable catch (error) {
+      if (!ref.mounted) return null;
+      state = state.copyWith(locating: false, locationProblem: error.problem);
+      return null;
+    }
+  }
+
+  void dismissLocationProblem() =>
+      state = state.copyWith(clearLocationProblem: true);
+}
+
+final mapProvider = NotifierProvider.autoDispose<MapController, MapState>(
+  MapController.new,
+);
+
+// ---------------------------------------------------------------- closest first (screen 37)
+
+/// What a nearby list shows: [filters] around [centre], or around the phone when null
+/// ("Pharmacies near you"; the map's "Show as list" passes the map's centre).
+class NearbyArgs {
+  const NearbyArgs({required this.filters, this.centre});
+
+  final Set<PlaceFilter> filters;
+  final Position? centre;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NearbyArgs &&
+      placeType(other.filters) == placeType(filters) &&
+      other.centre == centre;
+
+  @override
+  int get hashCode => Object.hash(placeType(filters), centre);
+}
+
+class NearbyState {
+  const NearbyState({
+    this.loading = false,
+    this.places = const [],
+    this.attribution = osmCredit,
+    this.radiusKm,
+    this.failure,
+    this.locationProblem,
+  });
+
+  final bool loading;
+
+  /// Closest first.
+  final List<NearbyPlace> places;
+  final String attribution;
+
+  /// How far the list looked (10 km, or 50 km when nothing was closer); null before an answer.
+  final double? radiusKm;
+  final ApiException? failure;
+  final LocationProblem? locationProblem;
+}
+
+class NearbyController extends Notifier<NearbyState> {
+  NearbyController(this.args);
+
+  final NearbyArgs args;
+
+  /// First this far; nothing there = the server's largest distance.
+  static const firstRadiusKm = 10.0;
+  static const widestRadiusKm = 50.0;
+
+  @override
+  NearbyState build() {
+    Future.microtask(load);
+    return const NearbyState(loading: true);
+  }
+
+  int _loads = 0;
+
+  Future<void> load() async {
+    if (!ref.mounted) return;
+    final load = ++_loads;
+    state = const NearbyState(loading: true);
+    var centre = args.centre;
+    if (centre == null) {
+      try {
+        centre = await ref.read(deviceLocationProvider).current();
+      } on LocationUnavailable catch (error) {
+        if (!ref.mounted || load != _loads) return;
+        state = NearbyState(locationProblem: error.problem);
+        return;
+      }
+    }
+    final repository = ref.read(placesRepositoryProvider);
+    try {
+      var radius = firstRadiusKm;
+      var answer = await repository.nearby(
+        latitude: centre.latitude,
+        longitude: centre.longitude,
+        filters: args.filters,
+        radiusKm: radius,
+      );
+      if (answer.places.isEmpty) {
+        radius = widestRadiusKm;
+        answer = await repository.nearby(
+          latitude: centre.latitude,
+          longitude: centre.longitude,
+          filters: args.filters,
+          radiusKm: radius,
+        );
+      }
+      if (!ref.mounted || load != _loads) return;
+      state = NearbyState(
+        places: answer.places,
+        attribution: answer.attribution,
+        radiusKm: radius,
+      );
+    } on ApiException catch (failure) {
+      if (!ref.mounted || load != _loads) return;
+      state = NearbyState(failure: failure);
+    }
+  }
+
+  Future<void> openSettings(LocationProblem problem) =>
+      ref.read(deviceLocationProvider).openSettings(problem);
+}
+
+final nearbyProvider = NotifierProvider.autoDispose
+    .family<NearbyController, NearbyState, NearbyArgs>(NearbyController.new);
+
+// ---------------------------------------------------------------- place details (screen 36)
+
+/// Everything known about a place. No automatic retry: a closed place (404) would be asked for
+/// again and again; the screen has "Try again" (`ref.invalidate`).
+final placeDetailProvider = FutureProvider.autoDispose.family<PlaceDetail, int>(
+  (ref, id) => ref.read(placesRepositoryProvider).detail(id),
+  retry: (_, _) => null,
+);
