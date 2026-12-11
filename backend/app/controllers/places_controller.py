@@ -7,6 +7,8 @@ from app.models import Clinic
 from app.repositories import place_repository
 from app.schemas.places import (
     CATEGORIES_BY_TYPE,
+    FoundPlaceOut,
+    FoundPlacesOut,
     NearbyPlaceOut,
     NearbyPlacesOut,
     PlaceDetailOut,
@@ -90,6 +92,45 @@ def nearby_places(
     return NearbyPlacesOut(
         places=[
             NearbyPlaceOut(**_marker(p).model_dump(), distance_km=round(d, 2)) for d, p in closest
+        ]
+    )
+
+
+SEARCH_CANDIDATES = 200
+MIN_SEARCH_LENGTH = 2
+
+
+def search_places(
+    db: Session,
+    query: str,
+    place_type: PlaceType,
+    lat: float | None,
+    lon: float | None,
+    limit: int,
+) -> FoundPlacesOut:
+    """Places whose name contains every typed word; closest to (lat, lon) first when given."""
+    words = query.split()
+    if len("".join(words)) < MIN_SEARCH_LENGTH:
+        raise AppError(
+            422,
+            "search_too_short",
+            f"Type at least {MIN_SEARCH_LENGTH} letters.",
+            details=[{"field": "q", "message": "too short"}],
+        )
+    found = place_repository.with_name(
+        db, words=words, categories=CATEGORIES_BY_TYPE[place_type], limit=SEARCH_CANDIDATES
+    )
+    if lat is not None and lon is not None:
+        measured = [
+            (round(distance_km(lat, lon, float(p.latitude), float(p.longitude)), 2), p)
+            for p in found
+        ]
+        measured.sort(key=lambda m: m[0])
+    else:
+        measured = [(None, p) for p in found]  # by name, as the database sorted them
+    return FoundPlacesOut(
+        places=[
+            FoundPlaceOut(**_marker(p).model_dump(), distance_km=d) for d, p in measured[:limit]
         ]
     )
 

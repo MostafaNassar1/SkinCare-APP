@@ -176,3 +176,73 @@ def test_map_data_is_public_and_cacheable(client: TestClient, places):
 
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "public, max-age=3600"
+
+
+# ---------- Search by name (the map's "Search a place", Phase 5 Step 5) ----------
+
+
+def found(response) -> list[str]:
+    assert response.status_code == 200, response.text
+    return [p["name"] for p in response.json()["places"]]
+
+
+def test_search_by_part_of_the_name_any_case(client: TestClient, places):
+    assert found(client.get("/places/search", params={"q": "maz"})) == ["Mazen Pharmacy"]
+    assert found(client.get("/places/search", params={"q": "  PHARMACY   mazen "})) == [
+        "Mazen Pharmacy"
+    ]  # every word, in any order
+    assert found(client.get("/places/search", params={"q": "عيادة"})) == ["عيادة الدكتور"]
+    assert found(client.get("/places/search", params={"q": "mazen hospital"})) == []
+
+
+def test_search_follows_the_map_filter(client: TestClient, places):
+    clinic = {"q": "clinic"}
+    assert found(client.get("/places/search", params={**clinic, "type": "clinics"})) == [
+        "Care Clinic"
+    ]
+    assert found(client.get("/places/search", params={**clinic, "type": "pharmacies"})) == []
+
+
+def test_search_closest_to_the_map_centre_first(client: TestClient, places):
+    lat, lon = HAMRA
+    body = client.get(
+        "/places/search", params={"q": "ar", "lat": lat, "lon": lon}
+    ).json()  # Pharmacy (Beirut), Mazen Pharmacy (Beirut), Care Clinic (Tripoli)
+    distances = [p["distance_km"] for p in body["places"]]
+    assert distances == sorted(distances)
+    assert body["places"][-1]["name"] == "Care Clinic"  # ~70 km away: last
+    assert body["attribution"] == "© OpenStreetMap contributors"
+
+    by_name = client.get("/places/search", params={"q": "ar"}).json()["places"]
+    assert [p["name"] for p in by_name] == sorted(p["name"] for p in by_name)
+    assert {p["distance_km"] for p in by_name} == {None}
+
+
+def test_search_limit(client: TestClient, places):
+    assert len(found(client.get("/places/search", params={"q": "ar", "limit": 1}))) == 1
+    assert client.get("/places/search", params={"q": "ar", "limit": 21}).status_code == 422
+
+
+@pytest.mark.parametrize("q", ["a", "   ", " a "])
+def test_search_needs_two_letters(client: TestClient, places, q):
+    response = client.get("/places/search", params={"q": q})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "search_too_short"
+
+
+def test_search_characters_are_taken_literally(client: TestClient, places):
+    # in SQL LIKE, % and _ mean "anything": they must not match every place
+    assert found(client.get("/places/search", params={"q": "%%"})) == []
+    assert found(client.get("/places/search", params={"q": "__"})) == []
+
+
+def test_search_never_finds_closed_places(client: TestClient, db: Session, places):
+    places["node/1"].is_active = False
+    db.flush()
+    assert found(client.get("/places/search", params={"q": "mazen"})) == []
+
+
+def test_search_is_public_and_cacheable(client: TestClient, places):
+    response = client.get("/places/search", params={"q": "mazen"})  # no login
+    assert response.headers["Cache-Control"] == "public, max-age=3600"
+    assert client.get("/places/search").status_code == 422  # q is required

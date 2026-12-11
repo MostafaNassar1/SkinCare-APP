@@ -43,6 +43,15 @@ class NearbyPlacesOut(BaseModel):
     places: list[NearbyPlaceOut]  # closest first
 
 
+class FoundPlaceOut(PlaceMarkerOut):
+    distance_km: float | None  # from the given point (the map centre); None without one
+
+
+class FoundPlacesOut(BaseModel):
+    attribution: str = OSM_ATTRIBUTION
+    places: list[FoundPlaceOut]  # closest to the given point first, else by name
+
+
 class PlaceDetailOut(BaseModel):
     id: int
     name: str
