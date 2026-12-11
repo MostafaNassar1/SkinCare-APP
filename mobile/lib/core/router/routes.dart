@@ -60,6 +60,11 @@ abstract final class Routes {
   /// opened from the Calendar tab (31) with an EventArgs in `extra`.
   static const calendarEvent = '/calendar/event';
 
+  /// Places nearby as a list (screen 37, Phase 5 Step 5), full screen above the tabs: from the
+  /// map's "Show as list" (a NearbyArgs in `extra`) or a product's "Find nearby" (`?type=pharmacies`,
+  /// around the user's location).
+  static const mapNearby = '/map/nearby';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 

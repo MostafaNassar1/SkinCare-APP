@@ -14,6 +14,10 @@ import '../../features/calendar/screens/calendar_screen.dart';
 import '../../features/calendar/screens/event_screen.dart';
 import '../../features/dev/connection_screen.dart';
 import '../../features/dev/design_gallery_screen.dart';
+import '../../features/map/controllers/map_controllers.dart';
+import '../../features/map/data/places_repository.dart';
+import '../../features/map/screens/map_screen.dart';
+import '../../features/map/screens/nearby_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/onboarding/screens/onboarding_screens.dart';
 import '../../features/profile/controllers/profile_controllers.dart';
@@ -236,7 +240,35 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           tab(Routes.scan, 'Scan', Icons.photo_camera_rounded, 'Phase 6'),
-          tab(Routes.map, 'Map', Icons.location_on_rounded, 'Phase 5'),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.map,
+                builder: (context, state) => const MapScreen(),
+                routes: [
+                  GoRoute(
+                    // relative to /map; above the tabs, as in the deck
+                    path: Routes.mapNearby.substring(Routes.map.length + 1),
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => NearbyScreen(
+                      args: switch (state.extra) {
+                        final NearbyArgs args => args,
+                        // "Find nearby" on a product: around the user
+                        _ => NearbyArgs(
+                          filters: {
+                            PlaceFilter.values.asNameMap()[state
+                                    .uri
+                                    .queryParameters['type']] ??
+                                PlaceFilter.pharmacies,
+                          },
+                        ),
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(

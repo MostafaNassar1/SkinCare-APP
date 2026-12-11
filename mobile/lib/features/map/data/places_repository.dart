@@ -164,6 +164,32 @@ class NearbyPlaces {
   final String attribution;
 }
 
+/// A search result: a marker and, when the map centre was sent, its distance from there.
+class FoundPlace extends PlaceMarker {
+  const FoundPlace({
+    required super.id,
+    required super.name,
+    required super.category,
+    required super.latitude,
+    required super.longitude,
+    this.distanceKm,
+  });
+
+  factory FoundPlace.fromJson(Json json) {
+    final marker = PlaceMarker.fromJson(json);
+    return FoundPlace(
+      id: marker.id,
+      name: marker.name,
+      category: marker.category,
+      latitude: marker.latitude,
+      longitude: marker.longitude,
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
+    );
+  }
+
+  final double? distanceKm;
+}
+
 class PlaceDetail {
   const PlaceDetail({
     required this.id,
@@ -260,6 +286,29 @@ class PlacesRepository {
       },
     ),
     NearbyPlaces.fromJson,
+  );
+
+  /// Places whose name contains every word of [query] (2 letters at least), closest to
+  /// [centre] first.
+  Future<List<FoundPlace>> search(
+    String query, {
+    required Set<PlaceFilter> filters,
+    ({double latitude, double longitude})? centre,
+  }) async => _parse(
+    '/places/search',
+    await _api.getMap(
+      '/places/search',
+      query: {
+        'q': query,
+        'type': placeType(filters),
+        'lat': centre?.latitude.toStringAsFixed(5),
+        'lon': centre?.longitude.toStringAsFixed(5),
+      },
+    ),
+    (json) => [
+      for (final place in json['places'] as List)
+        FoundPlace.fromJson(place as Json),
+    ],
   );
 
   /// Everything known about a place; 404 `place_not_found` when it closed or disappeared.

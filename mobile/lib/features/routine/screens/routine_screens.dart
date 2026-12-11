@@ -526,6 +526,18 @@ class _ProductChoice extends StatelessWidget {
                           ),
                         ],
                       ),
+                      // screen 37: the closest pharmacies, around the user's location
+                      TextButton.icon(
+                        key: ValueKey('find-nearby-${product.id}'),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          alignment: Alignment.centerLeft,
+                        ),
+                        onPressed: () =>
+                            context.push('${Routes.mapNearby}?type=pharmacies'),
+                        icon: const Icon(Icons.near_me_outlined, size: 18),
+                        label: const Text('Find pharmacies nearby'),
+                      ),
                     ],
                   ),
                 ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/device/device_location.dart';
@@ -30,6 +32,7 @@ class MapState {
     this.me,
     this.locating = false,
     this.locationProblem,
+    this.selected,
   });
 
   /// Clinics, pharmacies or both (never none).
@@ -50,6 +53,9 @@ class MapState {
   final bool locating;
   final LocationProblem? locationProblem;
 
+  /// The place whose card is shown at the bottom (a tapped marker or search result).
+  final PlaceMarker? selected;
+
   /// The markers to draw: a filter turned off disappears at once, before the server answers.
   List<PlaceMarker> get visible => [
     for (final place in places)
@@ -69,6 +75,8 @@ class MapState {
     bool? locating,
     LocationProblem? locationProblem,
     bool clearLocationProblem = false,
+    PlaceMarker? selected,
+    bool clearSelected = false,
   }) => MapState(
     filters: filters ?? this.filters,
     area: area ?? this.area,
@@ -82,10 +90,11 @@ class MapState {
     locationProblem: clearLocationProblem
         ? null
         : (locationProblem ?? this.locationProblem),
+    selected: clearSelected ? null : (selected ?? this.selected),
   );
 }
 
-class MapController extends Notifier<MapState> {
+class PlacesMapController extends Notifier<MapState> {
   @override
   MapState build() =>
       const MapState(filters: {PlaceFilter.clinics, PlaceFilter.pharmacies});
@@ -164,11 +173,110 @@ class MapController extends Notifier<MapState> {
 
   void dismissLocationProblem() =>
       state = state.copyWith(clearLocationProblem: true);
+
+  /// Shows [place]'s card (a search result is added to the markers if it is not there yet).
+  void select(PlaceMarker place) {
+    final known = state.places.any((p) => p.id == place.id);
+    state = state.copyWith(
+      selected: place,
+      places: known ? null : [...state.places, place],
+    );
+  }
+
+  void clearSelection() => state = state.copyWith(clearSelected: true);
 }
 
-final mapProvider = NotifierProvider.autoDispose<MapController, MapState>(
-  MapController.new,
+final mapProvider = NotifierProvider.autoDispose<PlacesMapController, MapState>(
+  PlacesMapController.new,
 );
+
+// ---------------------------------------------------------------- search a place (screen 35)
+
+class PlaceSearchState {
+  const PlaceSearchState({
+    this.query = '',
+    this.results = const [],
+    this.loading = false,
+    this.failure,
+  });
+
+  final String query;
+  final List<FoundPlace> results;
+  final bool loading;
+  final ApiException? failure;
+
+  /// The server needs 2 letters (spaces do not count).
+  bool get longEnough =>
+      query.replaceAll(' ', '').length >= PlaceSearchController.minLetters;
+}
+
+class PlaceSearchController extends Notifier<PlaceSearchState> {
+  static const minLetters = 2;
+
+  /// The search starts when the user stops typing this long (one request, not one per letter).
+  static const wait = Duration(milliseconds: 350);
+
+  Timer? _timer;
+  int _searches = 0;
+
+  @override
+  PlaceSearchState build() {
+    ref.onDispose(() => _timer?.cancel());
+    return const PlaceSearchState();
+  }
+
+  /// The text in the search box changed.
+  void typed(
+    String text, {
+    required Set<PlaceFilter> filters,
+    Position? centre,
+  }) {
+    _timer?.cancel();
+    final query = text.trim();
+    _searches += 1; // an answer for older text is thrown away
+    final next = PlaceSearchState(query: query);
+    if (!next.longEnough) {
+      state = next;
+      return;
+    }
+    state = PlaceSearchState(
+      query: query,
+      results: state.results,
+      loading: true,
+    );
+    final search = _searches;
+    _timer = Timer(wait, () => _search(search, query, filters, centre));
+  }
+
+  Future<void> _search(
+    int search,
+    String query,
+    Set<PlaceFilter> filters,
+    Position? centre,
+  ) async {
+    try {
+      final results = await ref
+          .read(placesRepositoryProvider)
+          .search(query, filters: filters, centre: centre);
+      if (!ref.mounted || search != _searches) return;
+      state = PlaceSearchState(query: query, results: results);
+    } on ApiException catch (failure) {
+      if (!ref.mounted || search != _searches) return;
+      state = PlaceSearchState(query: query, failure: failure);
+    }
+  }
+
+  void clear() {
+    _timer?.cancel();
+    _searches += 1;
+    state = const PlaceSearchState();
+  }
+}
+
+final placeSearchProvider =
+    NotifierProvider.autoDispose<PlaceSearchController, PlaceSearchState>(
+      PlaceSearchController.new,
+    );
 
 // ---------------------------------------------------------------- closest first (screen 37)
 
