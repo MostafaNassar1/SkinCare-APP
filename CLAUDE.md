@@ -1096,3 +1096,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     screen and Back → inbox. Nothing to fix. Emulator note: a heads-up banner disappears after a few seconds: tap the
     notification in the shade (`adb shell cmd statusbar expand-notifications`); `am kill` does not end the app, use
     `run-as com.mostafanassar.skincare kill -9 <pid>`.
+    PR #40 squash-merged 2026-12-12, tag `phase5-step7`.
