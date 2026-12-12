@@ -5,14 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skincare/core/care_signal.dart';
+import 'package:skincare/core/device/device_location.dart';
 import 'package:skincare/core/router/app_router.dart';
 import 'package:skincare/core/router/routes.dart';
 import 'package:skincare/core/widgets/find_clinic_button.dart';
+import 'package:skincare/features/map/data/map_tiles.dart';
 import 'package:skincare/features/routine/controllers/routine_builder.dart';
 import 'package:skincare/features/routine/screens/routine_screens.dart';
 import 'package:skincare/features/safety/screens/safety_screens.dart';
 
 import '../../support/fake_backend.dart';
+import '../../support/fake_device.dart';
+import '../../support/fake_map.dart';
 import '../../support/routine_answers.dart';
 import '../../support/safety_answers.dart';
 import '../../support/today_answers.dart';
@@ -27,7 +31,20 @@ Future<FakeBackend> openAlerts(
 }) => openToday(
   tester,
   routine: todayJson(),
+  // "Find a clinic near me" ends on the map: blank tiles, a pretend location, no places
+  overrides: [
+    mapTilesProvider.overrideWithValue(BlankTiles()),
+    deviceLocationProvider.overrideWithValue(FakeLocation()),
+  ],
   before: (backend) {
+    backend.on(
+      'GET /places',
+      const FakeAnswer(200, {
+        'attribution': '© OpenStreetMap contributors',
+        'truncated': false,
+        'places': [],
+      }),
+    );
     backend.answers['GET /me/referral'] = [
       FakeAnswer(200, referral ?? noReferralJson()),
     ];
