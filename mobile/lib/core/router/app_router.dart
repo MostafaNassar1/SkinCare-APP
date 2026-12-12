@@ -261,6 +261,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                                     .queryParameters['type']] ??
                                 PlaceFilter.pharmacies,
                           },
+                          product: state.uri.queryParameters['product'],
                         ),
                       },
                     ),

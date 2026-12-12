@@ -413,7 +413,19 @@ void main() {
       expect(query['type'], 'pharmacies');
       expect(double.parse(query['lat'] as String), closeTo(33.8938, 0.001));
       expect(app.location.asks, 0, reason: 'the map centre, not the GPS');
-      expect(find.textContaining('420 m'), findsOneWidget);
+      // the deck's rows: open status (Friday 10:00), distance on the right
+      expect(find.text('Open until 22:00'), findsOneWidget);
+      expect(find.text('Hours not listed'), findsOneWidget);
+      expect(find.text('420 m'), findsOneWidget);
+      expect(
+        tester.getCenter(key('distance-1')).dx,
+        greaterThan(tester.getCenter(find.text('Open until 22:00')).dx),
+      );
+      expect(
+        find.bySemanticsLabel('Pharmacie Mazen, Open until 22:00, 420 m'),
+        findsOneWidget,
+      );
+      expect(key('product-note'), findsNothing, reason: 'not from a product');
 
       await tester.tap(key('nearby-3'));
       await tester.pumpAndSettle();
@@ -428,6 +440,8 @@ void main() {
       await tap(tester, 'Build my routine');
       // on the chosen product only (the Top pick, chosen at first)
       expect(find.text('Find pharmacies nearby'), findsOneWidget);
+      await tap(tester, 'Gentle Gel'); // the link moves to the product chosen
+      expect(find.text('Find pharmacies nearby'), findsOneWidget);
       final button = find.text('Find pharmacies nearby');
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
@@ -438,6 +452,41 @@ void main() {
       expect(app.location.asks, 1);
       expect(app.asked('GET /places/nearby').single['type'], 'pharmacies');
       expect(find.text('Pharmacie Hamra'), findsOneWidget);
+      // screen 37's note names the chosen product
+      expect(
+        find.descendant(
+          of: key('product-note'),
+          matching: find.textContaining(
+            "is available in pharmacies. Call ahead to check it's in stock.",
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Gentle Gel is available'), findsOneWidget);
+    });
+
+    testWidgets('a list of both kinds names each kind', (tester) async {
+      final app = await openApp(tester);
+      app.backend.answers['GET /places/nearby'] = [
+        FakeAnswer(
+          200,
+          nearbyJson([
+            {
+              ...markerJson(
+                id: 2,
+                name: 'Clemenceau Medical Center',
+                category: 'hospital',
+              ),
+              'distance_km': 0.5,
+              'opening_hours': '24/7',
+            },
+          ]),
+        ),
+      ];
+      await tester.tap(key('show-list'));
+      await tester.pumpAndSettle();
+      expect(find.text('Places in this area'), findsOneWidget);
+      expect(find.text('Hospital · Open 24 hours'), findsOneWidget);
     });
   });
 

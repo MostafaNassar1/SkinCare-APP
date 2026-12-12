@@ -293,10 +293,14 @@ final placeSearchProvider =
 /// What a nearby list shows: [filters] around [centre], or around the phone when null
 /// ("Pharmacies near you"; the map's "Show as list" passes the map's centre).
 class NearbyArgs {
-  const NearbyArgs({required this.filters, this.centre});
+  const NearbyArgs({required this.filters, this.centre, this.product});
 
   final Set<PlaceFilter> filters;
   final Position? centre;
+
+  /// The product name when opened from its "Find pharmacies nearby" (screen 37's note); it does
+  /// not change which places are asked, so it is not part of the equality.
+  final String? product;
 
   @override
   bool operator ==(Object other) =>

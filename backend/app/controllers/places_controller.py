@@ -91,7 +91,12 @@ def nearby_places(
     closest = sorted((m for m in measured if m[0] <= radius_km), key=lambda m: m[0])[:limit]
     return NearbyPlacesOut(
         places=[
-            NearbyPlaceOut(**_marker(p).model_dump(), distance_km=round(d, 2)) for d, p in closest
+            NearbyPlaceOut(
+                **_marker(p).model_dump(),
+                distance_km=round(d, 2),
+                opening_hours=p.opening_hours,
+            )
+            for d, p in closest
         ]
     )
 

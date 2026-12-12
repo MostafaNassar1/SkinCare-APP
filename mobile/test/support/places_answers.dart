@@ -42,10 +42,15 @@ Map<String, Object?> nearbyJson([List<Map<String, Object?>>? places]) => {
   'places':
       places ??
       [
-        {...markerJson(), 'distance_km': 0.42},
+        {
+          ...markerJson(),
+          'distance_km': 0.42,
+          'opening_hours': 'Mo-Sa 08:00-22:00; Su off',
+        },
         {
           ...markerJson(id: 3, name: 'Pharmacie Hamra', latitude: 33.8990),
           'distance_km': 1.27,
+          'opening_hours': null,
         },
       ],
 };
