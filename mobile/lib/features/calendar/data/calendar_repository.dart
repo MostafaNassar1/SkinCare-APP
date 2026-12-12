@@ -6,6 +6,9 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 
+// withOffset moved to core (appointments use it too); exported so callers keep working
+export '../../../core/format/date_text.dart' show withOffset;
+
 /// The calendar (screens 31-32, deck v2): each day's routine, appointments and personal events.
 ///
 /// Times: the server sends every time in the user's time zone ("2026-12-03T16:00:00+02:00"), and
@@ -183,25 +186,6 @@ DateTime wallClock(String text) {
   if (match == null) throw FormatException('Not a date and time', text);
   int part(int i) => int.parse(match.group(i)!);
   return DateTime(part(1), part(2), part(3), part(4), part(5));
-}
-
-/// A wall-clock time on the phone with the phone's offset ON THAT DATE (summer time included):
-/// "2026-12-03T09:00:00+02:00".
-String withOffset(DateTime time) {
-  final local = DateTime(
-    time.year,
-    time.month,
-    time.day,
-    time.hour,
-    time.minute,
-  );
-  final offset = local.timeZoneOffset;
-  final sign = offset.isNegative ? '-' : '+';
-  final minutes = offset.inMinutes.abs();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-${two(local.day)}'
-      'T${two(local.hour)}:${two(local.minute)}:00'
-      '$sign${two(minutes ~/ 60)}:${two(minutes % 60)}';
 }
 
 class CalendarRepository {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/appointments_signal.dart';
 import '../../../core/care_signal.dart';
 import '../../../core/device/file_sharer.dart';
 import '../../../core/format/date_text.dart';
@@ -115,6 +116,8 @@ class CalendarController extends Notifier<CalendarState> {
   CalendarState build() {
     // a saved routine (or a paused / resumed step) changes the planned days
     ref.listen(careChangedSignalProvider, (_, _) => refresh());
+    // the appointments are shown on their days
+    ref.listen(appointmentsChangedSignalProvider, (_, _) => refresh());
     final today = dateOnly(ref.read(clockProvider)());
     Future.microtask(_load);
     return CalendarState(
