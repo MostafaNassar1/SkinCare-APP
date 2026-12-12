@@ -108,6 +108,10 @@ void _offSnack(BuildContext context, PushPermissionController permission) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: const Text('Notifications are off for SkinCare on this phone.'),
+      // closes by itself (an action would keep it until tapped); the Reminders screen has the
+      // same way to the settings
+      persist: false,
+      duration: const Duration(seconds: 6),
       action: SnackBarAction(
         label: 'Settings',
         onPressed: permission.openSettings,

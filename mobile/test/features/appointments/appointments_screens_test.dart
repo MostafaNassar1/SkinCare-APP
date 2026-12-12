@@ -616,6 +616,10 @@ void main() {
         findsOneWidget,
         reason: 'the list is one tap away',
       );
+      // real run 8.2: it stayed until tapped and followed the user to other tabs
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.text('View'), findsNothing, reason: 'it closes by itself');
     });
   });
 
