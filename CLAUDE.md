@@ -1077,3 +1077,22 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     StadiumBorder); screen 38 title in Lora; "Did you go?" buttons side by side, the menu beside the place on cards
     without a Call row. Noted: in landscape at 200 % screen 34's scrolling window is small (it scrolls). 55
     appointment tests, 532 Flutter tests (8 + 10 + 4 deliberate breaks caught). Push taps → the matching screen = Step 7.
+    PR #39 squash-merged 2026-12-12, tag `phase5-step6`.
+  - Step 7 (a tapped push / inbox row opens its screen, branch `mostafa/feature/phase5-step7-push-taps`). Decisions
+    (2026-12-12): an appointment reminder opens THAT appointment; an old forecast opens today's forecast screen (old ones
+    are not kept, the student's choice). 7.1 backend (no migration): appointment reminders save `details.appointment_id`;
+    `NotificationOut.appointment_id` (a whole number from details, else null) and the FCM data carries it as a string
+    (`notification_service.push_data`). 1,238 backend tests. 7.2 app: `core/push/notification_route.dart`
+    (`notificationTarget(type, appointmentId:)`: reminder → the Today TAB (`go`), weather_alert → /forecast,
+    achievement → /streak, appointment_update → /appointments/view?id= (the list without an id), unknown kind → stays
+    in the inbox), used by a tapped push (app.dart `_openOnTabs`, still waits until the router has settled) and a
+    tapped inbox row (screens open above the inbox, Back comes back to it; the row is marked read as before).
+    `PushMessage` / `AppNotification` read `appointment_id`. Tests count offstage pages too (a duplicate pushed under
+    the visible one was not seen at first). 537 Flutter tests (11 deliberate breaks caught).
+    7.3 real run (2026-12-12, temporary copy `skincare_app_run7`, REAL FCM, reminders by `run_scheduler_once --now`,
+    dropped, 0 server errors): appointment reminder with the app open → that appointment; evening reminder with the app
+    in the background → Today; forecast with the process ended → forecast (real Open-Meteo), Back → Today; a badge sent
+    through `notify` + `push_all` (the real path needs 3 complete days) → Streak and badges; every inbox row → its
+    screen and Back → inbox. Nothing to fix. Emulator note: a heads-up banner disappears after a few seconds: tap the
+    notification in the shade (`adb shell cmd statusbar expand-notifications`); `am kill` does not end the app, use
+    `run-as com.mostafanassar.skincare kill -9 <pid>`.

@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/auth/profile_gate.dart';
 import 'package:skincare/core/auth/session_manager.dart';
 import 'package:skincare/core/push/push_channels.dart';
+import 'package:skincare/core/push/notification_route.dart';
 import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/core/push/push_permission.dart';
 import 'package:skincare/core/push/push_registrar.dart';
 import 'package:skincare/core/push/push_taps.dart';
 import 'package:skincare/core/router/app_router.dart';
+import 'package:skincare/core/router/routes.dart';
 
 import '../features/auth/auth_test_support.dart';
 import '../features/onboarding/onboarding_test.dart' show settle;
@@ -237,6 +239,53 @@ void main() {
       PushMessage.fromData({'notification_id': 'x'}),
       const PushMessage(type: ''),
     );
+    expect(
+      PushMessage.fromData({
+        'type': 'appointment_update',
+        'notification_id': '9',
+        'appointment_id': '5',
+      }),
+      const PushMessage(
+        type: 'appointment_update',
+        notificationId: 9,
+        appointmentId: 5,
+      ),
+    );
+    expect(
+      PushMessage.fromData({
+        'type': 'appointment_update',
+        'appointment_id': 'five',
+      }).appointmentId,
+      isNull,
+    );
+  });
+
+  test('each kind of notification opens its own screen', () {
+    expect(
+      notificationTarget('reminder'),
+      const NotificationTarget(Routes.today, tab: true),
+    );
+    expect(
+      notificationTarget('weather_alert'),
+      const NotificationTarget(Routes.forecast),
+    );
+    expect(
+      notificationTarget('achievement'),
+      const NotificationTarget(Routes.streak),
+    );
+    expect(
+      notificationTarget('appointment_update', appointmentId: 5),
+      const NotificationTarget('/appointments/view?id=5'),
+    );
+    // an older reminder without its appointment: the list
+    expect(
+      notificationTarget('appointment_update'),
+      const NotificationTarget(Routes.appointments),
+    );
+    // a kind this version does not know stays in the inbox
+    expect(notificationTarget('news').isInbox, isTrue);
+    expect(notificationTarget('').isInbox, isTrue);
+    expect(notificationTarget('reminder').isInbox, isFalse);
   });
 
   test('categories match the server\'s (backend push_service.CHANNELS)', () {

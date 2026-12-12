@@ -28,6 +28,13 @@ class Notification(Base):
     # what a screen needs besides the text, e.g. the forecast's weather numbers (migration 0021)
     details: Mapped[dict[str, Any] | None]
 
+    @property
+    def appointment_id(self) -> int | None:
+        """The appointment an appointment reminder is about, so a tap opens it (Phase 5 Step 7);
+        None for every other notification and for reminders saved before it was stored."""
+        value = (self.details or {}).get("appointment_id")
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
 
 class UserDevice(Base):
     """Firebase Cloud Messaging token (one user can have several devices)."""

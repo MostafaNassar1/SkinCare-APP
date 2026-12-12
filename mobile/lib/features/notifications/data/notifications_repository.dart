@@ -13,6 +13,7 @@ class AppNotification {
     required this.message,
     required this.isRead,
     required this.sentAt,
+    this.appointmentId,
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
@@ -28,6 +29,10 @@ class AppNotification {
       message: json['message'] as String,
       isRead: json['is_read'] == true,
       sentAt: sentAt.toLocal(),
+      appointmentId: switch (json['appointment_id']) {
+        final int id => id,
+        _ => null,
+      },
     );
   }
 
@@ -38,6 +43,9 @@ class AppNotification {
   final bool isRead;
   final DateTime sentAt;
 
+  /// An appointment reminder: the appointment a tap opens (Phase 5 Step 7).
+  final int? appointmentId;
+
   AppNotification read() => AppNotification(
     id: id,
     type: type,
@@ -45,6 +53,7 @@ class AppNotification {
     message: message,
     isRead: true,
     sentAt: sentAt,
+    appointmentId: appointmentId,
   );
 }
 

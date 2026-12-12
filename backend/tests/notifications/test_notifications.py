@@ -105,7 +105,33 @@ def test_inbox_newest_first_with_unread_count(client, db, user_headers, app_user
     assert [n["message"] for n in body["notifications"]] == ["message 2", "message 1", "message 0"]
     assert body["unread_count"] == 3
     assert body["next_before_id"] is None
-    assert set(body["notifications"][0]) == {"id", "type", "title", "message", "is_read", "sent_at"}
+    assert set(body["notifications"][0]) == {
+        "id",
+        "type",
+        "title",
+        "message",
+        "is_read",
+        "sent_at",
+        "appointment_id",
+    }
+    assert body["notifications"][0]["appointment_id"] is None
+
+
+def test_an_appointment_reminder_names_its_appointment(client, db, user_headers, app_user):
+    notify(db, app_user, type="appointment_update", details={"appointment_id": 42})
+    # saved before Phase 5 Step 7 (no details), and details of another kind
+    notify(db, app_user, type="appointment_update")
+    notify(db, app_user, type="weather_alert", details={"headline": "Hot"})
+
+    body = inbox(client, user_headers)
+
+    assert [n["appointment_id"] for n in body["notifications"]] == [None, None, 42]
+
+
+@pytest.mark.parametrize("value", ["42", 4.2, True, None, [42]])
+def test_only_a_whole_number_is_an_appointment(db, app_user, value):
+    notification = notify(db, app_user, type="appointment_update", details={"appointment_id": value})
+    assert notification.appointment_id is None
 
 
 def test_inbox_pages(client, db, user_headers, app_user):

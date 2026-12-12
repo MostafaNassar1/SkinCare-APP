@@ -63,6 +63,14 @@ class PushJob:
     push: Push
 
 
+def push_data(notification: Notification) -> dict[str, str]:
+    """What the app reads when the push is tapped (FCM data values must be strings)."""
+    data = {"notification_id": str(notification.id), "type": notification.type}
+    if notification.appointment_id is not None:
+        data["appointment_id"] = str(notification.appointment_id)
+    return data
+
+
 def prepare(db: Session, notifications: list[Notification]) -> list[PushJob]:
     """Everything a push needs, read while the session is open (plain values only)."""
     jobs = []
@@ -75,7 +83,7 @@ def prepare(db: Session, notifications: list[Notification]) -> list[PushJob]:
                     Push(
                         title=notification.title or DEFAULT_TITLES[notification.type],
                         body=notification.message,
-                        data={"notification_id": str(notification.id), "type": notification.type},
+                        data=push_data(notification),
                     ),
                 )
             )

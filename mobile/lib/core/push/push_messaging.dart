@@ -15,24 +15,33 @@ import 'push_channels.dart';
 /// A notification the user tapped (or one that arrived while the app was open), with the data
 /// the server put in it: the inbox id and the type.
 class PushMessage {
-  const PushMessage({required this.type, this.notificationId});
+  const PushMessage({
+    required this.type,
+    this.notificationId,
+    this.appointmentId,
+  });
 
   factory PushMessage.fromData(Map<String, dynamic> data) => PushMessage(
     type: data['type']?.toString() ?? '',
     notificationId: int.tryParse(data['notification_id']?.toString() ?? ''),
+    appointmentId: int.tryParse(data['appointment_id']?.toString() ?? ''),
   );
 
   final String type;
   final int? notificationId;
 
+  /// An appointment reminder: the appointment a tap opens (Phase 5 Step 7).
+  final int? appointmentId;
+
   @override
   bool operator ==(Object other) =>
       other is PushMessage &&
       other.type == type &&
-      other.notificationId == notificationId;
+      other.notificationId == notificationId &&
+      other.appointmentId == appointmentId;
 
   @override
-  int get hashCode => Object.hash(type, notificationId);
+  int get hashCode => Object.hash(type, notificationId, appointmentId);
 }
 
 /// What the app needs from Firebase Cloud Messaging and Android's notifications. Tests use

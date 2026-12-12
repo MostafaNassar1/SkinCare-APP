@@ -284,6 +284,26 @@ def test_every_phone_gets_the_saved_notification(db, app_user, fake_fcm: FakeFcm
     assert push.body == "Evening routine"
 
 
+def test_an_appointment_reminder_carries_its_appointment(db, app_user, fake_fcm: FakeFcm):
+    add_phones(db, app_user, PHONE_1)
+    notification = notification_service.notify(
+        db,
+        user_id=app_user.id,
+        type="appointment_update",
+        message="At Test Hospital, today at 4:00 PM.",
+        details={"appointment_id": 42},
+    )
+
+    notification_service.push_all(db, [notification])
+
+    [(_, push)] = fake_fcm.sent
+    assert push.data == {
+        "notification_id": str(notification.id),
+        "type": "appointment_update",
+        "appointment_id": "42",  # FCM data values are strings
+    }
+
+
 def test_a_gone_phone_is_deleted_and_the_others_kept(db, app_user, fake_fcm: FakeFcm):
     add_phones(db, app_user, PHONE_1, PHONE_2)
     fake_fcm.dead.add(PHONE_1)
