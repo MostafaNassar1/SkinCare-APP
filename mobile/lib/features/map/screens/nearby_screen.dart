@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/message_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../controllers/map_controllers.dart';
+import '../data/place_text.dart';
 import '../data/places_repository.dart';
 import 'map_widgets.dart';
 import 'place_sheet.dart';
@@ -92,11 +95,26 @@ class NearbyScreen extends ConsumerWidget {
       );
     } else {
       final widened = state.radiusKm == NearbyController.widestRadiusKm;
+      final now = ref.read(clockProvider)();
+      final mixed = placeType(args.filters) == 'all';
       body = RefreshIndicator(
         onRefresh: controller.load,
         child: ListView(
           padding: const EdgeInsets.only(bottom: 16),
           children: [
+            if (args.product case final String product
+                when product.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: MessageCard(
+                  key: const ValueKey('product-note'),
+                  kind: MessageKind.info,
+                  icon: Icons.storefront_outlined,
+                  message:
+                      '${product.trim()} is available in pharmacies. '
+                      "Call ahead to check it's in stock.",
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Text(
@@ -115,10 +133,13 @@ class NearbyScreen extends ConsumerWidget {
                 children: [
                   for (final (index, place) in state.places.indexed) ...[
                     if (index > 0) const Divider(height: 1),
-                    PlaceRow(
+                    NearbyRow(
                       key: ValueKey('nearby-${place.id}'),
                       place: place,
-                      distanceKm: place.distanceKm,
+                      status: place.openingHours == null
+                          ? null
+                          : openStatus(place.openingHours!, now),
+                      showKind: mixed,
                       onTap: () => showPlaceSheet(
                         context,
                         place: place,

@@ -130,6 +130,7 @@ class NearbyPlace extends PlaceMarker {
     required super.latitude,
     required super.longitude,
     required this.distanceKm,
+    this.openingHours,
   });
 
   factory NearbyPlace.fromJson(Json json) {
@@ -141,11 +142,18 @@ class NearbyPlace extends PlaceMarker {
       latitude: marker.latitude,
       longitude: marker.longitude,
       distanceKm: (json['distance_km'] as num).toDouble(),
+      openingHours: switch ((json['opening_hours'] as String?)?.trim()) {
+        final String hours when hours.isNotEmpty => hours,
+        _ => null,
+      },
     );
   }
 
   /// In a straight line (the server measures it; the road is longer).
   final double distanceKm;
+
+  /// OpenStreetMap's opening_hours text (null = not listed), for "Open until 23:00".
+  final String? openingHours;
 }
 
 class NearbyPlaces {

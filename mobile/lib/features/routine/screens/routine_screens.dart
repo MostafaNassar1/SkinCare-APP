@@ -538,7 +538,13 @@ class _ProductChoice extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                           ),
                           onPressed: () => context.push(
-                            '${Routes.mapNearby}?type=pharmacies',
+                            Uri(
+                              path: Routes.mapNearby,
+                              queryParameters: {
+                                'type': 'pharmacies',
+                                'product': product.name,
+                              },
+                            ).toString(),
                           ),
                           icon: const Icon(Icons.near_me_outlined, size: 18),
                           label: const Text('Find pharmacies nearby'),

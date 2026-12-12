@@ -36,6 +36,8 @@ class PlacesInAreaOut(BaseModel):
 
 class NearbyPlaceOut(PlaceMarkerOut):
     distance_km: float  # straight-line distance from the given point
+    # OpenStreetMap's opening_hours text, so the list can say "Open until 23:00" (screen 37)
+    opening_hours: str | None
 
 
 class NearbyPlacesOut(BaseModel):
