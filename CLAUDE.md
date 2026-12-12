@@ -1039,3 +1039,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     on the real phone in Phase 6); flutter_map prints its OSM tile-policy warning (light use only: limitation, CLAUDE.md
     Step 10). 476 Flutter tests (10 + 4 deliberate breaks caught).
     PR #37 squash-merged 2026-12-12, tag `phase5-step5`. Daily summary Day 22 (11 December 2026) written.
+  - Bug `mostafa/bug/phase5-step5-nearby-details` (2026-12-12, missed design of screen 37): `GET /places/nearby` places +
+    `opening_hours`; the list rows (`NearbyRow` in map_widgets) = name, open status ("Open until 23:00" green / "Hours
+    not listed" / "See opening hours" when the rules are not read), distance on the right, the kind only in a mixed
+    list, one sentence for screen readers; from a product, `/map/nearby?type=pharmacies&product=<name>` → note
+    "<product> is available in pharmacies. Call ahead to check it's in stock." (`NearbyArgs.product`, not part of the
+    equality). Real run: most Beirut pharmacies have no hours in OSM (said honestly). Emulator note: after a restart
+    `adb emu geo fix` was ignored (GPS stayed at Google HQ, California): use the map's "Show as list" instead.
+    PR #38 squash-merged 2026-12-12. 1,231 backend + 477 Flutter tests.
