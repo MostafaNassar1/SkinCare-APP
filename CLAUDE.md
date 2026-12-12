@@ -1038,3 +1038,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     the map (the bottom box scrolls); the first opening took ~10 s on the emulator's debug build (server 30 ms: re-check
     on the real phone in Phase 6); flutter_map prints its OSM tile-policy warning (light use only: limitation, CLAUDE.md
     Step 10). 476 Flutter tests (10 + 4 deliberate breaks caught).
+    PR #37 squash-merged 2026-12-12, tag `phase5-step5`. Daily summary Day 22 (11 December 2026) written.
