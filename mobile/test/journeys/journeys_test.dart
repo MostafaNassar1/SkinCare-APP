@@ -352,7 +352,7 @@ void main() {
   );
 
   testWidgets(
-    '7. a tapped reminder: it starts the closed app, opens the inbox read, Back goes to Today',
+    '7. a tapped reminder: it starts the closed app on Today, read, no number on the bell',
     (tester) async {
       final server = PretendServer();
       existingAccount(server, 'rami@example.com');
@@ -365,19 +365,15 @@ void main() {
       phone.push.launchTap = phone.delivered.last; // tapped in the tray
       await startApp(tester, server, phone);
 
-      expect(find.byType(NotificationsScreen), findsOneWidget);
-      expect(
-        find.text('Time for your evening routine: Cleanse → Moisturize.'),
-        findsOneWidget,
-      );
+      // a routine reminder opens Today, where the steps are ticked (Phase 5 Step 7)
+      expect(find.byType(NotificationsScreen), findsNothing);
+      expectToday();
+      // the tabs themselves, not a second copy pushed over them (Back would show the first)
+      expect(find.byType(TodayTab, skipOffstage: false), findsOneWidget);
       expect(
         server.account('rami@example.com').inbox.single['is_read'],
         isTrue,
       );
-
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-      expectToday();
       expect(find.byType(SplashScreen), findsNothing);
       expect(
         find.byTooltip('Notifications'),

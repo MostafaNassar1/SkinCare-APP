@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/auth/session_manager.dart';
 import 'core/providers.dart';
+import 'core/push/notification_route.dart';
 import 'core/push/push_messaging.dart';
 import 'core/push/push_permission.dart';
 import 'core/push/push_registrar.dart';
@@ -77,21 +78,24 @@ class _SkinCareAppState extends ConsumerState<SkinCareApp> {
     ref.read(pushArrivalsProvider.notifier).arrived();
   }
 
-  /// A tapped push: seen, so read; the inbox opens on top of where the user was. (Phase 5 opens
-  /// the matching screen: routine, forecast, badge or appointment.)
+  /// A tapped push: seen, so read; its screen opens (Phase 5 Step 7, [notificationTarget]): Today
+  /// for a routine reminder, the forecast, the badges, the appointment; the inbox for a kind the
+  /// app does not know.
   void _openPush(PushMessage message) {
     final id = message.notificationId;
     if (id != null) {
       unawaited(ref.read(unreadCountProvider.notifier).markPushRead(id));
     }
-    _pushOnTabs(Routes.notifications);
+    _openOnTabs(
+      notificationTarget(message.type, appointmentId: message.appointmentId),
+    );
   }
 
-  /// Opens [path] above the tabs. A tap that STARTED the app arrives while the splash screen is
+  /// Opens [target]: a page above the tabs, or the tab itself (Today). A tap that STARTED the app arrives while the splash screen is
   /// still shown (the router moves to Today just after); opened there, Back would return to the
   /// splash and stay (a pop is never redirected; found in the real run of Step 8.4). So it waits
   /// until the router has left the pages a ready user never stays on.
-  void _pushOnTabs(String path) {
+  void _openOnTabs(NotificationTarget target) {
     final router = ref.read(routerProvider);
     final gate = ref.read(profileGateProvider);
     bool settled() =>
@@ -101,14 +105,17 @@ class _SkinCareAppState extends ConsumerState<SkinCareApp> {
           gate.state,
         ) ==
         null;
+    void open() => target.tab
+        ? router.go(target.path)
+        : unawaited(router.push(target.path));
     if (settled()) {
-      router.push(path);
+      open();
       return;
     }
     void moved() {
       if (!settled()) return;
       router.routerDelegate.removeListener(moved);
-      router.push(path);
+      open();
     }
 
     router.routerDelegate.addListener(moved);

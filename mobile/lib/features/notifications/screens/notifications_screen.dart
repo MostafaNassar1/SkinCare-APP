@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/push/notification_route.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/icon_circle.dart';
 import '../../../core/widgets/state_views.dart';
@@ -13,6 +17,26 @@ import '../data/notifications_repository.dart';
 /// (the student chose teal mist on 2026-12-06: the first light grey was hardly visible).
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
+
+  /// A tapped row: read, and its screen opens above the inbox (Back comes back here), or the
+  /// Today tab for a routine reminder; a kind the app does not know stays here.
+  static void _open(
+    BuildContext context,
+    InboxController inbox,
+    AppNotification notification,
+  ) {
+    unawaited(inbox.open(notification));
+    final target = notificationTarget(
+      notification.type,
+      appointmentId: notification.appointmentId,
+    );
+    if (target.isInbox) return;
+    if (target.tab) {
+      context.go(target.path);
+    } else {
+      unawaited(context.push(target.path));
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -97,7 +121,7 @@ class NotificationsScreen extends ConsumerWidget {
                     _NotificationRow(
                       notification: n,
                       when: sentLabel(n.sentAt, now),
-                      onTap: () => inbox.open(n),
+                      onTap: () => _open(context, inbox, n),
                     ),
                   ],
                 ],

@@ -8,14 +8,18 @@ import 'package:skincare/core/push/push_messaging.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/notifications/controllers/notifications_controllers.dart';
 import 'package:skincare/features/notifications/data/notifications_repository.dart';
+import 'package:skincare/features/appointments/screens/appointments_screen.dart';
 import 'package:skincare/features/notifications/screens/notifications_screen.dart';
 import 'package:skincare/features/shell/today_tab.dart';
 import 'package:skincare/features/start/start_screens.dart';
+import 'package:skincare/features/today/screens/today_more_screens.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_google.dart';
 import '../../support/fake_push.dart';
+import '../../support/appointments_answers.dart';
 import '../../support/profile_answers.dart';
+import '../../support/today_answers.dart';
 
 /// Saturday 6 December 2026, 12:00 on the phone.
 final now = DateTime(2026, 12, 6, 12);
@@ -79,6 +83,15 @@ Future<App> openToday(
       const FakeAnswer(200, {'unread_count': 0}),
     );
   serveProfileTab(backend);
+  // the screens a tapped notification opens (Phase 5 Step 7)
+  backend
+    ..on('GET /me/streak', FakeAnswer(200, streakJson()))
+    ..on(
+      'GET /me/achievements',
+      FakeAnswer(200, [myAchievementJson(1, '3-Day Streak', criteriaValue: 3)]),
+    )
+    ..on('GET /me/skin-forecast', FakeAnswer(200, forecastJson()))
+    ..on('GET /me/appointments/5', FakeAnswer(200, appointmentJson(id: 5)));
   final answer = inbox ?? page([]);
   backend.serve(
     'GET /me/notifications',
@@ -132,6 +145,21 @@ void main() {
       expect(title('New badge'), 'New badge');
       expect(title('3-Day Streak'), '3-Day Streak');
       expect(title(null), '');
+    });
+
+    test('an appointment reminder keeps its appointment; others have none', () {
+      final reminder = AppNotification.fromJson({
+        ...note(9, type: 'appointment_update'),
+        'appointment_id': 5,
+      });
+      expect(reminder.appointmentId, 5);
+      expect(reminder.read().appointmentId, 5);
+      expect(AppNotification.fromJson(note(1)).appointmentId, isNull);
+      expect(
+        AppNotification.fromJson({...note(2), 'appointment_id': '5'})
+            .appointmentId,
+        isNull,
+      );
     });
 
     test('a wrong answer is refused, not shown half', () {
@@ -190,7 +218,9 @@ void main() {
       expect(find.text('Mark all read'), findsOneWidget);
     });
 
-    testWidgets('tapping an unread message marks it read', (tester) async {
+    testWidgets('a tapped row: read, and its screen opens; Back = the inbox', (
+      tester,
+    ) async {
       final app = await openToday(tester, inbox: three);
       app.backend.on(
         'POST /me/notifications/2/read',
@@ -202,13 +232,74 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.count('POST /me/notifications/2/read'), 1);
+      expect(find.byType(StreakBadgesScreen), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^Unread')), findsOneWidget);
 
-      await tester.tap(find.text('Reminder')); // already read: nothing sent
+      // a routine reminder (already read: nothing sent) goes to the Today tab
+      await tester.tap(find.text('Reminder'));
       await tester.pumpAndSettle();
       expect(
         app.backend.seen.where((r) => r.path.endsWith('/read')),
         hasLength(1),
+      );
+      expect(find.byType(NotificationsScreen), findsNothing);
+      expect(find.byType(TodayTab), findsOneWidget);
+    });
+
+    testWidgets('an appointment reminder row opens that appointment', (
+      tester,
+    ) async {
+      final app = await openToday(
+        tester,
+        inbox: page([
+          {
+            ...note(
+              9,
+              type: 'appointment_update',
+              title: 'Appointment tomorrow',
+            ),
+            'appointment_id': 5,
+          },
+        ]),
+      );
+      app.backend.on(
+        'POST /me/notifications/9/read',
+        const FakeAnswer(200, {'unread_count': 0}),
+      );
+      await openInbox(tester);
+      await tester.tap(find.text('Appointment tomorrow'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppointmentScreen), findsOneWidget);
+      expect(app.count('GET /me/appointments/5'), 1);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+    });
+
+    testWidgets('a kind the app does not know stays in the inbox', (
+      tester,
+    ) async {
+      final app = await openToday(
+        tester,
+        inbox: page([note(8, type: 'news', title: 'News')]),
+      );
+      app.backend.on(
+        'POST /me/notifications/8/read',
+        const FakeAnswer(200, {'unread_count': 0}),
+      );
+      await openInbox(tester);
+      await tester.tap(find.text('News'));
+      await tester.pumpAndSettle();
+      expect(app.count('POST /me/notifications/8/read'), 1);
+      // not a second inbox opened over the first
+      expect(
+        find.byType(NotificationsScreen, skipOffstage: false),
+        findsOneWidget,
       );
     });
 
@@ -279,7 +370,7 @@ void main() {
     });
 
     testWidgets(
-      'a push tapped while the app is open: read, and the inbox opens',
+      'a forecast push tapped while the app is open: read, the forecast opens',
       (tester) async {
         final app = await openToday(tester, inbox: three);
         app.backend.on(
@@ -292,19 +383,46 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(NotificationsScreen), findsOneWidget);
+        expect(find.byType(ForecastScreen), findsOneWidget);
         expect(app.count('POST /me/notifications/3/read'), 1);
       },
     );
 
+    testWidgets('an appointment reminder opens that appointment', (
+      tester,
+    ) async {
+      final app = await openToday(tester, inbox: three);
+      app.backend.on(
+        'POST /me/notifications/9/read',
+        const FakeAnswer(200, {'unread_count': 2}),
+      );
+
+      app.push.tap(
+        const PushMessage(
+          type: 'appointment_update',
+          notificationId: 9,
+          appointmentId: 5,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppointmentScreen), findsOneWidget);
+      expect(app.count('GET /me/appointments/5'), 1);
+      expect(find.text('Rosary Sisters Hospital'), findsOneWidget);
+      expect(app.count('POST /me/notifications/9/read'), 1);
+    });
+
     // found in the real run of Step 8.4: Back returned to the splash screen and stayed there
     testWidgets(
-      'a push that started the app: the inbox opens above Today, Back goes to Today',
+      'a push that started the app: its screen opens above Today, Back goes to Today',
       (tester) async {
         final push = FakePush()
-          ..launchTap = const PushMessage(type: 'reminder', notificationId: 3);
+          ..launchTap = const PushMessage(
+            type: 'achievement',
+            notificationId: 3,
+          );
         final app = await openToday(tester, inbox: three, push: push);
-        expect(find.byType(NotificationsScreen), findsOneWidget);
+        expect(find.byType(StreakBadgesScreen), findsOneWidget);
         expect(app.count('POST /me/notifications/3/read'), 1);
 
         await tester.tap(find.byTooltip('Back'));
