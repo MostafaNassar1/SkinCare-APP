@@ -1009,3 +1009,32 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     CALENDAR now writes times on the 12-hour clock ("4:30 PM", `hourMinuteText` / `clockText` in date_text); the
     Profile reminder times are NOT changed (the student's decision). 441 Flutter tests (7 more breaks caught).
     PR #36 squash-merged 2026-12-10, tag `phase5-step4`.
+  - Step 5 (map, screens 35-37, branch `mostafa/feature/phase5-step5-map`). Decisions (2026-12-10): `flutter_map` 8.4
+    (BSD) + latlong2 + OSM tiles, `url_launcher` 6.3 (BSD) behind `core/device/link_opener.dart`; Directions = open
+    Google Maps (`https://www.google.com/maps/dir/?api=1&destination=lat,lon`); in-app turn-by-turn not realistic, a
+    route preview (OpenRouteService / OSRM) = possible extra after the scope (not agreed). 5.1 logic:
+    `features/map/data/places_repository.dart` (PlaceFilter clinics | pharmacies, `placeType`, PlaceMarker, MapArea,
+    NearbyPlace, PlaceDetail with `phoneNumbers` split on `;,/`, FoundPlace), `place_text.dart` (distances, OSM hours
+    in words, `openStatus` "Open until 21:00" / "Closed · opens 08:00" / null when a rule is not understood, PH never
+    guessed; tel / directions / website links, haversine), `controllers/map_controllers.dart` (`PlacesMapController`:
+    named so because flutter_map exports `MapController`; numbered loads, the last filter stays on, a hidden kind
+    closes its card; NearbyController: 10 km then 50 km; PlaceSearchController: 2+ letters, 350 ms wait, numbered;
+    `placeDetailProvider` without automatic retry). Backend `GET /places/search?q=&type=&lat=&lon=&limit=` (every word
+    ILIKE with `\ % _` escaped, closest to lat/lon first else by name, 422 `search_too_short`; 1,230 backend tests).
+    5.2 screens: `map_screen.dart` (35: tiles via `mapTilesProvider` (tests: `test/support/fake_map.dart` BlankTiles),
+    places asked 300 ms after the map stops, start Beirut zoom 15, no rotation, search box + results, filter chips,
+    "Show as list", "Zoom in" when truncated, my location (approximate), the tapped place's card; the top / bottom
+    boxes scroll with `hitTestBehavior: deferToChild` so their empty parts stay the map: found by the tests),
+    `place_sheet.dart` (36: hours, address, phones, website, Call + Directions, out-of-date note, "Improve this place
+    on OpenStreetMap", a closed place said plainly), `nearby_screen.dart` (37: from "Show as list" = map centre, or
+    `/map/nearby?type=pharmacies` = the user's location from the chosen product's "Find pharmacies nearby" on screen
+    20). `core/map_request.dart` (`mapRequestProvider`): "Find a clinic near me" shows clinics only AND moves the map
+    to the user, used once. Android `<queries>` for tel / https VIEW intents.
+    5.3 real run (2026-12-11, temporary copy `skincare_app_run55`, dropped, 0 server errors): real tiles and pins,
+    permission (approximate only), search, "Open until 21:00" from real hours, Call (dialer filled, nothing called),
+    Directions (Google Maps with the destination), list, clinic button, 200 % text, landscape. Fixed (tests fail on the
+    old code): start zoom 14 → 15 (pins piled up), tapped pin drawn on top, hidden kind closes its card, clinic button
+    locates, product link on the chosen product only. Noted, not changed: in landscape at 200 % the boxes cover most of
+    the map (the bottom box scrolls); the first opening took ~10 s on the emulator's debug build (server 30 ms: re-check
+    on the real phone in Phase 6); flutter_map prints its OSM tile-policy warning (light use only: limitation, CLAUDE.md
+    Step 10). 476 Flutter tests (10 + 4 deliberate breaks caught).
