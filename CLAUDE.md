@@ -1077,3 +1077,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     StadiumBorder); screen 38 title in Lora; "Did you go?" buttons side by side, the menu beside the place on cards
     without a Call row. Noted: in landscape at 200 % screen 34's scrolling window is small (it scrolls). 55
     appointment tests, 532 Flutter tests (8 + 10 + 4 deliberate breaks caught). Push taps → the matching screen = Step 7.
+    PR #39 squash-merged 2026-12-12, tag `phase5-step6`.
