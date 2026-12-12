@@ -98,6 +98,16 @@ def test_nearest_pharmacies_first_with_distance(client: TestClient, places):
     assert body["attribution"]
 
 
+def test_nearby_places_carry_their_opening_hours(client: TestClient, places):
+    # the list says "Open until 22:00" without asking for each place (screen 37)
+    lat, lon = HAMRA
+    body = client.get("/places/nearby", params={"lat": lat, "lon": lon}).json()
+    hours = {p["name"]: p["opening_hours"] for p in body["places"]}
+
+    assert hours["Mazen Pharmacy"] == "Mo-Sa 08:00-22:00"
+    assert None in hours.values(), "a place without hours sends null"
+
+
 def test_radius_excludes_far_places(client: TestClient, places):
     lat, lon = HAMRA
     nearby = client.get("/places/nearby", params={"lat": lat, "lon": lon, "radius_km": 10})

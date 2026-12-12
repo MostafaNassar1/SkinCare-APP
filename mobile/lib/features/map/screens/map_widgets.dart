@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/device/device_location.dart';
 import '../../../core/device/link_opener.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/icon_circle.dart';
 import '../../../core/widgets/tone.dart';
 import '../data/place_text.dart';
@@ -202,6 +203,96 @@ class PlaceRow extends StatelessWidget {
               child: Icon(Icons.chevron_right_rounded, color: AppColors.muted),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One place of screen 37 (deck): name, open status ("Open until 23:00", "Hours not listed"),
+/// distance on the right. [showKind] adds "Hospital · " when the list mixes kinds.
+class NearbyRow extends StatelessWidget {
+  const NearbyRow({
+    super.key,
+    required this.place,
+    required this.status,
+    required this.showKind,
+    required this.onTap,
+  });
+
+  final NearbyPlace place;
+
+  /// From [openStatus]; null with hours listed = rules the app does not read (said so).
+  final OpenStatus? status;
+  final bool showKind;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final palette = AppPalette.of(context);
+    final hours = switch (status) {
+      final OpenStatus s => s.text,
+      null when place.openingHours == null => 'Hours not listed',
+      null => 'See opening hours',
+    };
+    final distance = distanceText(place.distanceKm);
+    return Semantics(
+      button: true,
+      label: [
+        place.name,
+        if (showKind) categoryLabel(place.category),
+        hours,
+        distance,
+      ].join(', '),
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              IconCircle(
+                placeIcon(place.category),
+                tone: placeTone(place.category),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(place.name, style: text.titleMedium),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (showKind)
+                            TextSpan(
+                              text: '${categoryLabel(place.category)} · ',
+                            ),
+                          TextSpan(
+                            text: hours,
+                            style: status?.open == true
+                                ? TextStyle(
+                                    color: palette.success,
+                                    fontWeight: FontWeight.w600,
+                                  )
+                                : null,
+                          ),
+                        ],
+                      ),
+                      style: text.bodyMedium!.copyWith(color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                distance,
+                key: ValueKey('distance-${place.id}'),
+                style: text.bodyMedium!.copyWith(color: AppColors.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
