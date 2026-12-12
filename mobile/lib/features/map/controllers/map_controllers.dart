@@ -120,15 +120,25 @@ class PlacesMapController extends Notifier<MapState> {
     } else {
       filters.add(filter);
     }
-    state = state.copyWith(filters: filters);
+    _setFilters(filters);
     await _load();
   }
 
   /// Only [filter] (e.g. "Find a clinic near me" opens the map on clinics).
   Future<void> showOnly(PlaceFilter filter) async {
     if (state.filters.length == 1 && state.filters.contains(filter)) return;
-    state = state.copyWith(filters: {filter});
+    _setFilters({filter});
     await _load();
+  }
+
+  /// A tapped place of a kind now hidden is closed too (found in the 5.3 real run: a pharmacy's
+  /// card stayed open on the clinics map).
+  void _setFilters(Set<PlaceFilter> filters) {
+    final selected = state.selected;
+    state = state.copyWith(
+      filters: filters,
+      clearSelected: selected != null && !placeMatches(selected, filters),
+    );
   }
 
   Future<void> retry() => _load();

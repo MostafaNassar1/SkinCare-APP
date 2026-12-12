@@ -526,18 +526,23 @@ class _ProductChoice extends StatelessWidget {
                           ),
                         ],
                       ),
-                      // screen 37: the closest pharmacies, around the user's location
-                      TextButton.icon(
-                        key: ValueKey('find-nearby-${product.id}'),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          alignment: Alignment.centerLeft,
+                      // screen 37: the closest pharmacies, around the user's location; on the
+                      // chosen product only (on every card it was too heavy: 5.3 real run)
+                      if (selected)
+                        TextButton.icon(
+                          key: ValueKey('find-nearby-${product.id}'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            alignment: Alignment.centerLeft,
+                            textStyle: text.labelMedium,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => context.push(
+                            '${Routes.mapNearby}?type=pharmacies',
+                          ),
+                          icon: const Icon(Icons.near_me_outlined, size: 18),
+                          label: const Text('Find pharmacies nearby'),
                         ),
-                        onPressed: () =>
-                            context.push('${Routes.mapNearby}?type=pharmacies'),
-                        icon: const Icon(Icons.near_me_outlined, size: 18),
-                        label: const Text('Find pharmacies nearby'),
-                      ),
                     ],
                   ),
                 ),

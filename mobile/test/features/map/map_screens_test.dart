@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,25 +16,10 @@ import 'package:skincare/features/map/screens/place_sheet.dart';
 
 import '../../support/fake_backend.dart';
 import '../../support/fake_device.dart';
+import '../../support/fake_map.dart';
 import '../../support/places_answers.dart';
 import '../../support/today_answers.dart';
 import '../routine/routine_screens_test.dart' show openToday, tap;
-
-/// A 1x1 transparent picture: the map's tiles in tests (never the OSM servers).
-final _blank = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
-]);
-
-class BlankTiles extends TileProvider {
-  @override
-  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
-      MemoryImage(_blank);
-}
 
 /// The dialer / browser: remembers what was opened; [works] = false when no app can open it.
 class FakeLinks implements LinkOpener {
@@ -173,10 +156,12 @@ void main() {
       tester,
     ) async {
       final app = await openApp(tester);
+      await tapPin(tester, 2); // the hospital's card is open
 
       await tester.tap(key('filter-clinics'));
       await tester.pumpAndSettle();
       expect(chipOn(tester, 'clinics'), isFalse);
+      expect(key('place-card'), findsNothing, reason: 'its kind is hidden');
       expect(app.asked('GET /places').last['type'], 'pharmacies');
       // the hospital is hidden at once (no waiting for the server)
       expect(key('pin-2'), findsNothing);
@@ -220,6 +205,11 @@ void main() {
 
       await tapPin(tester, 1);
       expect(key('place-card'), findsOneWidget);
+      expect(
+        tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers.last.key,
+        const ValueKey('pin-1'),
+        reason: 'the tapped pin is drawn above the others',
+      );
       expect(
         find.descendant(
           of: key('place-card'),
@@ -436,7 +426,9 @@ void main() {
       final app = await openApp(tester, tab: false, hasRoutine: false);
       await tap(tester, 'See my recommendations');
       await tap(tester, 'Build my routine');
-      final button = find.text('Find pharmacies nearby').first;
+      // on the chosen product only (the Top pick, chosen at first)
+      expect(find.text('Find pharmacies nearby'), findsOneWidget);
+      final button = find.text('Find pharmacies nearby');
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
       await tester.tap(button);
@@ -463,6 +455,9 @@ void main() {
       expect(chipOn(tester, 'pharmacies'), isFalse);
       expect(app.asked('GET /places').last['type'], 'clinics');
       expect(container.read(mapRequestProvider), isNull, reason: 'used once');
+      // "near me": the map went to the user
+      expect(app.location.asks, 1);
+      expect(find.byType(MyLocationDot), findsOneWidget);
 
       // the user turns pharmacies back on, then asks again from another screen
       await tester.tap(key('filter-pharmacies'));

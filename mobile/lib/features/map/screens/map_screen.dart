@@ -63,6 +63,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       if (!mounted) return;
       ref.read(mapRequestProvider.notifier).consume();
       if (filter != null) unawaited(_places.showOnly(filter));
+      // "near me": the map goes to the user (found in the 5.3 real run: it stayed where it was)
+      unawaited(_locate());
     });
   }
 
@@ -143,7 +145,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       mapController: _map,
       options: MapOptions(
         initialCenter: LatLng(mapStart.latitude, mapStart.longitude),
-        initialZoom: 14,
+        // 15: central Beirut's pins piled on top of each other at 14 (5.3 real run)
+        initialZoom: 15,
         minZoom: 7,
         maxZoom: 18,
         interactionOptions: const InteractionOptions(
@@ -165,7 +168,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         ),
         MarkerLayer(
           markers: [
-            for (final place in state.visible)
+            // the tapped place last, so it is drawn above its neighbours
+            for (final place in [
+              ...state.visible.where((p) => p.id != selected?.id),
+              ...state.visible.where((p) => p.id == selected?.id),
+            ])
               Marker(
                 key: ValueKey('pin-${place.id}'),
                 point: LatLng(place.latitude, place.longitude),
