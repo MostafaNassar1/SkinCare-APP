@@ -222,6 +222,13 @@ String _clock(int minutes) =>
     '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 
 /// The phone's dialer with [number] filled in (the user presses call: no phone permission).
+/// The numbers in OpenStreetMap's phone text ("+961 1 440 800; 01 440 801"): split on ; , / and
+/// kept when they have at least 6 digits.
+List<String> phoneNumbersIn(String? phone) => [
+  for (final part in (phone ?? '').split(RegExp('[;,/]')))
+    if (part.trim().replaceAll(RegExp(r'[^0-9+]'), '').length >= 6) part.trim(),
+];
+
 Uri callUri(String number) =>
     Uri(scheme: 'tel', path: number.replaceAll(RegExp(r'[^0-9+]'), ''));
 

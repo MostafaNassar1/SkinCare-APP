@@ -8,7 +8,7 @@ import '../../../core/providers.dart';
 import '../../auth/screens/auth_widgets.dart';
 import '../controllers/calendar_controllers.dart';
 import '../data/calendar_repository.dart';
-import 'time_sheet.dart';
+import '../../../core/widgets/time_sheet.dart';
 
 /// What screen 32 opens with: a new event on [day] (today when null), or [event] to edit.
 class EventArgs {

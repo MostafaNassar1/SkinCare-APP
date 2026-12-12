@@ -1038,3 +1038,42 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     the map (the bottom box scrolls); the first opening took ~10 s on the emulator's debug build (server 30 ms: re-check
     on the real phone in Phase 6); flutter_map prints its OSM tile-policy warning (light use only: limitation, CLAUDE.md
     Step 10). 476 Flutter tests (10 + 4 deliberate breaks caught).
+    PR #37 squash-merged 2026-12-12, tag `phase5-step5`. Daily summary Day 22 (11 December 2026) written.
+  - Bug `mostafa/bug/phase5-step5-nearby-details` (2026-12-12, missed design of screen 37): `GET /places/nearby` places +
+    `opening_hours`; the list rows (`NearbyRow` in map_widgets) = name, open status ("Open until 23:00" green / "Hours
+    not listed" / "See opening hours" when the rules are not read), distance on the right, the kind only in a mixed
+    list, one sentence for screen readers; from a product, `/map/nearby?type=pharmacies&product=<name>` → note
+    "<product> is available in pharmacies. Call ahead to check it's in stock." (`NearbyArgs.product`, not part of the
+    equality). Real run: most Beirut pharmacies have no hours in OSM (said honestly). Emulator note: after a restart
+    `adb emu geo fix` was ignored (GPS stayed at Google HQ, California): use the map's "Show as list" instead.
+    PR #38 squash-merged 2026-12-12. 1,231 backend + 477 Flutter tests.
+  - Step 6 (appointments, screens 33, 34, 38, branch `mostafa/feature/phase5-step6-appointments`, app only: the
+    Step 10 endpoints were complete). Entrance = a "My appointments" card on the Calendar tab (the student's choice)
+    + "I booked an appointment" on the place sheet of clinics / doctors / hospitals (never pharmacies) + an appointment
+    row of the calendar opens it (`/appointments/view?id=`). 6.1 logic: `features/appointments/data/
+    appointments_repository.dart` (times shown in the phone's local time, sent with `withOffset` (moved to
+    core/format/date_text); update sends only changed fields by minute, nothing changed = no request; the place
+    cannot change: the server's PATCH has none) + `controllers/appointments_controllers.dart` (AppointmentsController:
+    both lists at once, numbered loads, a failure of either = "No connection"; AppointmentActionsController (busy id,
+    one action at a time; `appointment_not_found` / `appointment_closed` said plainly + re-read); AppointmentEditor
+    (double tap sends once; `invalid_appointment_time` under the date, `place_not_found` / `not_a_clinic` on the place);
+    `appointmentErrors` = the server's limits (the phone's last day is today + 364, a little stricter than the server's
+    exact 365 days); `nextReminderText` (24 h / 2 h, a reminder whose moment passed is skipped, as the scheduler
+    does); `appointmentProvider(id)`; `core/appointments_signal.dart` makes the Calendar, the list and the page re-read
+    after any change). 6.2 screens (`features/appointments/screens/`): 33 Upcoming / Past (SegmentedButton), card =
+    date badge, place, "Thursday · 4:00 PM · Dr. Khoury", next-reminder tag, notes, "Call to reschedule" (first number,
+    `phoneNumbersIn` now shared in place_text), More menu (Change / Cancel appointment (asks; says the clinic is not
+    called) / Delete); a scheduled one whose time passed asks "Did you go?" (Mark as done / I didn't go = cancelled);
+    38 photo + "Find a clinic" (`FindClinicButton(teal:, text:)`) + "Add an appointment" (not in the deck, kept so a
+    user can record without the map); 34 place card (search sheet of clinics only; "Change" only while adding),
+    date, the AM / PM time sheet (MOVED to `core/widgets/time_sheet.dart`: features never import each other's
+    screens), doctor, notes, the reminder line said truthfully (24 h + 2 h / only 2 h / none / reminders off), pinned
+    "Save appointment", discard question; from the map the snack bar has "View". `AppointmentArgs` in
+    `features/appointments/appointment_args.dart` (the map opens 34 without importing it). Real run (2026-12-12,
+    temporary copy `skincare_app_run6`, dropped, 0 server errors): screen 38, Find a clinic, the place sheet link, add
+    (stored 14:30 UTC = 4:30 PM Beirut), call (dialer filled), change (only the time), "Did you go?" (an appointment
+    moved to yesterday in the DB), mark as done, the calendar row → page → cancel → delete, 200 % text, landscape.
+    Fixed (tests fail on the old code): the extended "+ Add" took the theme's CircleBorder and cut its word off (now a
+    StadiumBorder); screen 38 title in Lora; "Did you go?" buttons side by side, the menu beside the place on cards
+    without a Call row. Noted: in landscape at 200 % screen 34's scrolling window is small (it scrolls). 55
+    appointment tests, 532 Flutter tests (8 + 10 + 4 deliberate breaks caught). Push taps → the matching screen = Step 7.

@@ -7,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/format/date_text.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/icon_circle.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/tone.dart';
 import '../controllers/calendar_controllers.dart';
+import '../data/calendar_repository.dart';
 import 'calendar_widgets.dart';
 import 'event_screen.dart';
 
@@ -67,6 +69,22 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   void _openEvent(EventArgs args) =>
       unawaited(context.push(Routes.calendarEvent, extra: args));
+
+  /// A personal event opens screen 32; an appointment opens in the appointment tracker.
+  void _open(CalendarEvent event) {
+    if (event.isAppointment) {
+      unawaited(
+        context.push(
+          Uri(
+            path: Routes.appointmentView,
+            queryParameters: {'id': '${event.id}'},
+          ).toString(),
+        ),
+      );
+    } else if (event.isPersonal) {
+      _openEvent(EventArgs(event: event));
+    }
+  }
 
   Future<void> _export() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -190,10 +208,70 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     routine: month?.day(state.selected),
                     events: month?.eventsOn(state.selected) ?? const [],
                     isToday: sameDay(state.selected, today),
-                    onOpen: (event) => _openEvent(EventArgs(event: event)),
+                    onOpen: _open,
                   ),
                 const SizedBox(height: 20),
+                const _AppointmentsCard(),
+                const SizedBox(height: 12),
                 _ExportCard(busy: state.exporting, onTap: _export),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "My appointments" (screen 33): the appointment tracker, the student's choice of entrance
+/// (2026-12-12).
+class _AppointmentsCard extends StatelessWidget {
+  const _AppointmentsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('my-appointments'),
+          onTap: () => unawaited(context.push(Routes.appointments)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const IconCircle(
+                  Icons.medical_services_rounded,
+                  tone: Tone.peach,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'My appointments',
+                        style: text.bodyLarge!.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Record a visit you booked by phone and get reminders.',
+                        style: text.bodySmall!.copyWith(color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const ExcludeSemantics(
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.muted,
+                  ),
+                ),
               ],
             ),
           ),

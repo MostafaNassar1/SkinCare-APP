@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/format/date_text.dart';
-import '../../../core/theme/app_colors.dart';
+import '../format/date_text.dart';
+import '../theme/app_colors.dart';
 
 /// Opens the time sheet of screen 32 and returns the chosen time, or null when it was closed.
 ///

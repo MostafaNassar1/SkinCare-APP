@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/device/link_opener.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/icon_circle.dart';
+import '../../appointments/appointment_args.dart';
 import '../controllers/map_controllers.dart';
 import '../data/place_text.dart';
 import '../data/places_repository.dart';
@@ -50,6 +55,28 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
     );
   }
 
+  /// "I booked an appointment": screen 34 with this place (the sheet closes first).
+  void _booked(PlaceDetail detail) {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    unawaited(
+      router.push(
+        Routes.appointmentEdit,
+        extra: AppointmentArgs(
+          place: AppointmentPlace(
+            id: detail.id,
+            name: detail.name,
+            category: detail.category,
+            latitude: detail.latitude,
+            longitude: detail.longitude,
+            address: detail.address,
+            phoneNumber: detail.phone,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -87,6 +114,8 @@ class _PlaceSheetState extends ConsumerState<PlaceSheet> {
         detail: value,
         now: ref.read(clockProvider)(),
         onOpen: _open,
+        // appointments are for clinics, doctors and hospitals (the server refuses pharmacies)
+        onBooked: value.category == 'pharmacy' ? null : () => _booked(value),
       ),
       AsyncError(:final error) => _Problem(
         error: error,
@@ -128,11 +157,13 @@ class _Details extends StatelessWidget {
     required this.detail,
     required this.now,
     required this.onOpen,
+    this.onBooked,
   });
 
   final PlaceDetail detail;
   final DateTime now;
   final ValueChanged<Uri> onOpen;
+  final VoidCallback? onBooked;
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +275,15 @@ class _Details extends StatelessWidget {
             ),
             directions: directions,
           ),
+        if (onBooked != null) ...[
+          const SizedBox(height: 8),
+          TextButton.icon(
+            key: const ValueKey('place-booked'),
+            onPressed: onBooked,
+            icon: const Icon(Icons.event_available_rounded),
+            label: const Text('I booked an appointment'),
+          ),
+        ],
         const SizedBox(height: 12),
         Text(
           'Hours and phone numbers come from OpenStreetMap and may be out of date. '

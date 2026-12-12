@@ -8,8 +8,10 @@ import 'package:skincare/features/calendar/data/calendar_repository.dart';
 import 'package:skincare/features/calendar/screens/calendar_screen.dart';
 import 'package:skincare/features/calendar/screens/calendar_widgets.dart';
 import 'package:skincare/features/calendar/screens/event_screen.dart';
-import 'package:skincare/features/calendar/screens/time_sheet.dart';
+import 'package:skincare/core/widgets/time_sheet.dart';
+import 'package:skincare/features/appointments/screens/appointments_screen.dart';
 
+import '../../support/appointments_answers.dart';
 import '../../support/calendar_answers.dart';
 import '../../support/fake_backend.dart';
 import '../../support/fake_device.dart';
@@ -162,9 +164,13 @@ void main() {
     });
 
     testWidgets(
-      'another day: its events; personal opens, appointments do not',
+      'another day: its events; personal opens 32, appointments the tracker',
       (tester) async {
-        await openCalendar(tester);
+        final (backend, _) = await openCalendar(tester);
+        backend.on(
+          'GET /me/appointments/3',
+          FakeAnswer(200, appointmentJson(at: '2026-12-03T16:00:00')),
+        );
         await tester.tap(day(3));
         await tester.pumpAndSettle();
 
@@ -179,7 +185,10 @@ void main() {
         expect(find.byTooltip('Go to today'), findsOneWidget);
 
         await tap(tester, 'Appointment with Dr. Khoury');
-        expect(find.byType(EventScreen), findsNothing, reason: 'tracker only');
+        expect(find.byType(EventScreen), findsNothing);
+        expect(find.byType(AppointmentScreen), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
 
         await tap(tester, 'Start the new sunscreen');
         expect(find.byType(EventScreen), findsOneWidget);

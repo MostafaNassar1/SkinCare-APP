@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/appointments/appointment_args.dart';
+import '../../features/appointments/screens/appointment_editor_screen.dart';
+import '../../features/appointments/screens/appointments_screen.dart';
 import '../../features/auth/controllers/auth_controllers.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/password_reset_screens.dart';
@@ -205,6 +208,29 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.notifications,
         builder: (context, state) => const NotificationsScreen(),
+      ),
+      // the appointment tracker (Phase 5 Step 6), above the tabs
+      GoRoute(
+        path: Routes.appointments,
+        builder: (context, state) => const AppointmentsScreen(),
+      ),
+      GoRoute(
+        path: Routes.appointmentEdit,
+        builder: (context, state) => AppointmentEditorScreen(
+          args: switch (state.extra) {
+            final AppointmentArgs args => args,
+            // without it (e.g. an old link): a new appointment, place to choose
+            _ => const AppointmentArgs(),
+          },
+        ),
+      ),
+      GoRoute(
+        path: Routes.appointmentView,
+        builder: (context, state) =>
+            switch (int.tryParse(state.uri.queryParameters['id'] ?? '')) {
+              final int id => AppointmentScreen(id: id),
+              null => const AppointmentsScreen(),
+            },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => MainShell(shell: shell),
