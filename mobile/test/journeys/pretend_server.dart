@@ -1,8 +1,17 @@
 import 'package:skincare/core/auth/token_store.dart';
+import 'package:skincare/core/format/date_text.dart';
 import 'package:skincare/core/push/push_messaging.dart';
 
+import '../support/appointments_answers.dart';
+import '../support/calendar_answers.dart';
 import '../support/fake_backend.dart';
 import '../support/fake_push.dart';
+import '../support/places_answers.dart';
+import '../support/routine_answers.dart';
+import '../support/safety_answers.dart';
+import '../support/today_answers.dart';
+
+part 'pretend_care.dart';
 
 /// A small backend that REMEMBERS, for the whole-app journeys: accounts, codes, tokens, quiz
 /// answers, allergies, phones and inbox messages. The other app tests give one scripted answer per
@@ -57,6 +66,7 @@ class PretendServer {
     String type = 'reminder',
     String title = '🌙 It\'s 9:05 PM',
     String message = 'Time for your evening routine: Cleanse → Moisturize.',
+    int? appointmentId,
   }) {
     final who = account(email);
     final id = ++_counter;
@@ -67,6 +77,7 @@ class PretendServer {
       'message': message,
       'is_read': false,
       'sent_at': DateTime.utc(2026, 12, 6, 19, 5).toIso8601String(),
+      'appointment_id': appointmentId,
     });
     var delivered = 0;
     for (final address in [
@@ -79,10 +90,13 @@ class PretendServer {
         continue;
       }
       delivered += 1;
-      phone.delivered.add(PushMessage(type: type, notificationId: id));
-      if (phone.appOpen) {
-        phone.push.receive(PushMessage(type: type, notificationId: id));
-      }
+      final message = PushMessage(
+        type: type,
+        notificationId: id,
+        appointmentId: appointmentId,
+      );
+      phone.delivered.add(message);
+      if (phone.appOpen) phone.push.receive(message);
     }
     return delivered;
   }
@@ -135,6 +149,7 @@ class PretendServer {
       return const FakeAnswer(200, {'unread_count': 0});
     });
     _private('DELETE /me', _deleteMe);
+    _careRoutes();
     // POST /me/notifications/{id}/read: the id is in the path
     for (var id = 1; id <= 50; id++) {
       _private('POST /me/notifications/$id/read', (r, a) {
@@ -543,6 +558,7 @@ class Account {
     'evening_time': '21:00',
   };
   final List<Map<String, Object?>> inbox = [];
+  final care = CareState();
 }
 
 /// One phone: its secure storage and its Firebase side survive app restarts.
