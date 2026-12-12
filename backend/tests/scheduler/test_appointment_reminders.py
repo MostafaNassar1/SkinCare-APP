@@ -50,7 +50,7 @@ def add_appointment(
 
 
 def test_the_day_before(db: Session, app_user, hospital):
-    add_appointment(db, app_user, hospital)
+    appointment = add_appointment(db, app_user, hospital)
 
     summary = run_due(db, AT - timedelta(hours=23, minutes=55))
 
@@ -60,10 +60,11 @@ def test_the_day_before(db: Session, app_user, hospital):
     assert reminder.title == "📅 Appointment tomorrow"
     assert reminder.message == "With Dr. Haddad at Test Hospital, tomorrow at 4:00 PM."
     assert reminder.dedupe_key.startswith("appointment-24h:")
+    assert reminder.appointment_id == appointment.id  # a tap opens this appointment
 
 
 def test_two_hours_before(db: Session, app_user, hospital):
-    add_appointment(db, app_user, hospital, doctor_name=None)
+    appointment = add_appointment(db, app_user, hospital, doctor_name=None)
 
     run_due(db, AT - timedelta(hours=23))
     run_due(db, AT - timedelta(hours=1, minutes=58))
@@ -72,6 +73,7 @@ def test_two_hours_before(db: Session, app_user, hospital):
     assert shortly_before.title == "📅 Appointment today"
     assert shortly_before.message == "At Test Hospital, today at 4:00 PM."
     assert shortly_before.dedupe_key.startswith("appointment-2h:")
+    assert shortly_before.details == {"appointment_id": appointment.id}
 
 
 def test_each_reminder_is_sent_once(db: Session, app_user, hospital):

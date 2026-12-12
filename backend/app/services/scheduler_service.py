@@ -171,6 +171,8 @@ def due_appointment_reminders(db: Session, now: datetime) -> list[Notification]:
                 f"appointment-{kind}:{appointment.id}:"
                 f"{appointment.requested_datetime.astimezone(UTC):%Y%m%dT%H%M}"
             ),
+            # a tapped reminder opens this appointment in the app
+            details={"appointment_id": appointment.id},
         )
         if notification is not None:
             created.append(notification)

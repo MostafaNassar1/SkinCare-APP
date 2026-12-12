@@ -15,6 +15,8 @@ class NotificationOut(BaseModel):
     message: str
     is_read: bool
     sent_at: datetime
+    # an appointment reminder: the appointment a tap opens (null otherwise)
+    appointment_id: int | None = None
 
 
 class NotificationListOut(BaseModel):
