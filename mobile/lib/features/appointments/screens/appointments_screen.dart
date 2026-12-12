@@ -76,6 +76,9 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
       floatingActionButton: state.loaded && !state.isEmpty
           ? FloatingActionButton.extended(
               key: const ValueKey('add-appointment'),
+              // the theme's round shape is for the icon-only "+" buttons; a circle clipped
+              // this one's word (found in the real run)
+              shape: const StadiumBorder(),
               onPressed: _add,
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add'),
@@ -219,7 +222,7 @@ class _NothingYet extends StatelessWidget {
                 header: true,
                 child: Text(
                   'No appointments yet',
-                  style: text.headlineSmall,
+                  style: text.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
               ),

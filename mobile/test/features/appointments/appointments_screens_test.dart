@@ -162,6 +162,13 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Did you go?'), findsNothing);
+      // a pill, never the theme's circle (which cut the word off on the phone)
+      expect(
+        tester
+            .widget<FloatingActionButton>(find.byType(FloatingActionButton))
+            .shape,
+        isA<StadiumBorder>(),
+      );
     });
 
     testWidgets('no reminder tag when the reminders are off', (tester) async {
@@ -189,6 +196,15 @@ void main() {
       expect(find.text('Did you go?'), findsOneWidget);
       expect(find.text('Reminder the day before'), findsNothing);
       expect(key('call-7'), findsNothing, reason: 'nothing to reschedule');
+      // side by side, and the menu beside the place (no lonely row for it)
+      expect(
+        tester.getCenter(key('done-7')).dy,
+        tester.getCenter(key('not-gone-7')).dy,
+      );
+      expect(
+        tester.getCenter(key('more-7')).dy,
+        lessThan(tester.getCenter(find.text('Did you go?')).dy),
+      );
 
       app.backend.on(
         'POST /me/appointments/7/complete',
@@ -332,6 +348,11 @@ void main() {
     ) async {
       await openTracker(tester, upcoming: []);
       expect(find.text('No appointments yet'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('No appointments yet')).style?.fontFamily,
+        'Lora',
+        reason: 'the serif title of the deck',
+      );
       expect(
         find.text(
           "Booked a visit by phone? Add it here and we'll remind you the day before "

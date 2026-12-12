@@ -54,6 +54,13 @@ class AppointmentCard extends ConsumerWidget {
         : null;
 
     final actions = AppointmentActions(context, ref, onDeleted: onDeleted);
+    final hasCall = a.isScheduled && !waiting && phone != null;
+    final menu = _MoreMenu(
+      appointment: a,
+      waiting: waiting,
+      busy: busy,
+      actions: actions,
+    );
 
     return Card(
       key: ValueKey('appointment-${a.id}'),
@@ -63,64 +70,73 @@ class AppointmentCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            MergeSemantics(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _DateBadge(day: a.at, faded: !a.isScheduled),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: MergeSemantics(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          a.place.name,
-                          style: text.titleMedium!.copyWith(
-                            fontWeight: FontWeight.w700,
-                            decoration: a.isCancelled
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          details,
-                          style: text.bodyMedium!.copyWith(
-                            color: AppColors.muted,
-                          ),
-                        ),
-                        if (!a.place.isActive)
-                          Text(
-                            '${categoryLabel(a.place.category)} no longer on the map',
-                            style: text.bodySmall!.copyWith(
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        if (reminder != null || status != null) ...[
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
+                        _DateBadge(day: a.at, faded: !a.isScheduled),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ?status,
-                              if (reminder != null)
-                                AppTag(
-                                  reminder,
-                                  icon: Icons.alarm_rounded,
-                                  tone: Tone.teal,
+                              Text(
+                                a.place.name,
+                                style: text.titleMedium!.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  decoration: a.isCancelled
+                                      ? TextDecoration.lineThrough
+                                      : null,
                                 ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                details,
+                                style: text.bodyMedium!.copyWith(
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              if (!a.place.isActive)
+                                Text(
+                                  '${categoryLabel(a.place.category)} no longer on the map',
+                                  style: text.bodySmall!.copyWith(
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              if (reminder != null || status != null) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    ?status,
+                                    if (reminder != null)
+                                      AppTag(
+                                        reminder,
+                                        icon: Icons.alarm_rounded,
+                                        tone: Tone.teal,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                              if (a.notes != null) ...[
+                                const SizedBox(height: 8),
+                                Text(a.notes!, style: text.bodyMedium),
+                              ],
                             ],
                           ),
-                        ],
-                        if (a.notes != null) ...[
-                          const SizedBox(height: 8),
-                          Text(a.notes!, style: text.bodyMedium),
-                        ],
+                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                // no "Call to reschedule" row: the menu goes up beside the place
+                if (!hasCall) ...[const SizedBox(width: 4), menu],
+              ],
             ),
             if (waiting) ...[
               const SizedBox(height: 14),
@@ -129,28 +145,24 @@ class AppointmentCard extends ConsumerWidget {
                 style: text.bodyLarge!.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
-                    key: ValueKey('done-${a.id}'),
-                    onPressed: busy ? null : () => actions.complete(a),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Mark as done'),
-                  ),
-                  OutlinedButton(
-                    key: ValueKey('not-gone-${a.id}'),
-                    onPressed: busy ? null : () => actions.notGone(a),
-                    child: const Text("I didn't go"),
-                  ),
-                ],
+              _SideBySide(
+                first: FilledButton.icon(
+                  key: ValueKey('done-${a.id}'),
+                  onPressed: busy ? null : () => actions.complete(a),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Mark as done'),
+                ),
+                second: OutlinedButton(
+                  key: ValueKey('not-gone-${a.id}'),
+                  onPressed: busy ? null : () => actions.notGone(a),
+                  child: const Text("I didn't go"),
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (a.isScheduled && !waiting && phone != null)
+            if (hasCall) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       key: ValueKey('call-${a.id}'),
@@ -158,21 +170,40 @@ class AppointmentCard extends ConsumerWidget {
                       icon: const Icon(Icons.call_rounded),
                       label: const Text('Call to reschedule'),
                     ),
-                  )
-                else
-                  const Spacer(),
-                const SizedBox(width: 8),
-                _MoreMenu(
-                  appointment: a,
-                  waiting: waiting,
-                  busy: busy,
-                  actions: actions,
-                ),
-              ],
-            ),
+                  ),
+                  const SizedBox(width: 8),
+                  menu,
+                ],
+              ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Two buttons side by side, one under the other when the text is large.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [first, const SizedBox(height: 8), second],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: 12),
+        Expanded(child: second),
+      ],
     );
   }
 }
