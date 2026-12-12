@@ -398,8 +398,8 @@ class DayDetails extends StatelessWidget {
   }
 }
 
-/// One event: time, kind and place; personal events open for editing, appointments are only
-/// shown here (they are recorded in the appointment tracker).
+/// One event: time, kind and place; personal events open for editing, appointments open in the
+/// appointment tracker (where they are recorded).
 class EventRow extends StatelessWidget {
   const EventRow({super.key, required this.event, required this.onOpen});
 
@@ -457,17 +457,17 @@ class EventRow extends StatelessWidget {
               ],
             ),
           ),
-          if (event.isPersonal)
+          if (event.isPersonal || event.isAppointment)
             const ExcludeSemantics(
               child: Icon(Icons.chevron_right_rounded, color: AppColors.muted),
             ),
         ],
       ),
     );
-    if (!event.isPersonal) return row;
+    if (!event.isPersonal && !event.isAppointment) return row;
     return Semantics(
       button: true,
-      hint: 'Edit',
+      hint: event.isPersonal ? 'Edit' : 'Open',
       child: InkWell(
         key: ValueKey('event-${event.id}'),
         onTap: () => onOpen(event),

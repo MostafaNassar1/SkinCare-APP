@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import 'place_text.dart';
 
 /// Clinics and pharmacies (screens 35-37, deck v2): REAL OpenStreetMap places imported for
 /// Lebanon by the server. Every answer carries the OpenStreetMap credit (ODbL licence), which the
@@ -246,11 +247,7 @@ class PlaceDetail {
   final String? osmUrl;
 
   /// Each number separately ("+961 1 234 567; 01 765 432" = two).
-  List<String> get phoneNumbers => [
-    for (final part in (phone ?? '').split(RegExp('[;,/]')))
-      if (part.trim().replaceAll(RegExp(r'[^0-9+]'), '').length >= 6)
-        part.trim(),
-  ];
+  List<String> get phoneNumbers => phoneNumbersIn(phone);
 
   static String? _text(Object? value) {
     final text = (value as String?)?.trim() ?? '';

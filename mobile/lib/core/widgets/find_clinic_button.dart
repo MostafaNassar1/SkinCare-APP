@@ -10,10 +10,21 @@ import '../theme/app_colors.dart';
 /// "Find a clinic near me": the Map tab showing clinics only (through [mapRequestProvider], so
 /// this works whether the map was open before or not).
 class FindClinicButton extends ConsumerWidget {
-  const FindClinicButton({super.key, this.filled = false, this.onBeforeOpen});
+  const FindClinicButton({
+    super.key,
+    this.filled = false,
+    this.teal = false,
+    this.text = label,
+    this.onBeforeOpen,
+  });
 
   /// The red button of screen 41; otherwise a plain link.
   final bool filled;
+
+  /// The teal button of screen 38 ("No appointments yet").
+  final bool teal;
+
+  final String text;
 
   /// E.g. close the sheet first.
   final VoidCallback? onBeforeOpen;
@@ -40,13 +51,20 @@ class FindClinicButton extends ConsumerWidget {
         ),
         onPressed: () => _open(context, ref),
         icon: icon,
-        label: const Text(label),
+        label: Text(text),
+      );
+    }
+    if (teal) {
+      return FilledButton.icon(
+        onPressed: () => _open(context, ref),
+        icon: icon,
+        label: Text(text),
       );
     }
     return TextButton.icon(
       onPressed: () => _open(context, ref),
       icon: icon,
-      label: const Text(label),
+      label: Text(text),
     );
   }
 }

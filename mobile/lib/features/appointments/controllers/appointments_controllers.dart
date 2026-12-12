@@ -20,7 +20,6 @@ class AppointmentsState {
     this.past,
     this.loading = false,
     this.failure,
-    this.busyId,
   });
 
   /// Null until read.
@@ -28,9 +27,6 @@ class AppointmentsState {
   final List<Appointment>? past;
   final bool loading;
   final ApiException? failure;
-
-  /// The appointment being marked done, cancelled or deleted (its buttons wait).
-  final int? busyId;
 
   bool get loaded => upcoming != null && past != null;
 
@@ -43,14 +39,11 @@ class AppointmentsState {
     bool? loading,
     ApiException? failure,
     bool clearFailure = false,
-    int? busyId,
-    bool clearBusy = false,
   }) => AppointmentsState(
     upcoming: upcoming ?? this.upcoming,
     past: past ?? this.past,
     loading: loading ?? this.loading,
     failure: clearFailure ? null : failure ?? this.failure,
-    busyId: clearBusy ? null : busyId ?? this.busyId,
   );
 }
 
@@ -100,6 +93,22 @@ class AppointmentsController extends Notifier<AppointmentsState> {
 
   /// Reads both lists again, keeping them on screen meanwhile (pull to refresh, a change).
   Future<void> refresh() => _load();
+}
+
+final appointmentsProvider =
+    NotifierProvider.autoDispose<AppointmentsController, AppointmentsState>(
+      AppointmentsController.new,
+    );
+
+/// "Mark as done", "Cancel appointment", "I didn't go" and "Delete", on the list (33) and on one
+/// appointment opened from the calendar. The state is the appointment being sent (its buttons
+/// wait), null when none.
+class AppointmentActionsController extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  AppointmentsRepository get _repository =>
+      ref.read(appointmentsRepositoryProvider);
 
   /// "Mark as done" (only once its time passed).
   Future<ActionOutcome> complete(Appointment appointment) =>
@@ -117,8 +126,8 @@ class AppointmentsController extends Notifier<AppointmentsState> {
     Appointment appointment,
     Future<Object?> Function() send,
   ) async {
-    if (state.busyId != null) return const ActionOutcome.failed(null);
-    state = state.copyWith(busyId: appointment.id);
+    if (state != null) return const ActionOutcome.failed(null);
+    state = appointment.id;
     // taken now: the calendar must hear of it even if this screen closed meanwhile
     final signal = ref.read(appointmentsChangedSignalProvider.notifier);
     try {
@@ -142,7 +151,7 @@ class AppointmentsController extends Notifier<AppointmentsState> {
         ),
       };
     } finally {
-      if (ref.mounted) state = state.copyWith(clearBusy: true);
+      if (ref.mounted) state = null;
     }
   }
 
@@ -155,10 +164,34 @@ class AppointmentsController extends Notifier<AppointmentsState> {
   }
 }
 
-final appointmentsProvider =
-    NotifierProvider.autoDispose<AppointmentsController, AppointmentsState>(
-      AppointmentsController.new,
+final appointmentActionsProvider =
+    NotifierProvider.autoDispose<AppointmentActionsController, int?>(
+      AppointmentActionsController.new,
     );
+
+/// One appointment (opened from the calendar), read again after any change.
+final appointmentProvider = FutureProvider.autoDispose.family<Appointment, int>(
+  (ref, id) {
+    ref.watch(appointmentsChangedSignalProvider);
+    return ref.read(appointmentsRepositoryProvider).get(id);
+  },
+  retry: (_, _) => null,
+);
+
+/// The tag of a scheduled appointment: the next reminder the server will send (24 hours and
+/// 2 hours before; one recorded later than a reminder's moment skips it). Null when reminders are
+/// off or unknown, or none is left.
+String? nextReminderText(
+  Appointment appointment,
+  DateTime now, {
+  required bool? remindersOn,
+}) {
+  if (remindersOn != true || !appointment.isScheduled) return null;
+  final left = appointment.at.difference(now);
+  if (left > const Duration(hours: 24)) return 'Reminder the day before';
+  if (left > const Duration(hours: 2)) return 'Reminder 2 hours before';
+  return null;
+}
 
 // ---------------------------------------------------------------- add / change (screen 34)
 

@@ -57,6 +57,12 @@ AppointmentsState stateOf(AuthHarness h) =>
     h.container.read(appointmentsProvider);
 AppointmentsController listOf(AuthHarness h) =>
     h.container.read(appointmentsProvider.notifier);
+AppointmentActionsController actionsOf(AuthHarness h) {
+  h.read(appointmentActionsProvider);
+  return h.container.read(appointmentActionsProvider.notifier);
+}
+
+int? busyOf(AuthHarness h) => h.container.read(appointmentActionsProvider);
 AppointmentsRepository repoOf(AuthHarness h) =>
     h.container.read(appointmentsRepositoryProvider);
 AppointmentEditorController editorOf(AuthHarness h) {
@@ -205,14 +211,14 @@ void main() {
       serveLists(h, past: [appointmentJson(status: 'completed')]);
       final before = signalOf(h);
 
-      final outcome = await listOf(h).complete(stateOf(h).past!.single);
+      final outcome = await actionsOf(h).complete(stateOf(h).past!.single);
       await settle(() => stateOf(h).past!.single.isCompleted);
 
       expect(outcome.ok, isTrue);
       expect(h.backend.count('POST /me/appointments/3/complete'), 1);
       expect(signalOf(h), before + 1);
       expect(h.backend.count(_list), 4, reason: 'two lists, twice');
-      expect(stateOf(h).busyId, isNull);
+      expect(busyOf(h), isNull);
     });
 
     test('cancel and delete use their own requests', () async {
@@ -225,8 +231,8 @@ void main() {
         ..on('DELETE /me/appointments/3', const FakeAnswer(204));
       final a = stateOf(h).upcoming!.single;
 
-      expect((await listOf(h).cancel(a)).ok, isTrue);
-      expect((await listOf(h).delete(a)).ok, isTrue);
+      expect((await actionsOf(h).cancel(a)).ok, isTrue);
+      expect((await actionsOf(h).delete(a)).ok, isTrue);
       expect(h.backend.count('POST /me/appointments/3/cancel'), 1);
       expect(h.backend.count('DELETE /me/appointments/3'), 1);
     });
@@ -243,9 +249,9 @@ void main() {
         ),
       );
       final a = stateOf(h).upcoming!.single;
-      final first = listOf(h).cancel(a);
-      expect(stateOf(h).busyId, 3);
-      final second = await listOf(h).delete(a);
+      final first = actionsOf(h).cancel(a);
+      expect(busyOf(h), 3);
+      final second = await actionsOf(h).delete(a);
       expect(second.ok, isFalse);
       expect(second.message, isNull, reason: 'nothing to say');
       expect((await first).ok, isTrue);
@@ -264,7 +270,7 @@ void main() {
           ),
         );
         serveLists(h);
-        final outcome = await listOf(h).delete(stateOf(h).upcoming!.single);
+        final outcome = await actionsOf(h).delete(stateOf(h).upcoming!.single);
         await settle(() => stateOf(h).upcoming!.isEmpty);
         expect(outcome.ok, isFalse);
         expect(outcome.message, 'This appointment was already deleted.');
@@ -282,7 +288,7 @@ void main() {
         ),
       );
       final before = signalOf(h);
-      final outcome = await listOf(h).complete(stateOf(h).past!.single);
+      final outcome = await actionsOf(h).complete(stateOf(h).past!.single);
       expect(
         outcome.message,
         'This appointment was already marked done or cancelled.',
@@ -303,7 +309,7 @@ void main() {
         ),
       );
       final before = signalOf(h);
-      final outcome = await listOf(h).complete(stateOf(h).past!.single);
+      final outcome = await actionsOf(h).complete(stateOf(h).past!.single);
       expect(outcome.message, 'This appointment has not happened yet.');
       expect(outcome.requestId, isNull);
       expect(signalOf(h), before);
@@ -322,7 +328,7 @@ void main() {
         )
         ..answers['GET /me/calendar'] = [FakeAnswer(200, deckMonthJson())];
 
-      await listOf(h).cancel(stateOf(h).upcoming!.single);
+      await actionsOf(h).cancel(stateOf(h).upcoming!.single);
       await settle(() => h.backend.count('GET /me/calendar') > months);
       expect(h.backend.count('GET /me/calendar'), months + 1);
     });
@@ -589,6 +595,31 @@ void main() {
           now,
         )['date'],
         'Choose a date within a year from today.',
+      );
+    });
+  });
+
+  group('the reminder tag', () {
+    test('the next reminder the server will send, none when off or past', () {
+      final a = sample(); // 10 December 14:00 UTC
+      String? at(DateTime now, {bool? on = true}) =>
+          nextReminderText(a, now, remindersOn: on);
+      expect(at(DateTime.utc(2026, 12, 9, 13)), 'Reminder the day before');
+      expect(at(DateTime.utc(2026, 12, 9, 14)), 'Reminder 2 hours before');
+      expect(at(DateTime.utc(2026, 12, 10, 11, 59)), 'Reminder 2 hours before');
+      expect(at(DateTime.utc(2026, 12, 10, 12)), isNull);
+      expect(at(DateTime.utc(2026, 12, 9), on: false), isNull);
+      expect(at(DateTime.utc(2026, 12, 9), on: null), isNull);
+      final cancelled = Appointment.fromJson(
+        appointmentJson(status: 'cancelled'),
+      );
+      expect(
+        nextReminderText(
+          cancelled,
+          DateTime.utc(2026, 12, 9),
+          remindersOn: true,
+        ),
+        isNull,
       );
     });
   });

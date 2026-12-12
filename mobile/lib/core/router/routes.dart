@@ -65,6 +65,14 @@ abstract final class Routes {
   /// around the user's location).
   static const mapNearby = '/map/nearby';
 
+  /// The appointment tracker (Phase 5 Step 6), full screen above the tabs: My appointments (33,
+  /// or 38 when nothing is recorded) from the Calendar tab; add / change (34, an AppointmentArgs in
+  /// `extra`) from the list or a clinic's "I booked an appointment"; one appointment
+  /// (`?id=`) from the calendar.
+  static const appointments = '/appointments';
+  static const appointmentEdit = '/appointments/edit';
+  static const appointmentView = '/appointments/view';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 
