@@ -535,6 +535,21 @@ void main() {
       expect(push.settingsOpened, 1);
     });
 
+    testWidgets('the refused note closes by itself', (tester) async {
+      final push = FakePush()
+        ..allowed = false
+        ..askAnswer = false;
+      await openToday(tester, push: push);
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Notifications are off for SkinCare on this phone.'),
+        findsNothing,
+      );
+    });
+
     testWidgets('"Not now" hides the card', (tester) async {
       await openToday(tester, push: FakePush()..allowed = false);
 

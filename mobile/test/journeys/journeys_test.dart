@@ -1,6 +1,7 @@
-// Whole-app journeys (Phase 4 Step 9.1): the real app, screen by screen as a user taps it, on a
-// PretendServer that remembers what was saved. Each journey crosses several features (accounts,
-// onboarding, profile, push), which the feature tests check one at a time.
+// Whole-app journeys (Phase 4 Step 9.1, daily care added in Phase 5 Step 8.1): the real app, screen
+// by screen as a user taps it, on a PretendServer that remembers what was saved. Each journey
+// crosses several features (accounts, onboarding, profile, push, routine, Today, safety, calendar,
+// appointments), which the feature tests check one at a time.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,14 +10,20 @@ import 'package:skincare/core/device/device_location.dart';
 import 'package:skincare/core/device/device_time_zone.dart';
 import 'package:skincare/core/providers.dart';
 import 'package:skincare/core/push/push_messaging.dart';
+import 'package:skincare/features/appointments/screens/appointments_screen.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
+import 'package:skincare/features/calendar/screens/calendar_screen.dart';
 import 'package:skincare/features/notifications/screens/notifications_screen.dart';
 import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
+import 'package:skincare/features/routine/screens/routine_screens.dart';
+import 'package:skincare/features/safety/screens/safety_screens.dart';
 import 'package:skincare/features/shell/today_tab.dart';
 import 'package:skincare/features/start/start_screens.dart';
+import 'package:skincare/features/today/screens/today_screen.dart';
 
 import '../support/fake_device.dart';
 import '../support/fake_google.dart';
+import '../support/safety_answers.dart' show noOtherProductNote;
 import 'pretend_server.dart';
 
 Finder field(String label) => find.byKey(ValueKey('field-$label'));
@@ -130,6 +137,48 @@ void existingAccount(PretendServer server, String email) {
     password: 'a long password',
     verified: true,
   )..quizVersion = server.quizVersion;
+}
+
+/// Today → recommendations → every step with its Top pick ([picks] = product to tap per step
+/// number, 1-based) → review → saved → back on Today.
+Future<void> buildRoutine(
+  WidgetTester tester, {
+  int steps = 4,
+  Map<int, String> picks = const {},
+}) async {
+  expect(find.text('Get your routine'), findsOneWidget);
+  await tapText(tester, 'See my recommendations');
+  expect(find.byType(SkinTodayScreen), findsOneWidget);
+  await tapText(tester, 'Build my routine');
+  for (var i = 1; i <= steps; i++) {
+    final pick = picks[i];
+    if (pick != null) await tapText(tester, pick);
+    await tapText(tester, 'Choose · $i of $steps');
+  }
+  expect(find.byType(ReviewRoutineScreen), findsOneWidget);
+  await tapText(tester, 'Save my routine');
+  expect(find.byType(RoutineReadyScreen), findsOneWidget);
+  await tapText(tester, 'Start today');
+  expect(find.byType(TodayScreen), findsOneWidget);
+}
+
+Finder stepRow(int id) => find.byKey(ValueKey('step-$id'));
+
+/// Scrolls Today to the step and ticks it (the tick shows once the server answered).
+Future<void> tick(WidgetTester tester, int id) async {
+  await tester.scrollUntilVisible(
+    stepRow(id),
+    300,
+    scrollable: find
+        .descendant(
+          of: find.byType(TodayScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(stepRow(id));
+  await tester.pumpAndSettle();
 }
 
 Future<void> resumeApp(WidgetTester tester) async {
@@ -380,6 +429,225 @@ void main() {
         findsOneWidget,
         reason: 'no number',
       );
+    },
+  );
+
+  testWidgets(
+    '8. a first routine: the recommendations, every step, saved, all ticked; kept after a restart',
+    (tester) async {
+      final server = PretendServer();
+      final phone = Phone('phone-1');
+      await startApp(tester, server, phone);
+      await signUp(
+        tester,
+        server,
+        name: 'Lina Saad',
+        email: 'lina@example.com',
+      );
+      await onboard(tester);
+
+      // the calendar seen before there is a routine: no routine marks yet
+      await tapText(tester, 'Calendar');
+      expect(find.bySemanticsLabel(RegExp('^Routine')), findsNothing);
+      await tapText(tester, 'Today');
+
+      await buildRoutine(tester, picks: {1: 'Gentle Gel'});
+      final care = server.account('lina@example.com').care;
+      expect(
+        [for (final s in care.routine!) '${s.timeOfDay} ${s.productName}'],
+        [
+          'morning Cetaphil Gentle Gel',
+          'morning La Roche-Posay UV Fluid SPF 50',
+          'evening CeraVe Foaming Cleanser',
+          'evening La Roche-Posay Retinol B3 Serum',
+        ],
+        reason: 'what was chosen, nothing else',
+      );
+      expect(care.routine!.last.days, retinolDays(), reason: 'its own nights');
+      expect(find.text('Get your routine'), findsNothing);
+      expect(find.text('0 of 4 steps done'), findsOneWidget);
+
+      for (final step in care.routine!) {
+        await tick(tester, step.id);
+      }
+      expect(care.doneToday, hasLength(4), reason: 'every tick reached it');
+      await tester.scrollUntilVisible(
+        find.text('All 4 steps done'),
+        -300,
+        scrollable: find
+            .descendant(
+              of: find.byType(TodayScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^Streak: 1 day in a row')),
+        findsOneWidget,
+      );
+
+      // the calendar, opened before, follows the saved routine and the ticks
+      await tapText(tester, 'Calendar');
+      expect(
+        find.bySemanticsLabel(RegExp('Routine all done: 4 of 4 steps')),
+        findsWidgets,
+      );
+      await tapText(tester, 'Today');
+
+      // started again: the ticks and the streak come from the server
+      await closeApp(tester, phone);
+      await startApp(tester, server, phone);
+      expectToday();
+      expect(find.text('All 4 steps done'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('^Streak: 1 day in a row')),
+        findsOneWidget,
+      );
+
+      // the calendar marks today complete, in words too
+      await tapText(tester, 'Calendar');
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Routine all done: 4 of 4 steps')),
+        findsWidgets,
+      );
+    },
+  );
+
+  testWidgets(
+    '9. a pregnancy declared after saving: the retinol night is paused, then removed and saved',
+    (tester) async {
+      final server = PretendServer();
+      final phone = Phone('phone-1');
+      await startApp(tester, server, phone);
+      await signUp(
+        tester,
+        server,
+        name: 'Maya Khoury',
+        email: 'maya@example.com',
+      );
+      await onboard(tester);
+      await buildRoutine(tester);
+      final maya = server.account('maya@example.com');
+      final retinol = maya.care.routine!.last;
+
+      await tapText(tester, 'Profile');
+      await tapText(tester, 'Pregnancy or breastfeeding');
+      await tapText(tester, 'Yes');
+      expect(maya.pregnant, isTrue);
+
+      // Today: the red card first; the step cannot be ticked
+      await tapText(tester, 'Today');
+      expect(find.text('Paused for your safety'), findsOneWidget);
+      expect(
+        find.text('0 of 3 steps done'),
+        findsOneWidget,
+        reason: 'the paused night no longer counts',
+      );
+      await tapText(tester, 'See what to do');
+      expect(find.byType(SafetyPausedScreen), findsOneWidget);
+      expect(find.text(noOtherProductNote), findsOneWidget);
+      expect(find.text(UnsafeStepCard.chooseLabel), findsNothing);
+
+      await tapText(tester, UnsafeStepCard.removeLabel);
+      await tester.tap(find.text(UnsafeStepCard.removeLabel).last); // confirm
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewRoutineScreen), findsOneWidget);
+      expect(maya.care.routine!.last.id, retinol.id, reason: 'the user saves');
+      await tapText(tester, 'Save my routine');
+      await tapText(tester, 'Start today');
+
+      expect([
+        for (final s in maya.care.routine!) s.productName,
+      ], isNot(contains(retinol.productName)));
+      expect(maya.care.routine, hasLength(3));
+      expect(find.text('Paused for your safety'), findsNothing);
+      expect(find.text('0 of 3 steps done'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    '10. an appointment: recorded from the calendar, its reminder tapped, then cancelled',
+    (tester) async {
+      final server = PretendServer();
+      final phone = Phone('phone-1');
+      await startApp(tester, server, phone);
+      await signUp(
+        tester,
+        server,
+        name: 'Omar Nader',
+        email: 'omar@example.com',
+      );
+      await onboard(tester);
+
+      await tapText(tester, 'Calendar');
+      final calendarList = find
+          .descendant(
+            of: find.byType(CalendarScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('my-appointments')),
+        200,
+        scrollable: calendarList,
+      );
+      await tester.tap(find.byKey(const ValueKey('my-appointments')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('add-first-appointment')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('change-place')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('clinic-search')),
+        'rosary',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('clinic-40')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('field-doctor')),
+        'Dr. Haddad',
+      );
+      final save = find.byKey(const ValueKey('save-appointment'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      final omar = server.account('omar@example.com');
+      final saved = omar.care.appointments.single;
+      expect(saved['doctor'], 'Dr. Haddad');
+      expect((saved['at']! as DateTime).isAfter(DateTime.now()), isTrue);
+      final id = saved['id']! as int;
+      expect(find.byKey(ValueKey('appointment-$id')), findsOneWidget);
+
+      // its reminder, tapped while the app is open: that appointment
+      server.notify(
+        'omar@example.com',
+        [phone],
+        type: 'appointment_update',
+        title: '📅 Appointment tomorrow',
+        message: 'With Dr. Haddad at Rosary Sisters Hospital.',
+        appointmentId: id,
+      );
+      phone.push.tap(phone.delivered.last);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppointmentScreen), findsOneWidget);
+      expect(find.textContaining('Dr. Haddad'), findsWidgets);
+      expect(omar.inbox.single['is_read'], isTrue);
+
+      // cancelled from there: asked first, then kept as cancelled (not deleted)
+      await tester.tap(find.byKey(ValueKey('more-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel appointment').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel appointment').last);
+      await tester.pumpAndSettle();
+      expect(saved['status'], 'cancelled');
+      expect(omar.care.appointments, hasLength(1));
     },
   );
 }

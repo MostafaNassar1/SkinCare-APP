@@ -117,7 +117,11 @@ class _AppointmentEditorScreenState
             content: Text(
               _before == null ? 'Appointment added' : 'Appointment saved',
             ),
-            // recorded from a clinic on the map: the list is one tap away
+            // recorded from a clinic on the map: the list is one tap away. Not kept on screen
+            // until tapped (Flutter's default with an action): it followed the user to other
+            // tabs in the Phase 5 Step 8.2 real run; the list is also on the Calendar tab.
+            persist: false,
+            duration: const Duration(seconds: 6),
             action: widget.args.place == null
                 ? null
                 : SnackBarAction(
