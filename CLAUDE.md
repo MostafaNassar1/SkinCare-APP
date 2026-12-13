@@ -348,12 +348,15 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `invalid_event_time` beyond 5 years). `GET /me/calendar.ics` (RFC 5545 by hand in
   `services/ics_service.py`: CRLF, 75-byte folding, escaping, UTC times, stable UIDs; last 30 days +
   next 365; appointments 1 h with a 2 h alarm, cancelled = STATUS:CANCELLED; `no-store`).
-- Open decisions: hosting (>= 1 GB RAM because of the models); weather = Open-Meteo. Hosting discussion PARKED by
-  the student until Phase 5 Step 8 (re-check every free plan's official page then; deploy at the start of Phase 6).
-  Leaning on 2026-12-07: database = Supabase free (choose the region, e.g. Frankfurt; no backups on the free plan
-  → our own nightly pg_dump; Aiven rejected: no region choice, 20 connections), backend = Oracle Always Free in
-  the same region (fallback: Hugging Face Spaces). Render rejected (free = 512 MB RAM, 0.1 CPU, sleeps after 15 min:
-  the measured scan needs ~550 MB and real CPU). Vercel only for the Phase 7 React admin (the Flutter app is an APK).
+- **Hosting (decided by the student 2026-12-13, official pages re-checked 2026-12-12; weather = Open-Meteo):**
+  backend = Oracle Cloud Always Free Ampere A1 (2 OCPU, 12 GB, home region, never sleeps), database = Supabase Free
+  (500 MB, region chosen), BOTH in Frankfurt. Deploy = **Phase 6 Step 1** (nothing signed up for yet: the student said
+  not to start). Risks: Oracle reclaims an instance idle for 7 days (CPU < 20 %); Supabase Free pauses after 1 week
+  without activity (the scheduler's 5-min queries should prevent it: verify at deployment) and has NO backups → our own
+  nightly pg_dump; no free fallback left (Hugging Face Docker Spaces now paid, Koyeb no free web service). Rejected:
+  Render (512 MB, 0.1 CPU, sleeps after 15 min, free Postgres deleted after 30 days; the scan needs ~550 MB), Neon
+  (scales to zero after 5 min, 100 CU-hours), Google e2-micro (US regions only), Aiven (no region choice, 20
+  connections). Vercel only for the Phase 7 React admin (the Flutter app is an APK).
 - The local DB password is the PostgreSQL default (same as the username): fine for local
   development only, **must be changed to a strong one before hosting**.
 
@@ -1097,3 +1100,23 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     notification in the shade (`adb shell cmd statusbar expand-notifications`); `am kill` does not end the app, use
     `run-as com.mostafanassar.skincare kill -9 <pid>`.
     PR #40 squash-merged 2026-12-12, tag `phase5-step7`.
+  - Step 8 (integration, branch `mostafa/feature/phase5-step8-integration`, 2026-12-12/13). 8.1 journey tests: the
+    PretendServer learned daily care in `test/journeys/pretend_care.dart` (`part of` pretend_server.dart: a 4-product
+    catalogue, saved routine with today's ticks moved by (time, mapping), logs / streak / badges, the retinol step's days
+    = today +0/+2/+4 so no weekday dependence, pregnancy → retinol unsafe with no other product, calendar, place search,
+    appointments; `notify(appointmentId:)`). 3 new journeys (10 in total): first routine built, ticked, streak + calendar
+    mark, kept after a restart; pregnancy declared after saving → Paused for your safety → Remove → save; appointment from
+    the calendar → its reminder tapped → that appointment → cancelled. 9 of 10 deliberate breaks caught (the routine-saved
+    signal is covered by the tabs' re-reads). 8.2 real run (temporary copy `skincare_app_run82`, dropped, 0 server errors
+    in 189 requests): new account → quiz → 7-step routine → all ticked (1-day streak) → forecast (`run_scheduler_once`)
+    and tips → fragrance allergy paused both moisturizer steps → another product chosen (DB checked) → personal event →
+    appointment from the map (stored 16:30+02 = 4:30 PM). **Fixed:** Flutter 3.47 keeps a SnackBar with an action open
+    until tapped (`persist` defaults to true): "Appointment added · View" followed the user to other tabs → `persist:
+    false` + 6 s on that one and the notifications-refused note (tests fail on the old code); every new SnackBar with an
+    action must do the same. 8.3 accessibility: every Phase 5 screen at 200 % text OK, icon-only buttons and calendar days
+    have spoken names; landscape at 200 % = small scrolling windows (known, accepted). 8.4 hosting decided (see
+    "Hosting"). 8.5 `Final Year Project\Documentation\Phase 5 Summary (Daily Care).docx` (6 pages, same layout as Phase 4).
+    541 Flutter + 1,238 backend tests.
+- **Phase 5 COMPLETE on 2026-12-13** (Steps 1-8 + 2 bug fixes; 541 Flutter + 1,238 backend tests). Next: Phase 6 Step 1
+  = deployment (Oracle A1 + Supabase, Frankfurt), then scans in the app, privacy notice, real phone, release APK. Model
+  improvements (if the professor asks) = their own branch from main at any time before the defence.
