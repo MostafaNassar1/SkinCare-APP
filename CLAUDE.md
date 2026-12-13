@@ -1116,7 +1116,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     action must do the same. 8.3 accessibility: every Phase 5 screen at 200 % text OK, icon-only buttons and calendar days
     have spoken names; landscape at 200 % = small scrolling windows (known, accepted). 8.4 hosting decided (see
     "Hosting"). 8.5 `Final Year Project\Documentation\Phase 5 Summary (Daily Care).docx` (6 pages, same layout as Phase 4).
-    541 Flutter + 1,238 backend tests.
+    541 Flutter + 1,238 backend tests. PR #41 squash-merged 2026-12-13, tag `phase5-step8`.
 - **Phase 5 COMPLETE on 2026-12-13** (Steps 1-8 + 2 bug fixes; 541 Flutter + 1,238 backend tests). Next: Phase 6 Step 1
   = deployment (Oracle A1 + Supabase, Frankfurt), then scans in the app, privacy notice, real phone, release APK. Model
   improvements (if the professor asks) = their own branch from main at any time before the defence.
