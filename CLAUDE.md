@@ -348,17 +348,35 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `invalid_event_time` beyond 5 years). `GET /me/calendar.ics` (RFC 5545 by hand in
   `services/ics_service.py`: CRLF, 75-byte folding, escaping, UTC times, stable UIDs; last 30 days +
   next 365; appointments 1 h with a 2 h alarm, cancelled = STATUS:CANCELLED; `no-store`).
-- **Hosting (decided by the student 2026-12-13, official pages re-checked 2026-12-12; weather = Open-Meteo):**
-  backend = Oracle Cloud Always Free Ampere A1 (2 OCPU, 12 GB, home region, never sleeps), database = Supabase Free
-  (500 MB, region chosen), BOTH in Frankfurt. Deploy = **Phase 6 Step 1** (nothing signed up for yet: the student said
-  not to start). Risks: Oracle reclaims an instance idle for 7 days (CPU < 20 %); Supabase Free pauses after 1 week
-  without activity (the scheduler's 5-min queries should prevent it: verify at deployment) and has NO backups → our own
-  nightly pg_dump; no free fallback left (Hugging Face Docker Spaces now paid, Koyeb no free web service). Rejected:
-  Render (512 MB, 0.1 CPU, sleeps after 15 min, free Postgres deleted after 30 days; the scan needs ~550 MB), Neon
-  (scales to zero after 5 min, 100 CU-hours), Google e2-micro (US regions only), Aiven (no region choice, 20
-  connections). Vercel only for the Phase 7 React admin (the Flutter app is an APK).
-- The local DB password is the PostgreSQL default (same as the username): fine for local
-  development only, **must be changed to a strong one before hosting**.
+- **Hosting (CHANGED by the student 2026-12-14, Phase 6 Step 1):** the LAPTOP is the production server, reached through
+  **ngrok's free tunnel** at the fixed address `https://fame-battalion-corridor.ngrok-free.dev` (ngrok account = the
+  same Google account as the Google Cloud project; free plan: no card, no time limit, 1 GB out + 20,000 HTTP requests a
+  month per its docs page, its pricing page says a one-time $5 credit instead: unresolved; `*.ngrok-free.*`
+  interstitial only for browser User-Agents). It runs ONLY when the student starts it (testing, the presentation):
+  online only while the laptop and its internet are on; reminders / the 11:00 forecast only while it runs.
+  Why: the student has NO payment card, so Oracle (card check required, Oracle Academy students excepted: ask IUL) is
+  impossible; Azure for Students refused the university email at Microsoft sign-in; no free host without a card has
+  the ~550 MB the scan needs (Render 512 MB / 0.1 CPU / sleeps; HF Docker Spaces paid; Koyeb none). Supabase not used
+  (the database stays next to the laptop backend). Rejected option 2 (API on Render + Supabase, scans forwarded to the
+  laptop). The 2026-12-13 Oracle A1 + Supabase Frankfurt plan stays in the report as the intended production setup.
+  ngrok ends the https connection, so its servers could read the traffic (Traffic Inspector "full capture" checked OFF
+  by the student; local viewer off: `web_addr: false`): say it in the privacy notice. iPhone: not supported (needs a Mac
+  + $99/year Apple account). Vercel only for the Phase 7 React admin.
+- **Production (Phase 6 Step 1, `deploy/README.md`):** database `skincare_app_prod` (own login `skincare_app`, no admin
+  rights, cannot open the dev DB) on the same PostgreSQL 16; settings in `C:\SkinCareData\secrets\backend-production.env`
+  (ENVIRONMENT=production, DB_*, its own JWT_SECRET; overrides backend/.env), ngrok key in `...\secrets\ngrok.yml`.
+  Start = `Desktop\Start SkinCare server.cmd` → `deploy/start-production.ps1`: pg_dump backup to
+  `C:\SkinCareData\backups\production` (keeps 14; no backup = no start; restore tested 2026-12-14, 36 tables identical),
+  `python -m app.scripts.migration_status` (0 up to date / 10 code adds migrations: asks y/N / 20 DB newer than the
+  code: refuses), uvicorn on 127.0.0.1:**8001** with one worker (dev keeps 8000), logs in `C:\SkinCareData\logs\production`,
+  then ngrok in the same window (closing it stops both). `ENVIRONMENT=production` refuses unsafe settings
+  (`Settings.production_is_safe`: JWT secret >= 43 chars, not the postgres login, strong DB password, smtp, fcm, domain
+  check, bcrypt >= 12, models dir, Google client, no CORS "*") and hides /docs, /redoc, /openapi.json; tests force
+  ENVIRONMENT=development. Dev data never goes to production (copy only reference data: places imported with
+  `import_osm_places`, product picture links copied). Run a production script: load the env file first (see README).
+- PostgreSQL 16 hardened 2026-12-14: the `postgres` password is strong (in backend/.env; old .env copy in the secrets
+  folder), `pg_hba.conf` 127.0.0.1 `trust` → `scram-sha-256` (before: any local program connected with no password),
+  `listen_addresses = 'localhost'` (backups `*.bak-step1.2` in the data folder). pgAdmin needs the new password.
 
 ## Progress
 - Phase 1 (database): done, then rebuilt as v2 on 2026-10-08.
@@ -1120,3 +1138,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
 - **Phase 5 COMPLETE on 2026-12-13** (Steps 1-8 + 2 bug fixes; 541 Flutter + 1,238 backend tests). Next: Phase 6 Step 1
   = deployment (Oracle A1 + Supabase, Frankfurt), then scans in the app, privacy notice, real phone, release APK. Model
   improvements (if the professor asks) = their own branch from main at any time before the defence.
+- **Phase 6 Step 1** (deployment, branch `mostafa/feature/phase6-step1-deploy`, 2026-12-13/14): hosting changed to the
+  laptop + ngrok (see "Hosting" and "Production"). 1.1 ngrok account + agent 3.39 (winget's package installs 3.3.1:
+  `ngrok update`). 1.2 production DB + login, passwords, PostgreSQL hardened, migrations, 1,338 places, 32 picture
+  links. 1.3 production checks + hidden docs (backend) and `User-Agent: SkinCare/<pubspec version>` (`appUserAgent` in
+  api_client.dart, checked against pubspec by a test). 1.4 start script, backups, migration check. 1.5 real run through
+  the tunnel (emulator, `adb reverse` removed; debug APK built with `--dart-define=API_BASE_URL=https://fame-...`): real
+  sign-up + Gmail code, quiz, routine, tick, real FCM reminder (`run_scheduler_once --now` with the production env), Google
+  sign-in linked to the email account, 0 server errors; a dev login is refused by production (own JWT secret). **Fixed:**
+  with the server off ngrok answers (404 ERR_NGROK_3200 / 502 ERR_NGROK_8012, header `Ngrok-Error-Code`) and Today said
+  "Something went wrong… tell us the code" → `ApiException.serverOffline` (a connection problem, never a sign-out),
+  `problemTitle`, `isServerOffline`, and ONE error page `ErrorState.forFailure` on every screen (Today and screens 28-30
+  had ignored the failure kind). Test answers `ngrokEndpointOffline` / `ngrokBackendStopped` in fake_backend.dart.
+  Open (the student's decision: later, not an obstacle): sign-up 4.2 s, verify-email 2.0 s, `/auth/google` 6.6 s on the
+  production server (same as Phase 4). Not yet tested: a scan through the tunnel (scan screens = later in Phase 6).
+  1,266 backend + 551 Flutter tests.
