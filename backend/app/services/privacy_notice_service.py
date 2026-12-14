@@ -1,6 +1,7 @@
 """The privacy notice of the whole app (decided 2026-12-04: written in Phase 6 with the scan consent,
 saying what each piece of data is used for). Served by GET /privacy-notice, so the app hard-codes
-none of it and a correction needs no new app version. Checked by the student.
+none of it and a correction needs no new app version. Approved by the student 2026-12-14
+(no contact line: the student's decision).
 
 Keep it TRUE: every sentence must match what the code does (the tests check a few of them).
 """

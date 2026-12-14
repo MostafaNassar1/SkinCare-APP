@@ -3,7 +3,8 @@
 Recorded on the server (decision B, 2026-12-02): who agreed, when, to which VERSION of the text.
 Changing what the text promises = raise VERSION, so everyone is asked again before the next scan.
 Withdrawing stops new scans; scans already taken stay until the user deletes them (choice B,
-2026-12-14). The texts are served to the app (it hard-codes none); checked by the student.
+2026-12-14). The texts are served to the app (it hard-codes none); approved by the student
+2026-12-14.
 Wording rules: visible concerns only, never a diagnosis.
 """
 
