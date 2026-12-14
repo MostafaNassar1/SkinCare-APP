@@ -112,7 +112,14 @@ class Person:
     def quiz(self, **answers):
         return self.call("POST", "/me/skin-quiz", json={"answers": NORMAL | answers})
 
+    def agree_to_scans(self):
+        """Screen 42, as the app does it: read the agreement, accept the version shown."""
+        shown = self.get("/me/scan-consent")
+        if not shown["agreed"]:
+            self.call("POST", "/me/scan-consent", json={"version": shown["version"]})
+
     def scan(self):
+        self.agree_to_scans()
         return self.call("POST", "/me/scans", 201, content=b"photo")
 
     def top_picks(self, days_of: dict[str, list[str]] | None = None) -> list[dict]:

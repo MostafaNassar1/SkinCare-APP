@@ -15,6 +15,7 @@ from app.routes import (
     appointment_routes,
     auth_routes,
     calendar_routes,
+    consent_routes,
     device_routes,
     forecast_routes,
     health_routes,
@@ -83,6 +84,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routine_routes.router)
     app.include_router(routine_routes.streak_router)
     app.include_router(scan_routes.router)
+    app.include_router(consent_routes.router)
+    app.include_router(consent_routes.privacy_router)
     app.include_router(referral_routes.router)
     app.include_router(recommendation_routes.router)
     app.include_router(places_routes.router)

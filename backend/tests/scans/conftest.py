@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.controllers import scan_controller
 from app.core.config import get_settings
-from app.models import User
-from app.services import scan_photo_storage
+from app.models import ScanConsent, User
+from app.services import scan_consent_service, scan_photo_storage
 from app.services.image_storage_service import ImageStorageError
 from app.services.skin_ai.analyzer import Analysis, Spot
 from app.services.skin_ai.faces import Face
@@ -111,6 +111,14 @@ def storage(monkeypatch) -> FakeStorage:
     return fake
 
 
+@pytest.fixture(autouse=True)
+def agreed(db: Session, app_user: User) -> None:
+    """The scan tests start after screen 42: the user agreed to the current text (the agreement
+    itself is tested in tests/consent/)."""
+    db.add(ScanConsent(user_id=app_user.id, version=scan_consent_service.VERSION))
+    db.flush()
+
+
 @pytest.fixture
 def scan(client, user_headers, ai, storage):
     """Send one photo; returns the response."""
@@ -128,5 +136,7 @@ def other_headers(db: Session) -> dict[str, str]:
     user = User(full_name="Other", email="other@example.com", password_hash="x",
                 email_verified=True)  # fmt: skip
     db.add(user)
+    db.flush()
+    db.add(ScanConsent(user_id=user.id, version=scan_consent_service.VERSION))
     db.flush()
     return {"Authorization": f"Bearer {create_access_token(user.id, 'user')}"}

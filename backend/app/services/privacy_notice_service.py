@@ -1,0 +1,97 @@
+"""The privacy notice of the whole app (decided 2026-12-04: written in Phase 6 with the scan consent,
+saying what each piece of data is used for). Served by GET /privacy-notice, so the app hard-codes
+none of it and a correction needs no new app version. Checked by the student.
+
+Keep it TRUE: every sentence must match what the code does (the tests check a few of them).
+"""
+
+from dataclasses import dataclass
+from datetime import date
+
+VERSION = 1
+UPDATED_ON = date(2026, 12, 14)
+
+
+@dataclass(frozen=True)
+class Section:
+    id: str  # stable, for the app's list keys
+    title: str
+    points: tuple[str, ...]
+
+
+SECTIONS: tuple[Section, ...] = (
+    Section(
+        "who",
+        "Who we are",
+        (
+            "SkinCare is a final year project at IUL University, built by one student. It is a "
+            "test app, not a commercial service, and it is not a medical app.",
+        ),
+    ),
+    Section(
+        "what",
+        "What we keep, and why",
+        (
+            "Your account: your name and email, to log you in and send you codes. Your password "
+            "is never stored, only a scrambled form of it. With Google sign-in we keep your "
+            "Google account number.",
+            "Your profile and skin quiz answers, including pregnancy and allergies: to choose "
+            "products that are safe for you.",
+            "Your location, rounded to about 1 km, only if you share it: for the daily skin "
+            "forecast and the nearest pharmacies.",
+            "Your routine, ticks, streaks and badges: to show your progress.",
+            "The appointments and events you add: to remind you of them.",
+            "Your phone's notification address: to send you reminders.",
+            "Your face photos and scan results, only after you agree before your first scan: to "
+            "point out visible concerns and show your progress.",
+        ),
+    ),
+    Section(
+        "others",
+        "Services that handle your data",
+        (
+            "Cloudinary stores the face photos privately and the product pictures.",
+            "Google: Firebase delivers notifications, Gmail sends our emails, and Google checks "
+            "your Google sign-in.",
+            "Open-Meteo gives the weather for your rounded location, without your name.",
+            "OpenStreetMap draws the map: your phone asks it for map pictures directly.",
+            "ngrok connects the app to our server: everything you send passes through it.",
+        ),
+    ),
+    Section(
+        "never",
+        "What we never do",
+        (
+            "No ads, and your data is never sold or shared for marketing.",
+            "Your photos are never used to train the AI.",
+            "The app never diagnoses a disease or recommends medicine.",
+        ),
+    ),
+    Section(
+        "keep",
+        "How long we keep it",
+        (
+            "Until you delete it. Deleting a scan deletes its photo, and deleting your account "
+            "deletes everything at once.",
+            "An account whose email was never confirmed is deleted after 24 hours.",
+        ),
+    ),
+    Section(
+        "choices",
+        "Your choices",
+        (
+            "Change your profile, allergies, location and reminders in the app at any time.",
+            "Delete any scan, or withdraw your agreement to the scan in your profile.",
+            "Delete your account from your profile.",
+        ),
+    ),
+    Section(
+        "security",
+        "Keeping it safe",
+        (
+            "The app only talks to the server over an encrypted connection.",
+            "A link to one of your photos works for 10 minutes only.",
+            "Backups of the database stay on the developer's computer.",
+        ),
+    ),
+)
