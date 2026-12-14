@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skincare/core/network/api_client.dart';
 import 'package:skincare/core/network/api_exception.dart';
@@ -19,6 +21,33 @@ Future<ApiException> failure(Future<Object?> call) async {
 }
 
 void main() {
+  group('the app introduces itself', () {
+    test('every request carries the app name, never a browser name', () async {
+      final backend = FakeBackend()
+        ..on('GET /health', const FakeAnswer(200, {'status': 'ok'}))
+        ..on('POST /auth/login', const FakeAnswer(200, {}));
+      final client = clientWith(backend);
+
+      await client.getMap('/health');
+      await client.post('/auth/login', body: {'email': 'a@b.c'}, public: true);
+
+      expect(backend.seen, hasLength(2));
+      for (final request in backend.seen) {
+        expect(request.headers['User-Agent'], appUserAgent);
+      }
+      expect(appUserAgent, isNot(contains('Mozilla')));
+    });
+
+    test('the name carries the version of pubspec.yaml', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final version = RegExp(
+        r'^version:\s*(\d+\.\d+\.\d+)',
+        multiLine: true,
+      ).firstMatch(pubspec)!;
+      expect(appUserAgent, 'SkinCare/${version[1]}');
+    });
+  });
+
   group('answers', () {
     test('a JSON object', () async {
       final backend = FakeBackend()

@@ -47,7 +47,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if scheduler:
             scheduler.shutdown(wait=False)
 
-    app = FastAPI(title=settings.app_name, lifespan=lifespan)
+    # The API description (/docs, /redoc, /openapi.json) helps development; on the server real users
+    # reach, it would hand strangers a map of every endpoint, so production does not serve it.
+    hide_docs = settings.is_production
+    app = FastAPI(
+        title=settings.app_name,
+        lifespan=lifespan,
+        docs_url=None if hide_docs else "/docs",
+        redoc_url=None if hide_docs else "/redoc",
+        openapi_url=None if hide_docs else "/openapi.json",
+    )
     register_error_handlers(app)
 
     # The middleware added LAST runs FIRST. CORS is outermost so even error responses carry
