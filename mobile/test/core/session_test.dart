@@ -38,6 +38,7 @@ class Harness {
     });
     backend.serve(refreshRoute, (request) {
       if (refreshOffline) return const FakeAnswer.unreachable();
+      if (refreshServerOff) return ngrokEndpointOffline;
       final sent = (request.body as Map)['refresh_token'];
       if (sent != validRefresh) {
         return FakeAnswer(
@@ -74,6 +75,7 @@ class Harness {
   late String validRefresh;
   int rotations = 0;
   bool refreshOffline = false;
+  bool refreshServerOff = false;
 
   Future<void> signIn() => session.signIn(
     const TokenPair(
@@ -293,6 +295,21 @@ void main() {
         expect(await h.api.getMap('/me/profile'), {'id': 1});
       },
     );
+
+    test('the laptop server is off during the refresh: same session, try again later', () async {
+      final h = Harness();
+      await h.signIn();
+      h.now = h.now.add(const Duration(minutes: 15));
+      h.refreshServerOff = true;
+
+      final error = await failure(h.api.getMap('/me/profile'));
+      expect(error.code, ApiException.serverOffline);
+      expect(h.session.status, SessionStatus.signedIn);
+      expect(h.store.token, 'refresh-1');
+
+      h.refreshServerOff = false;
+      expect(await h.api.getMap('/me/profile'), {'id': 1});
+    });
 
     test(
       'a wrong password is an answer for the screen, not a refresh',

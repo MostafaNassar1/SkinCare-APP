@@ -60,12 +60,8 @@ class _Page extends StatelessWidget {
   }
 }
 
-Widget _loadFailed(ApiException failure, VoidCallback retry) => ErrorState(
-  title: failure.isConnectionProblem ? 'No connection' : 'Something went wrong',
-  message: failure.message,
-  requestId: (failure.status ?? 0) >= 500 ? failure.requestId : null,
-  onRetry: retry,
-);
+Widget _loadFailed(ApiException failure, VoidCallback retry) =>
+    ErrorState.forFailure(failure, onRetry: retry);
 
 // ---------------------------------------------------------------- 8 skin quiz
 

@@ -110,10 +110,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ];
     } else if (state.loadError != null) {
       body = [
-        ErrorState(
-          requestId: state.loadError!.requestId,
-          onRetry: controller.load,
-        ),
+        ErrorState.forFailure(state.loadError!, onRetry: controller.load),
       ];
     } else if (day == null) {
       body = [widget.noRoutine];

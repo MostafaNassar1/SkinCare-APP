@@ -135,3 +135,18 @@ Map<String, Object?> errorBody(
 ]) => {
   'error': {'code': code, 'message': message, 'details': details},
 };
+
+/// What ngrok answers in place of our backend (Phase 6: the laptop server behind ngrok's tunnel):
+/// its own HTML page with an `ngrok-error-code` header, never our error format.
+const ngrokEndpointOffline = FakeAnswer(
+  404,
+  '<!DOCTYPE html><html><body>The endpoint is offline.</body></html>',
+  {'ngrok-error-code': 'ERR_NGROK_3200'},
+);
+
+/// The tunnel is open but the backend behind it stopped.
+const ngrokBackendStopped = FakeAnswer(
+  502,
+  '<!DOCTYPE html><html><body>Failed to complete the tunnel connection.</body></html>',
+  {'ngrok-error-code': 'ERR_NGROK_8012'},
+);

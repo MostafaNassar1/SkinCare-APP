@@ -98,6 +98,12 @@ class ApiClient {
   );
 }
 
+/// The app's own name in every request. The backend is reached through ngrok's free tunnel
+/// (Phase 6), which puts a warning page in front of requests that look like a web browser's;
+/// a non-browser name such as this one is never shown it (ngrok's documented way to skip it).
+/// Same version as pubspec.yaml (checked by a test).
+const appUserAgent = 'SkinCare/1.0.0';
+
 /// The Dio every ApiClient uses: JSON both ways, timeouts that fit a phone network.
 Dio createDio(String baseUrl) => Dio(
   BaseOptions(
@@ -108,7 +114,7 @@ Dio createDio(String baseUrl) => Dio(
     sendTimeout: const Duration(seconds: 30),
     contentType: Headers.jsonContentType,
     responseType: ResponseType.json,
-    headers: {'Accept': 'application/json'},
+    headers: {'Accept': 'application/json', 'User-Agent': appUserAgent},
     // errors are read from the answer (status >= 400 still raises, with the answer attached)
     validateStatus: (status) => status != null && status < 400,
   ),

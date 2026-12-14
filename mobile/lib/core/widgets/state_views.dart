@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../network/api_exception.dart';
+
 import 'tone.dart';
 
 /// A list with nothing in it yet (deck screen 50): what it is for, and the next step.
@@ -55,12 +57,37 @@ class ErrorState extends StatelessWidget {
     this.title = 'Something went wrong',
     this.message = 'Please try again in a moment. If it keeps happening, tell us the code below.',
     this.requestId,
+    this.icon = Icons.sentiment_dissatisfied_rounded,
     required this.onRetry,
   });
+
+  /// The page for a failed load, the same on every screen: "No connection" / "Server offline"
+  /// with the reason, or "Something went wrong" with the server's reference when it crashed (5xx).
+  factory ErrorState.forFailure(
+    Object error, {
+    Key? key,
+    required VoidCallback onRetry,
+  }) {
+    if (error is! ApiException) return ErrorState(key: key, onRetry: onRetry);
+    final connection = error.isConnectionProblem;
+    return ErrorState(
+      key: key,
+      title: error.problemTitle,
+      message: error.message,
+      requestId: !connection && (error.status ?? 0) >= 500
+          ? error.requestId
+          : null,
+      icon: connection
+          ? Icons.cloud_off_rounded
+          : Icons.sentiment_dissatisfied_rounded,
+      onRetry: onRetry,
+    );
+  }
 
   final String title;
   final String message;
   final String? requestId;
+  final IconData icon;
   final VoidCallback onRetry;
 
   @override
@@ -76,11 +103,7 @@ class ErrorState extends StatelessWidget {
             color: Tone.grey.background,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            Icons.sentiment_dissatisfied_rounded,
-            size: 36,
-            color: Tone.grey.icon,
-          ),
+          child: Icon(icon, size: 36, color: Tone.grey.icon),
         ),
         const SizedBox(height: 16),
         Text(title, style: text.titleLarge, textAlign: TextAlign.center),

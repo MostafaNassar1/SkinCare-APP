@@ -344,7 +344,8 @@ class _Problem extends StatelessWidget {
     final gone = failure?.code == 'place_not_found';
     final message = gone
         ? 'This place is no longer on the map: it may have closed or moved.'
-        : failure?.isConnectionProblem ?? false
+        : (failure?.isConnectionProblem ?? false) &&
+              !(failure?.isServerOffline ?? false)
         ? 'No connection. Check your internet and try again.'
         : failure?.message ?? 'Something went wrong. Please try again.';
     return Column(

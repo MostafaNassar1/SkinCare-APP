@@ -16,7 +16,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8")
 
     app_name: str = "SkinCare API"
-    environment: str = "development"
+    # "production" = the server real users reach (Phase 6: the laptop through the ngrok tunnel).
+    # It refuses unsafe settings at start-up (see production_is_safe) and hides /docs.
+    environment: Literal["development", "production"] = "development"
 
     db_host: str = "localhost"
     db_port: int = 5433
@@ -115,6 +117,44 @@ class Settings(BaseSettings):
     # Browser origins allowed to call the API, e.g. ["http://localhost:5173"] for the React admin.
     # Empty = no browser access; the mobile app does not need CORS.
     cors_origins: list[str] = []
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @model_validator(mode="after")
+    def production_is_safe(self) -> "Settings":
+        """A production server must not start with development shortcuts.
+
+        Every problem is listed at once (by setting name, never by value: the error may be logged).
+        Development keeps its conveniences (console emails, the postgres login, a short secret).
+        """
+        if not self.is_production:
+            return self
+        problems = []
+        if len(self.jwt_secret) < 43:  # secrets.token_urlsafe(32) = 43 characters = 256 bits
+            problems.append("JWT_SECRET must be at least 43 random characters")
+        if self.db_user == "postgres":
+            problems.append("DB_USER must be the app's own login, not the postgres admin")
+        if len(self.db_password) < 16 or self.db_password in (self.db_user, "postgres"):
+            problems.append("DB_PASSWORD must be a strong password (16+ characters)")
+        if self.email_backend != "smtp":
+            problems.append("EMAIL_BACKEND must be smtp (codes must really be sent)")
+        if not self.email_check_deliverability:
+            problems.append("EMAIL_CHECK_DELIVERABILITY must be on")
+        if self.push_backend != "fcm":
+            problems.append("PUSH_BACKEND must be fcm (notifications must really be sent)")
+        if self.bcrypt_rounds < 12:
+            problems.append("BCRYPT_ROUNDS must be at least 12")
+        if not self.scan_models_dir:
+            problems.append("SCAN_MODELS_DIR must be set (scans would always fail)")
+        if not self.google_client_ids:
+            problems.append("GOOGLE_CLIENT_IDS must be set (Google sign-in would always fail)")
+        if "*" in self.cors_origins:
+            problems.append("CORS_ORIGINS must not contain *")
+        if problems:
+            raise ValueError("unsafe production settings: " + "; ".join(problems))
+        return self
 
     @property
     def database_url(self) -> URL:

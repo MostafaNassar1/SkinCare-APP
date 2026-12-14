@@ -77,14 +77,7 @@ class NearbyScreen extends ConsumerWidget {
       );
     } else if (state.failure != null) {
       final failure = state.failure!;
-      body = ErrorState(
-        title: failure.isConnectionProblem
-            ? 'No connection'
-            : 'Something went wrong',
-        message: failure.message,
-        requestId: (failure.status ?? 0) >= 500 ? failure.requestId : null,
-        onRetry: controller.load,
-      );
+      body = ErrorState.forFailure(failure, onRetry: controller.load);
     } else if (state.places.isEmpty) {
       body = EmptyState(
         icon: Icons.travel_explore_rounded,

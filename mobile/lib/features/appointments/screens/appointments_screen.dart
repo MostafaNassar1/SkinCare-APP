@@ -40,14 +40,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
 
     final Widget body;
     if (!state.loaded && failure != null) {
-      body = ErrorState(
-        title: failure.isConnectionProblem
-            ? 'No connection'
-            : 'Something went wrong',
-        message: failure.message,
-        requestId: (failure.status ?? 0) >= 500 ? failure.requestId : null,
-        onRetry: controller.refresh,
-      );
+      body = ErrorState.forFailure(failure, onRetry: controller.refresh);
     } else if (!state.loaded) {
       body = const Center(child: CircularProgressIndicator());
     } else if (state.isEmpty) {
@@ -152,7 +145,7 @@ class _Lists extends StatelessWidget {
               const SizedBox(height: 16),
               if (failure != null) ...[
                 Text(
-                  failure!.isConnectionProblem
+                  failure!.isConnectionProblem && !failure!.isServerOffline
                       ? 'No connection: this may not be up to date.'
                       : failure!.message,
                   key: const ValueKey('reread-failed'),
@@ -280,12 +273,8 @@ class AppointmentScreen extends ConsumerWidget {
           title: 'Appointment deleted',
           message: 'This appointment is no longer in your appointments.',
         ),
-      AsyncError() => ErrorState(
-        title: failure?.isConnectionProblem ?? false
-            ? 'No connection'
-            : 'Something went wrong',
-        message: failure?.message ?? 'Please try again.',
-        requestId: (failure?.status ?? 0) >= 500 ? failure?.requestId : null,
+      AsyncError(:final error) => ErrorState.forFailure(
+        error,
         onRetry: () => ref.invalidate(appointmentProvider(id)),
       ),
       _ => const Center(child: CircularProgressIndicator()),

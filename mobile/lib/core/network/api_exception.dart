@@ -35,12 +35,29 @@ class ApiException implements Exception {
   static const insecureConnection = 'insecure_connection';
   static const unexpectedResponse = 'unexpected_response';
 
-  /// No answer arrived (no internet, server off, timeout): the same request may simply be tried
-  /// again. Never a reason to log the user out.
+  /// The backend is not running: the laptop server (Phase 6) is reached through ngrok's tunnel,
+  /// and when it is off ngrok answers in its place (404 ERR_NGROK_3200 "endpoint offline", or 502
+  /// ERR_NGROK_8012 when the tunnel is open but the backend stopped).
+  static const serverOffline = 'server_offline';
+
+  /// No answer from the backend (no internet, server off, timeout): the same request may simply
+  /// be tried again. Never a reason to log the user out.
   bool get isConnectionProblem =>
       code == networkUnavailable ||
       code == timeout ||
-      code == insecureConnection;
+      code == insecureConnection ||
+      code == serverOffline;
+
+  /// The phone's internet works but our server does not answer: notes that say "check your
+  /// internet" must show [message] instead.
+  bool get isServerOffline => code == serverOffline;
+
+  /// The title of a page that could not be loaded because of this failure.
+  String get problemTitle => code == serverOffline
+      ? 'Server offline'
+      : isConnectionProblem
+      ? 'No connection'
+      : 'Something went wrong';
 
   /// A `details` value of the backend's error, e.g. `ex.detail('attempts_left')`.
   Object? detail(String key) {
@@ -108,6 +125,14 @@ class ApiException implements Exception {
   /// generic message (an HTML error page is never shown to the user).
   factory ApiException.fromResponse(Response<dynamic> response) {
     final status = response.statusCode;
+    // ngrok's own error page: our backend never answered (it is off or stopped)
+    if (response.headers.value('ngrok-error-code') != null) {
+      return ApiException(
+        code: serverOffline,
+        message: "The SkinCare server isn't running right now. Please try again later.",
+        status: status,
+      );
+    }
     final requestId = response.headers.value('x-request-id');
     final body = response.data;
     if (body is Map<String, dynamic>) {
