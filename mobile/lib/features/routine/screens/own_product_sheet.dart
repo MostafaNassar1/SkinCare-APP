@@ -162,11 +162,8 @@ class _OwnProductSheetState extends ConsumerState<OwnProductSheet> {
                           child: Center(child: CircularProgressIndicator()),
                         )
                       else if (state.loadError != null)
-                        ErrorState(
-                          title: state.loadError!.isConnectionProblem
-                              ? 'No connection'
-                              : 'Something went wrong',
-                          message: state.loadError!.message,
+                        ErrorState.forFailure(
+                          state.loadError!,
                           onRetry: sheet.load,
                         )
                       else ...[

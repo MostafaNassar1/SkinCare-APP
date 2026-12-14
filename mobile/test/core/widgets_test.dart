@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skincare/core/network/api_exception.dart';
 import 'package:skincare/core/theme/app_theme.dart';
 import 'package:skincare/core/widgets/app_tab_bar.dart';
 import 'package:skincare/core/widgets/app_tag.dart';
@@ -317,6 +318,51 @@ void main() {
       await tester.tap(find.text('Try again'));
       expect(retried, 1);
     });
+
+    testWidgets('error state for a failure: server offline', (tester) async {
+      await show(
+        tester,
+        ErrorState.forFailure(
+          const ApiException(
+            code: ApiException.serverOffline,
+            message: "The SkinCare server isn't running right now.",
+            status: 404,
+            requestId: 'abcdef0123',
+          ),
+          onRetry: () {},
+        ),
+      );
+
+      expect(find.text('Server offline'), findsOneWidget);
+      expect(
+        find.text("The SkinCare server isn't running right now."),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+      expect(find.textContaining('Ref.'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets(
+      'error state for a failure: a server crash shows its reference',
+      (tester) async {
+        await show(
+          tester,
+          ErrorState.forFailure(
+            const ApiException(
+              code: 'internal_error',
+              message: 'Something went wrong. Please try again.',
+              status: 500,
+              requestId: '4f2a91c0d1e24b7f',
+            ),
+            onRetry: () {},
+          ),
+        );
+
+        expect(find.text('Something went wrong'), findsOneWidget);
+        expect(find.text('Ref. 4f2a91c0'), findsOneWidget);
+      },
+    );
 
     testWidgets('error state without a reference', (tester) async {
       await show(tester, ErrorState(onRetry: () {}));

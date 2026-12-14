@@ -48,6 +48,47 @@ void main() {
     });
   });
 
+  group('the laptop server is off (ngrok answers instead)', () {
+    for (final (name, answer) in [
+      ('window closed: endpoint offline (404)', ngrokEndpointOffline),
+      ('tunnel open, backend stopped (502)', ngrokBackendStopped),
+    ]) {
+      test(name, () async {
+        final backend = FakeBackend()..on('GET /me/streak', answer);
+
+        final error = await failure(clientWith(backend).getMap('/me/streak'));
+
+        expect(error.code, ApiException.serverOffline);
+        expect(error.isConnectionProblem, isTrue);
+        expect(error.isServerOffline, isTrue);
+        expect(error.problemTitle, 'Server offline');
+        expect(error.message, contains("isn't running"));
+        expect(error.message, isNot(contains('<')));
+      });
+    }
+
+    test('a 404 without ngrok\'s header is still the backend\'s', () async {
+      final backend = FakeBackend()
+        ..on('GET /nothing', const FakeAnswer(404, '<html>Not found</html>'));
+
+      final error = await failure(clientWith(backend).getMap('/nothing'));
+
+      expect(error.code, 'not_found');
+      expect(error.isConnectionProblem, isFalse);
+      expect(error.problemTitle, 'Something went wrong');
+    });
+
+    test('no internet keeps its own title', () async {
+      final backend = FakeBackend()
+        ..on('GET /me/streak', const FakeAnswer.unreachable());
+
+      final error = await failure(clientWith(backend).getMap('/me/streak'));
+
+      expect(error.problemTitle, 'No connection');
+      expect(error.isServerOffline, isFalse);
+    });
+  });
+
   group('answers', () {
     test('a JSON object', () async {
       final backend = FakeBackend()

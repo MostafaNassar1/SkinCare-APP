@@ -323,6 +323,24 @@ void main() {
     expect(find.text('Even on cloudy days.'), findsOneWidget);
   });
 
+  testWidgets(
+    'the laptop server is off: Today says so, never "tell us the code"',
+    (tester) async {
+      await openToday(
+        tester,
+        before: (backend) {
+          backend.serve('GET /me/routine', (_) => ngrokEndpointOffline);
+        },
+      );
+
+      expect(find.text('Server offline'), findsOneWidget);
+      expect(find.textContaining("isn't running"), findsOneWidget);
+      expect(find.textContaining('tell us the code'), findsNothing);
+      expect(find.textContaining('Ref.'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+    },
+  );
+
   testWidgets('Today without a routine: "Get your routine"', (tester) async {
     await openToday(tester);
 

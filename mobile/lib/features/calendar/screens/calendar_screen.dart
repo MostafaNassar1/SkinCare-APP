@@ -192,14 +192,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 const CalendarLegend(),
                 const SizedBox(height: 20),
                 if (month == null && state.failure != null)
-                  ErrorState(
-                    title: state.failure!.isConnectionProblem
-                        ? 'No connection'
-                        : 'Something went wrong',
-                    message: state.failure!.message,
-                    requestId: (state.failure!.status ?? 0) >= 500
-                        ? state.failure!.requestId
-                        : null,
+                  ErrorState.forFailure(
+                    state.failure!,
                     onRetry: _calendar.refresh,
                   )
                 else

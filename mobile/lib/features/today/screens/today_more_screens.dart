@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/date_text.dart';
-import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_images.dart';
 import '../../../core/widgets/message_card.dart';
@@ -18,10 +17,8 @@ import 'today_widgets.dart';
 
 Widget _loading() => const Center(child: CircularProgressIndicator());
 
-Widget _failed(Object error, VoidCallback retry) => ErrorState(
-  requestId: error is ApiException ? error.requestId : null,
-  onRetry: retry,
-);
+Widget _failed(Object error, VoidCallback retry) =>
+    ErrorState.forFailure(error, onRetry: retry);
 
 // ---------------------------------------------------------------- 28 streak and badges
 

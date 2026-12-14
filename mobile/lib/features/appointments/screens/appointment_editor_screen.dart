@@ -571,7 +571,7 @@ class _ClinicSearch extends ConsumerWidget {
                     _Hint('Type at least 2 letters of its name.')
                   else if (failure != null)
                     _Hint(
-                      failure.isConnectionProblem
+                      failure.isConnectionProblem && !failure.isServerOffline
                           ? 'No connection. Check your internet and try again.'
                           : failure.message,
                     )

@@ -99,12 +99,8 @@ class SettingsRow extends StatelessWidget {
 }
 
 /// A page whose content could not be read: "No connection" or "Something went wrong" + retry.
-Widget loadFailed(ApiException failure, VoidCallback retry) => ErrorState(
-  title: failure.isConnectionProblem ? 'No connection' : 'Something went wrong',
-  message: failure.message,
-  requestId: (failure.status ?? 0) >= 500 ? failure.requestId : null,
-  onRetry: retry,
-);
+Widget loadFailed(ApiException failure, VoidCallback retry) =>
+    ErrorState.forFailure(failure, onRetry: retry);
 
 /// The gender choices, in the words the app shows (the server stores the codes). An unknown
 /// code from a newer server is shown as its own word.

@@ -72,14 +72,7 @@ class NotificationsScreen extends ConsumerWidget {
     if (error != null && state.items.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: ErrorState(
-          title: error.isConnectionProblem
-              ? 'No connection'
-              : 'Something went wrong',
-          message: error.message,
-          requestId: (error.status ?? 0) >= 500 ? error.requestId : null,
-          onRetry: inbox.load,
-        ),
+        child: ErrorState.forFailure(error, onRetry: inbox.load),
       );
     }
     if (state.items.isEmpty) {

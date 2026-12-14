@@ -249,7 +249,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           _Note(
             key: const ValueKey('map-failure'),
             icon: Icons.cloud_off_rounded,
-            message: state.failure!.isConnectionProblem
+            message:
+                state.failure!.isConnectionProblem &&
+                    !state.failure!.isServerOffline
                 ? 'No connection: the places could not be loaded.'
                 : state.failure!.message,
             action: TextButton(
@@ -463,7 +465,7 @@ class _SearchResults extends StatelessWidget {
     final Widget content;
     if (state.failure != null) {
       content = note(
-        state.failure!.isConnectionProblem
+        state.failure!.isConnectionProblem && !state.failure!.isServerOffline
             ? 'No connection. Check your internet and try again.'
             : state.failure!.message,
       );
