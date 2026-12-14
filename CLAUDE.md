@@ -1152,4 +1152,5 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   had ignored the failure kind). Test answers `ngrokEndpointOffline` / `ngrokBackendStopped` in fake_backend.dart.
   Open (the student's decision: later, not an obstacle): sign-up 4.2 s, verify-email 2.0 s, `/auth/google` 6.6 s on the
   production server (same as Phase 4). Not yet tested: a scan through the tunnel (scan screens = later in Phase 6).
-  1,266 backend + 551 Flutter tests.
+  1,266 backend + 551 Flutter tests. PR #42 squash-merged 2026-12-14, tag `phase6-step1`. Daily summary Day 24
+  (14 December 2026) written. Next branch: `mostafa/feature/phase6-step2-scans` (Step 2 to be planned with the student).
