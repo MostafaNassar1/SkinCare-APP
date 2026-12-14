@@ -506,11 +506,19 @@ class ScansRepository {
 
   /// Sends the photo as it is (the request body IS the file). Failures to expect: 403
   /// `scan_consent_required`, 422 `photo_refused` ([PhotoProblem.of]), 503 `scan_unavailable`.
-  Future<NewScan> scan(Uint8List photo) async {
+  ///
+  /// [onSent] is told the share of the photo already sent (0-1), for the "Sending" line.
+  Future<NewScan> scan(
+    Uint8List photo, {
+    void Function(double share)? onSent,
+  }) async {
     final answer = await _api.send(
       'POST',
       '/me/scans',
       body: photo,
+      onSendProgress: onSent == null
+          ? null
+          : (sent, total) => onSent(total > 0 ? (sent / total).clamp(0, 1) : 0),
       options: Options(
         contentType: photoContentType(photo),
         sendTimeout: sendLimit,

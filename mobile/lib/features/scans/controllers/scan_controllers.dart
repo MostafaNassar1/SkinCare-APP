@@ -175,9 +175,14 @@ class ScanSendState {
     this.result,
     this.problems = const [],
     this.failure,
+    this.sent = 0,
   });
 
   final ScanPhase phase;
+
+  /// The share of the photo already sent (0-1) while [ScanPhase.sending]; 1 = the server is
+  /// looking at it.
+  final double sent;
   final NewScan? result;
   final List<PhotoProblem> problems;
   final ApiException? failure;
@@ -225,7 +230,16 @@ class ScanSender extends Notifier<ScanSendState> {
     final care = ref.read(careChangedSignalProvider.notifier);
     final scans = ref.read(scansChangedSignalProvider.notifier);
     try {
-      final result = await ref.read(scansRepositoryProvider).scan(photo);
+      final result = await ref
+          .read(scansRepositoryProvider)
+          .scan(
+            photo,
+            onSent: (share) {
+              if (ref.mounted && state.phase == ScanPhase.sending) {
+                state = ScanSendState(phase: ScanPhase.sending, sent: share);
+              }
+            },
+          );
       _photo = null;
       // new concerns: recommendations, referral and paused steps may have changed
       care.changed();

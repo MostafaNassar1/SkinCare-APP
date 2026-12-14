@@ -73,6 +73,13 @@ abstract final class Routes {
   static const appointmentEdit = '/appointments/edit';
   static const appointmentView = '/appointments/view';
 
+  /// The face scan (Phase 6 Step 2), full screen above the tabs: a new scan from the Scan tab
+  /// (agreement 42 the first time, tips 43, camera 44, check 45, analysing 46, refused 47).
+  static const scanNew = '/scan/new';
+
+  /// The privacy notice (from the scan agreement, later the profile).
+  static const privacy = '/privacy';
+
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';
 

@@ -32,6 +32,9 @@ import '../../features/profile/screens/reminders_screen.dart';
 import '../../features/routine/data/routine_repository.dart';
 import '../../features/routine/screens/routine_screens.dart';
 import '../../features/safety/screens/safety_screens.dart';
+import '../../features/scans/screens/consent_screens.dart';
+import '../../features/scans/screens/scan_flow_screen.dart';
+import '../../features/scans/screens/scan_tab.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shell/today_tab.dart';
 import '../../features/start/start_screens.dart';
@@ -56,21 +59,6 @@ final profileGateProvider = Provider<ProfileGate>((ref) {
 final routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionProvider);
   final gate = ref.watch(profileGateProvider);
-
-  StatefulShellBranch tab(
-    String path,
-    String title,
-    IconData icon,
-    String phase,
-  ) => StatefulShellBranch(
-    routes: [
-      GoRoute(
-        path: path,
-        builder: (context, state) =>
-            PlaceholderTab(title: title, icon: icon, phase: phase),
-      ),
-    ],
-  );
 
   // the profile's screens open above the tabs (no tab bar), as in the deck
   final rootKey = GlobalKey<NavigatorState>();
@@ -205,6 +193,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.safetyPaused,
         builder: (context, state) => const SafetyPausedScreen(),
       ),
+      // the face scan (Phase 6 Step 2), above the tabs
+      GoRoute(
+        path: Routes.scanNew,
+        builder: (context, state) => const ScanFlowScreen(),
+      ),
+      GoRoute(
+        path: Routes.privacy,
+        builder: (context, state) => const PrivacyNoticeScreen(),
+      ),
       GoRoute(
         path: Routes.notifications,
         builder: (context, state) => const NotificationsScreen(),
@@ -265,7 +262,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          tab(Routes.scan, 'Scan', Icons.photo_camera_rounded, 'Phase 6'),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.scan,
+                builder: (context, state) => const ScanTab(),
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(

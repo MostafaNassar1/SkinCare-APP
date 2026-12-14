@@ -61,12 +61,15 @@ class FakeFaceCamera implements FaceCamera {
   int settingsOpened = 0;
   final List<FakeCameraSession> sessions = [];
 
+  /// The phone has both sides.
+  bool bothSides = true;
+
   @override
-  Future<FaceCameraSession> open() async {
+  Future<FaceCameraSession> open({bool front = true}) async {
     opened += 1;
     final p = problem;
     if (p != null) throw CameraUnavailable(p);
-    final session = FakeCameraSession(this);
+    final session = FakeCameraSession(this, front: front || !bothSides);
     sessions.add(session);
     return session;
   }
@@ -76,9 +79,15 @@ class FakeFaceCamera implements FaceCamera {
 }
 
 class FakeCameraSession implements FaceCameraSession {
-  FakeCameraSession(this.camera);
+  FakeCameraSession(this.camera, {required this.front});
 
   final FakeFaceCamera camera;
+
+  @override
+  final bool front;
+
+  @override
+  bool get canSwitch => camera.bothSides;
   bool closed = false;
   int taken = 0;
 

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/app_tab_bar.dart';
-import '../../core/widgets/state_views.dart';
 
 /// The five tabs. Each tab keeps its own screen stack, so switching tabs never loses your place.
 class MainShell extends StatelessWidget {
@@ -20,28 +19,6 @@ class MainShell extends StatelessWidget {
         onTap: (index) =>
             shell.goBranch(index, initialLocation: index == shell.currentIndex),
       ),
-    );
-  }
-}
-
-/// A tab until its phase builds it.
-class PlaceholderTab extends StatelessWidget {
-  const PlaceholderTab({
-    super.key,
-    required this.title,
-    required this.icon,
-    required this.phase,
-  });
-
-  final String title;
-  final IconData icon;
-  final String phase;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: EmptyState(icon: icon, title: title, message: 'Built in $phase.'),
     );
   }
 }

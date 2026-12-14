@@ -33,9 +33,9 @@ class CameraUnavailable implements Exception {
 /// phone's highest photo resolution (the AI needs the detail; the server shrinks it after its
 /// checks), no sound. An interface, so tests never open a real camera.
 abstract class FaceCamera {
-  /// Asks Android's camera permission when needed, then starts the preview.
-  /// Throws [CameraUnavailable].
-  Future<FaceCameraSession> open();
+  /// Asks Android's camera permission when needed, then starts the preview of the front camera
+  /// ([front] false: the back one, e.g. someone else takes the photo). Throws [CameraUnavailable].
+  Future<FaceCameraSession> open({bool front = true});
 
   /// The app's page in the phone's settings (after the permission was refused for good).
   Future<void> openSettings();
@@ -46,6 +46,11 @@ abstract class FaceCamera {
 abstract class FaceCameraSession {
   /// The live picture, already the right way up.
   Widget preview();
+
+  /// The phone has a camera on the other side too (the switch button).
+  bool get canSwitch;
+
+  bool get front;
 
   /// Width / height of the preview as the phone holds it upright (portrait).
   double get aspectRatio;
@@ -59,7 +64,7 @@ abstract class FaceCameraSession {
 /// The real one: Flutter's camera plugin (CameraX on Android).
 class PluginFaceCamera implements FaceCamera {
   @override
-  Future<FaceCameraSession> open() async {
+  Future<FaceCameraSession> open({bool front = true}) async {
     final List<CameraDescription> cameras;
     try {
       cameras = await availableCameras();
@@ -67,11 +72,16 @@ class PluginFaceCamera implements FaceCamera {
       throw const CameraUnavailable(CameraProblem.failed);
     }
     if (cameras.isEmpty) throw const CameraUnavailable(CameraProblem.none);
-    // a selfie: the front camera; a phone without one uses what it has
+    final wanted = front ? CameraLensDirection.front : CameraLensDirection.back;
+    // a phone without that side uses what it has
     final camera = cameras.firstWhere(
-      (c) => c.lensDirection == CameraLensDirection.front,
+      (c) => c.lensDirection == wanted,
       orElse: () => cameras.first,
     );
+    final sides = cameras.map((c) => c.lensDirection).toSet();
+    final canSwitch =
+        sides.contains(CameraLensDirection.front) &&
+        sides.contains(CameraLensDirection.back);
     final controller = CameraController(
       camera,
       ResolutionPreset.max,
@@ -88,7 +98,11 @@ class PluginFaceCamera implements FaceCamera {
             : CameraProblem.failed,
       );
     }
-    return _PluginSession(controller);
+    return _PluginSession(
+      controller,
+      canSwitch: canSwitch,
+      front: camera.lensDirection == CameraLensDirection.front,
+    );
   }
 
   @override
@@ -96,9 +110,19 @@ class PluginFaceCamera implements FaceCamera {
 }
 
 class _PluginSession implements FaceCameraSession {
-  _PluginSession(this._controller);
+  _PluginSession(
+    this._controller, {
+    required this.canSwitch,
+    required this.front,
+  });
 
   final CameraController _controller;
+
+  @override
+  final bool canSwitch;
+
+  @override
+  final bool front;
 
   @override
   Widget preview() => CameraPreview(_controller);

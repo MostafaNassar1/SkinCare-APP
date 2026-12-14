@@ -83,6 +83,8 @@ class FakeBackend implements HttpClientAdapter {
       options.data,
     );
     seen.add(request);
+    // read the body as a connection would (Dio reports the upload's progress meanwhile)
+    await requestStream?.drain<void>();
     final route = '${options.method} ${options.path}';
     final FakeAnswer answer;
     final server = servers[route];
