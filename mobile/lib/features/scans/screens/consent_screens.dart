@@ -200,3 +200,93 @@ class PrivacyNoticeScreen extends ConsumerWidget {
     );
   }
 }
+
+/// From the Profile: the scan agreement as it stands, and "Withdraw my agreement" (no new scans;
+/// the scans already taken stay until deleted, the student's choice B). Agreeing is done before a
+/// scan (screen 42), where the photo's use is explained.
+class ScanAgreementScreen extends ConsumerWidget {
+  const ScanAgreementScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(scanConsentProvider);
+    final controller = ref.read(scanConsentProvider.notifier);
+    final consent = state.consent;
+    final text = Theme.of(context).textTheme;
+
+    Future<void> withdraw() async {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Withdraw your agreement?'),
+          content: Text(consent!.withdrawNote),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.alert),
+              child: const Text('Withdraw'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
+      if (await controller.withdraw() && context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Agreement withdrawn')));
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scan agreement')),
+      body: switch (consent) {
+        null when state.failure != null => ErrorState.forFailure(
+          state.failure!,
+          onRetry: controller.load,
+        ),
+        null => const Center(child: CircularProgressIndicator()),
+        _ => ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          children: [
+            MessageCard(
+              kind: consent.agreed ? MessageKind.success : MessageKind.info,
+              message: consent.agreed
+                  ? 'You agreed on ${consent.agreedAt!.day} '
+                        '${monthNames[consent.agreedAt!.month - 1]} ${consent.agreedAt!.year}.'
+                  : "You haven't agreed. You'll be asked before your next scan.",
+            ),
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: Text('What the agreement says', style: text.titleMedium),
+            ),
+            const SizedBox(height: 4),
+            for (final point in consent.points) _Point(point),
+            if (state.message != null) ...[
+              const SizedBox(height: 12),
+              MessageCard(kind: MessageKind.warning, message: state.message!),
+            ],
+            if (consent.agreed) ...[
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: state.busy ? null : withdraw,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.alert,
+                ),
+                child: const Text('Withdraw my agreement'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => context.push(Routes.privacy),
+              child: const Text('Read the privacy notice'),
+            ),
+          ],
+        ),
+      },
+    );
+  }
+}

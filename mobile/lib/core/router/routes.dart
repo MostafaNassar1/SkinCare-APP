@@ -37,6 +37,9 @@ abstract final class Routes {
   static const profilePasswordNew = '/profile/password/new';
   static const profileDelete = '/profile/delete';
 
+  /// The scan agreement (withdraw it) and the privacy notice, from the Profile (Phase 6 Step 2).
+  static const profileScanAgreement = '/profile/scan-agreement';
+
   /// Recommendations and the routine (Phase 5 Step 1), full screen above the tabs: "Your skin
   /// today" (19) → choose a product per step (20, own product 21 as a sheet) → review and save
   /// (22, clash 23 as a dialog) → "Your routine is ready" (24). Editing opens the review directly.

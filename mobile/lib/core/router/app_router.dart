@@ -341,6 +341,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                   above(
+                    Routes.profileScanAgreement,
+                    (state) => const ScanAgreementScreen(),
+                  ),
+                  above(
                     Routes.profileReminders,
                     (state) => const RemindersScreen(),
                   ),
