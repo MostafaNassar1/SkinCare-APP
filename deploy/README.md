@@ -34,6 +34,22 @@ Close the window or press Ctrl+C to stop everything. The development server keep
 Check from anywhere: `https://fame-battalion-corridor.ngrok-free.dev/health` → `{"status":"ok",...}`.
 Production does not serve `/docs`.
 
+## Windows Defender and ngrok
+
+On 2026-12-15 Windows Defender flagged ngrok 3.39.14 as `Trojan:Win32/Kepavll!rfn` (a detection by reputation:
+tunnel programs are often misused by attackers) and removed it two seconds after the server started; the start
+script then stopped the server, as designed. The fix, done once:
+
+1. Reinstall from the official source: `winget install --id Ngrok.Ngrok --exact --force`, then `ngrok update`.
+2. Check the file before allowing it: `Get-AuthenticodeSignature <path to ngrok.exe>` must say `Valid`, signed by
+   `CN="ngrok, Inc."` (EV certificate from DigiCert). If not: do NOT add the exclusion.
+3. In PowerShell **as Administrator**, allow that ONE file (not its folder):
+   `Add-MpPreference -ExclusionPath "C:\Users\user\AppData\Local\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe"`
+
+The exclusion stays after restarts and after `ngrok update` (same path). The start script runs `ngrok version` first
+and stops with a clear message if ngrok is missing or blocked. Trade-off for the report: Defender no longer scans that
+one file; the risk is limited to the official, signed copy in one exact place.
+
 ## Restore a backup
 
 Stop the server first. Then, in PowerShell (the admin password is `DB_PASSWORD` in `backend/.env`):
