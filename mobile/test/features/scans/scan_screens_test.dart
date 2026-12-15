@@ -4,6 +4,7 @@ import 'package:skincare/core/device/face_camera.dart';
 import 'package:skincare/features/scans/screens/camera_view.dart';
 import 'package:skincare/features/scans/screens/consent_screens.dart';
 import 'package:skincare/features/scans/screens/scan_flow_screen.dart';
+import 'package:skincare/features/scans/screens/scan_result_screens.dart';
 import 'package:skincare/features/scans/screens/scan_tab.dart';
 
 import '../../support/fake_backend.dart';
@@ -41,7 +42,9 @@ Future<Phone> openScan(
           'POST /me/scan-consent',
           FakeAnswer(200, consentJson(agreed: true)),
         )
-        ..on('GET /privacy-notice', FakeAnswer(200, privacyNoticeJson()));
+        ..on('GET /privacy-notice', FakeAnswer(200, privacyNoticeJson()))
+        // the Scan tab: no scans yet (52)
+        ..on('GET /me/scans', FakeAnswer(200, scanPageJson([])));
       before?.call(backend);
     },
   );
@@ -162,8 +165,24 @@ void main() {
       expect(sentPhoto(phone.backend), same(phone.camera.photo));
       expect(phone.backend.count('POST /me/scans'), 1);
 
-      await tap(tester, 'Done');
-      expect(find.byType(ScanTab), findsOneWidget);
+      expect(
+        find.byType(ScanResultScreen),
+        findsOneWidget,
+        reason: '48 replaces the flow',
+      );
+      expect(
+        phone.backend.count('GET /me/scans/7'),
+        0,
+        reason: 'shown from the answer',
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(ScanTab),
+        findsOneWidget,
+        reason: 'Back: the tab, not the flow',
+      );
     });
 
     testWidgets('Android back goes one stage back', (tester) async {

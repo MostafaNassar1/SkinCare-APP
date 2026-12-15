@@ -493,7 +493,10 @@ void main() {
   group('one scan (47, 48, 50)', () {
     Future<AuthHarness> detail({FakeAnswer? answer}) async {
       final h = await signedIn();
-      h.backend.on('GET /me/scans/7', answer ?? FakeAnswer(200, scanJson()));
+      h.backend.on(
+        'GET /me/scans/7',
+        answer ?? FakeAnswer(200, scanJson(photo: photoJson())),
+      );
       h.read(scanDetailProvider(7));
       await settle(() => h.backend.count('GET /me/scans/7') > 0);
       await settle();
@@ -563,9 +566,11 @@ void main() {
 
     test('the scan just taken is shown without asking again', () async {
       final h = await signedIn();
-      h.backend.on('GET /me/scans/7', const FakeAnswer.unreachable());
+      h.backend.on('POST /me/scans', FakeAnswer(201, newScanJson()));
+      h.read(scanSenderProvider);
+      await h.container.read(scanSenderProvider.notifier).send(jpegBytes());
+
       h.read(scanDetailProvider(7));
-      controllerOf(h).show(Scan.fromJson(scanJson()));
       await settle();
 
       expect(stateOf(h).scan!.id, 7);

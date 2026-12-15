@@ -68,12 +68,16 @@ Map<String, Object?> scanSummaryJson({
   List<Map<String, Object?>>? concerns,
   bool lowDetail = false,
   Map<String, Object?>? photo,
+  int spotCount = 3,
 }) => {
   'id': id,
   'scanned_at': scannedAt,
-  'photo': photo ?? photoJson(),
+  // no link by default: widget tests never load network pictures (the link logic is tested with
+  // photoJson() in scans_test.dart)
+  'photo': photo ?? photoJson(url: null),
   'concerns': concerns ?? [scanConcernJson('acne', 'Acne')],
   'low_detail': lowDetail,
+  'spot_count': spotCount,
 };
 
 Map<String, Object?> scanJson({
@@ -104,16 +108,23 @@ Map<String, Object?> scanJson({
   },
   'note': note,
   'see_dermatologist': seeDermatologist,
+  'dermatologist_message': seeDermatologist ? severeAdvice : null,
   'model_version': 'pimples-c+wrinkles-v2',
   'disclaimer': 'This is not a medical diagnosis.',
 };
+
+const severeAdvice =
+    'This looks like more than a skincare routine should handle on its own. Please see a '
+    'dermatologist; the map shows clinics near you.';
 
 Map<String, Object?> newScanJson({
   int id = 7,
   List<Map<String, Object?>> achievements = const [],
   bool referralNeedsChoice = false,
+  bool seeDermatologist = false,
+  List<Map<String, Object?>>? concerns,
 }) => {
-  ...scanJson(id: id),
+  ...scanJson(id: id, seeDermatologist: seeDermatologist, concerns: concerns),
   'new_achievements': achievements,
   'referral_needs_choice': referralNeedsChoice,
 };
@@ -121,7 +132,7 @@ Map<String, Object?> newScanJson({
 Map<String, Object?> firstScanBadge() => newAchievementJson(
   5,
   'First Scan',
-  criteriaType: 'scans_count',
+  criteriaType: 'scans_completed',
   criteriaValue: 1,
   earnedText: 'You took your first skin scan.',
 );

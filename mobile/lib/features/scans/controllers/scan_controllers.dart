@@ -23,6 +23,20 @@ final scansChangedSignalProvider = NotifierProvider<ScansChangedSignal, int>(
   ScansChangedSignal.new,
 );
 
+/// The scans taken in this session, by id: the result screen (48) shows the scan answered by
+/// POST /me/scans without reading it again. Its photo link still ends after 10 minutes
+/// ([ScanDetailController.freshPhoto]).
+class JustTakenScans extends Notifier<Map<int, Scan>> {
+  @override
+  Map<int, Scan> build() => const {};
+
+  void add(Scan scan) => state = {...state, scan.id: scan};
+}
+
+final justTakenScansProvider = NotifierProvider<JustTakenScans, Map<int, Scan>>(
+  JustTakenScans.new,
+);
+
 /// The request id is shown only for server failures (5xx), where it helps find the log line.
 String? requestIdOf(ApiException failure) =>
     (failure.status ?? 0) >= 500 ? failure.requestId : null;
@@ -241,6 +255,7 @@ class ScanSender extends Notifier<ScanSendState> {
             },
           );
       _photo = null;
+      ref.read(justTakenScansProvider.notifier).add(result.scan);
       // new concerns: recommendations, referral and paused steps may have changed
       care.changed();
       scans.changed();
@@ -439,8 +454,10 @@ class ScanDetailController extends Notifier<ScanDetailState> {
 
   @override
   ScanDetailState build() {
-    // not read when the screen already gave the scan ([show]: the scan just taken)
-    Future.microtask(() => state.scan == null ? load() : null);
+    // the scan just taken: shown from the scan's own answer, no request
+    final taken = ref.read(justTakenScansProvider)[id];
+    if (taken != null) return ScanDetailState(scan: taken);
+    Future.microtask(load);
     return const ScanDetailState();
   }
 
@@ -460,12 +477,6 @@ class ScanDetailController extends Notifier<ScanDetailState> {
       }
       // a scan already shown stays: only its photo link may be old
     }
-  }
-
-  /// Shows a scan the screen already has (the answer of a scan just taken): no request.
-  void show(Scan scan) {
-    ++_load;
-    state = ScanDetailState(scan: scan);
   }
 
   /// The photo link lasts 10 minutes: before showing the photo again (back to the app, the

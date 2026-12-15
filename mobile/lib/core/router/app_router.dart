@@ -33,7 +33,9 @@ import '../../features/routine/data/routine_repository.dart';
 import '../../features/routine/screens/routine_screens.dart';
 import '../../features/safety/screens/safety_screens.dart';
 import '../../features/scans/screens/consent_screens.dart';
+import '../../features/scans/screens/progress_screen.dart';
 import '../../features/scans/screens/scan_flow_screen.dart';
+import '../../features/scans/screens/scan_result_screens.dart';
 import '../../features/scans/screens/scan_tab.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/shell/today_tab.dart';
@@ -197,6 +199,31 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.scanNew,
         builder: (context, state) => const ScanFlowScreen(),
+      ),
+      GoRoute(
+        path: Routes.scanView,
+        builder: (context, state) =>
+            switch (int.tryParse(state.uri.queryParameters['id'] ?? '')) {
+              final int id => ScanResultScreen(
+                id: id,
+                args: state.extra is ScanResultArgs
+                    ? state.extra! as ScanResultArgs
+                    : null,
+              ),
+              null => const ScanTab(),
+            },
+      ),
+      GoRoute(
+        path: Routes.scanAbout,
+        builder: (context, state) =>
+            switch (int.tryParse(state.uri.queryParameters['id'] ?? '')) {
+              final int id => AboutScanScreen(id: id),
+              null => const ScanTab(),
+            },
+      ),
+      GoRoute(
+        path: Routes.scanProgress,
+        builder: (context, state) => const ProgressScreen(),
       ),
       GoRoute(
         path: Routes.privacy,

@@ -77,6 +77,12 @@ abstract final class Routes {
   /// (agreement 42 the first time, tips 43, camera 44, check 45, analysing 46, refused 47).
   static const scanNew = '/scan/new';
 
+  /// One scan (`?id=`): the result (48, with a ScanResultArgs in `extra` right after a scan) and
+  /// "About this scan" (49); the progress (51). The list (50) / no scans (52) is the Scan tab.
+  static const scanView = '/scans/view';
+  static const scanAbout = '/scans/about';
+  static const scanProgress = '/scans/progress';
+
   /// The privacy notice (from the scan agreement, later the profile).
   static const privacy = '/privacy';
 

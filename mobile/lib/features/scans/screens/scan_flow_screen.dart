@@ -7,16 +7,15 @@ import 'package:go_router/go_router.dart';
 import '../../../core/device/face_camera.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/icon_circle.dart';
-import '../../../core/widgets/level_tag.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/tone.dart';
 import '../controllers/scan_controllers.dart';
 import '../data/scans_repository.dart';
 import 'camera_view.dart';
 import 'consent_screens.dart';
+import 'scan_result_screens.dart';
 
 /// A new scan, one route for the whole way (so the photo stays in memory, never in a route or on
 /// the phone): agreement (42, the first time) → tips (43) → camera (44) or gallery → "Is it
@@ -111,6 +110,17 @@ class _ScanFlowScreenState extends ConsumerState<ScanFlowScreen> {
     final sending = ref.watch(scanSenderProvider);
     final consent = ref.watch(scanConsentProvider);
 
+    // saved: the result (48) takes the flow's place, with the answer (no second request)
+    ref.listen(scanSenderProvider, (_, next) {
+      final result = next.result;
+      if (next.phase == ScanPhase.done && result != null) {
+        context.pushReplacement(
+          '${Routes.scanView}?id=${result.scan.id}',
+          extra: ScanResultArgs(result),
+        );
+      }
+    });
+
     // a refusal for lack of agreement (withdrawn elsewhere, a new text): read it and show it
     ref.listen(scanSenderProvider.select((s) => s.phase), (_, phase) {
       if (phase == ScanPhase.needsConsent) {
@@ -123,7 +133,8 @@ class _ScanFlowScreenState extends ConsumerState<ScanFlowScreen> {
     if (sending.phase == ScanPhase.sending) {
       page = AnalysingView(sent: sending.sent);
     } else if (sending.phase == ScanPhase.done) {
-      page = ScanSavedView(result: sending.result!, onDone: _close);
+      // the result is on its way (pushReplacement above)
+      page = const Scaffold(body: Center(child: CircularProgressIndicator()));
     } else if (sending.phase == ScanPhase.refused) {
       page = RefusedView(
         problems: sending.problems,
@@ -781,59 +792,6 @@ class _Failed extends StatelessWidget {
     ),
     body: ErrorState.forFailure(failure, onRetry: onRetry),
   );
-}
-
-// ---------- the scan was saved (replaced by the result screen 48 in Part 2.4) ----------
-
-class ScanSavedView extends StatelessWidget {
-  const ScanSavedView({super.key, required this.result, required this.onDone});
-
-  final NewScan result;
-  final VoidCallback onDone;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scan = result.scan;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scan saved')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(scan.detectedSpots.message, style: text.titleMedium),
-          const SizedBox(height: 12),
-          if (scan.concerns.isEmpty)
-            Text(
-              'No visible concern was found in this photo.',
-              style: text.bodyMedium,
-            )
-          else
-            for (final concern in scan.concerns)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(concern.displayName, style: text.bodyLarge),
-                    ),
-                    LevelTag(concern.severity),
-                  ],
-                ),
-              ),
-          const SizedBox(height: 16),
-          Text(
-            scan.disclaimer,
-            style: text.bodySmall!.copyWith(
-              color: AppColors.muted,
-              fontFamily: AppText.family,
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: onDone, child: const Text('Done')),
-        ],
-      ),
-    );
-  }
 }
 
 /// Opens a new scan from anywhere (the Scan tab, later the result's "Scan again").

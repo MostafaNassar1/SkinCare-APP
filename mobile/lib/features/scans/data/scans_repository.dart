@@ -233,6 +233,7 @@ class ScanSummary {
     required this.photo,
     required this.concerns,
     required this.lowDetail,
+    required this.spotCount,
   });
 
   factory ScanSummary.fromJson(Json json) => ScanSummary(
@@ -243,6 +244,7 @@ class ScanSummary {
       for (final c in json['concerns'] as List) ScanConcern.fromJson(c as Json),
     ],
     lowDetail: json['low_detail'] as bool,
+    spotCount: (json['spot_count'] as num).toInt(),
   );
 
   final int id;
@@ -254,6 +256,9 @@ class ScanSummary {
 
   /// The face was small in the photo: fewer details were seen.
   final bool lowDetail;
+
+  /// Visible spots drawn on the photo.
+  final int spotCount;
 }
 
 /// One scan with everything to draw (GET /me/scans/{id}).
@@ -264,10 +269,12 @@ class Scan extends ScanSummary {
     required super.photo,
     required super.concerns,
     required super.lowDetail,
+    required super.spotCount,
     required this.detectedSpots,
     required this.wrinkles,
     required this.note,
     required this.seeDermatologist,
+    required this.dermatologistMessage,
     required this.modelVersion,
     required this.disclaimer,
   });
@@ -280,10 +287,12 @@ class Scan extends ScanSummary {
       photo: summary.photo,
       concerns: summary.concerns,
       lowDetail: summary.lowDetail,
+      spotCount: summary.spotCount,
       detectedSpots: DetectedSpots.fromJson(json['detected_spots'] as Json),
       wrinkles: Wrinkles.fromJson(json['wrinkles'] as Json),
       note: json['note'] as String?,
       seeDermatologist: json['see_dermatologist'] as bool,
+      dermatologistMessage: json['dermatologist_message'] as String?,
       modelVersion: json['model_version'] as String,
       disclaimer: json['disclaimer'] as String,
     );
@@ -297,6 +306,9 @@ class Scan extends ScanSummary {
 
   /// A concern of this photo is severe: show the dermatologist alert.
   final bool seeDermatologist;
+
+  /// The server's advice when [seeDermatologist] (shown as the red alert).
+  final String? dermatologistMessage;
   final String modelVersion;
   final String disclaimer;
 
@@ -307,10 +319,12 @@ class Scan extends ScanSummary {
     photo: photo,
     concerns: concerns,
     lowDetail: lowDetail,
+    spotCount: spotCount,
     detectedSpots: detectedSpots,
     wrinkles: wrinkles,
     note: note,
     seeDermatologist: seeDermatologist,
+    dermatologistMessage: dermatologistMessage,
     modelVersion: modelVersion,
     disclaimer: disclaimer,
   );
