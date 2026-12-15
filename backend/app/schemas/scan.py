@@ -49,6 +49,7 @@ class ScanSummaryOut(BaseModel):
     photo: ScanPhotoOut
     concerns: list[ScanConcernOut]  # empty = no visible concern found in this photo
     low_detail: bool
+    spot_count: int  # visible spots drawn on the photo (the list shows it)
 
 
 class ScanOut(ScanSummaryOut):
@@ -56,6 +57,7 @@ class ScanOut(ScanSummaryOut):
     wrinkles: WrinklesOut
     note: str | None  # e.g. the face was far away
     see_dermatologist: bool  # a concern of this photo is severe
+    dermatologist_message: str | None  # what to show then (the quiz result's same advice)
     model_version: str
     disclaimer: str
 
