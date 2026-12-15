@@ -306,3 +306,25 @@ def test_ics_export(client: TestClient, db, user_headers, app_user, hospital):
     assert "STATUS:CANCELLED" in lines
     assert lines.count("BEGIN:VALARM") == 1  # only the scheduled appointment
     assert "SUMMARY:Patch test" in lines
+
+
+def test_an_appointment_without_a_place(client: TestClient, db, user_headers, app_user):
+    """Optional since migration 0023: no place in the calendar, no LOCATION in the export."""
+    at = in_days(2, hour=16)
+    db.add(Appointment(user_id=app_user.id, clinic_id=None, requested_datetime=at))
+    db.add(
+        Appointment(
+            user_id=app_user.id, clinic_id=None, requested_datetime=at, doctor_name="Dr. Haddad"
+        )
+    )
+    db.flush()
+
+    events = calendar(client, user_headers, month_of(at.date()))["events"]
+    assert [e["title"] for e in events] == ["Appointment", "Appointment with Dr. Haddad"]
+    assert [e["place"] for e in events] == [None, None]
+
+    lines = client.get("/me/calendar.ics", headers=user_headers).text.replace("\r\n ", "")
+    lines = lines.split("\r\n")
+    assert "SUMMARY:Appointment" in lines
+    assert not any(line.startswith("LOCATION:") for line in lines)
+    assert "DESCRIPTION:Doctor: Dr. Haddad" in lines

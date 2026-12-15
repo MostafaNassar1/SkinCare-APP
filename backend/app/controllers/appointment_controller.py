@@ -35,7 +35,9 @@ def _out(appointment: Appointment) -> AppointmentOut:
         doctor_name=appointment.doctor_name,
         notes=appointment.notes,
         created_at=appointment.created_at,
-        place=AppointmentPlaceOut(
+        place=None
+        if place is None
+        else AppointmentPlaceOut(
             id=place.id,
             name=place.name,
             category=place.category,
@@ -70,17 +72,21 @@ def _own_scheduled(db: Session, user: User, appointment_id: int) -> Appointment:
 
 
 def create(db: Session, user: User, data: AppointmentCreate) -> AppointmentOut:
-    place = place_repository.get_active(db, data.place_id)
-    if place is None:
-        raise AppError(404, "place_not_found", "This place does not exist or has closed.")
-    if place.category not in CATEGORIES_BY_TYPE["clinics"]:
-        raise AppError(422, "not_a_clinic", "Appointments are for clinics, doctors and hospitals.")
+    place = None
+    if data.place_id is not None:  # the place is optional (migration 0023)
+        place = place_repository.get_active(db, data.place_id)
+        if place is None:
+            raise AppError(404, "place_not_found", "This place does not exist or has closed.")
+        if place.category not in CATEGORIES_BY_TYPE["clinics"]:
+            raise AppError(
+                422, "not_a_clinic", "Appointments are for clinics, doctors and hospitals."
+            )
     _check_time(data.appointment_at)
 
     appointment = appointment_repository.create(
         db,
         user_id=user.id,
-        place_id=place.id,
+        place_id=None if place is None else place.id,
         at=data.appointment_at,
         doctor_name=data.doctor_name,
         notes=data.notes,

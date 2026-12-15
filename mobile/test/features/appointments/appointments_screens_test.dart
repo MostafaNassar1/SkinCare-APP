@@ -381,7 +381,72 @@ void main() {
   });
 
   group('34 add or change', () {
-    testWidgets('+ Add: the place is required, chosen by searching', (
+    testWidgets('+ Add without a place: saved, named by the doctor', (
+      tester,
+    ) async {
+      final app = await openTracker(tester, upcoming: []);
+      await press(tester, 'add-first-appointment');
+      await tester.enterText(key('field-doctor'), 'Dr. Haddad');
+      final saved = appointmentJson(
+        id: 9,
+        at: '2026-12-05T09:00:00',
+        doctor: 'Dr. Haddad',
+        noPlace: true,
+      );
+      app.backend.on('POST /me/appointments', FakeAnswer(201, saved));
+      app.upcoming = [saved];
+      await press(tester, 'save-appointment');
+
+      expect(count(app.backend, 'POST /me/appointments'), 1);
+      final body = lastBody(app.backend, 'POST /me/appointments');
+      expect(body['place_id'], isNull);
+      expect(body['doctor_name'], 'Dr. Haddad');
+      expect(find.byType(AppointmentEditorScreen), findsNothing);
+      expect(find.text('Appointment added'), findsOneWidget);
+
+      final card = find.byKey(const ValueKey('appointment-9'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('Dr. Haddad')),
+        findsOneWidget,
+        reason: 'the doctor is the title, not repeated below',
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Saturday · 9:00 AM')),
+        findsOneWidget,
+      );
+      expect(find.text('Call to reschedule'), findsNothing, reason: 'no phone');
+    });
+
+    testWidgets('no place and no doctor: "Appointment"; cancelling names no '
+        'place', (tester) async {
+      await openTracker(
+        tester,
+        upcoming: [
+          appointmentJson(
+            id: 9,
+            at: '2026-12-10T16:00:00',
+            doctor: null,
+            noPlace: true,
+          ),
+        ],
+      );
+      final card = find.byKey(const ValueKey('appointment-9'));
+      expect(
+        find.descendant(of: card, matching: find.text('Appointment')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('More for Appointment'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel appointment').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Remember to tell the clinic too'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('+ Add: the place is optional, chosen by searching', (
       tester,
     ) async {
       final app = await openTracker(tester);
@@ -392,9 +457,10 @@ void main() {
       expect(find.text('9:00 AM'), findsOneWidget);
       expect(find.text("We'll remind you 2 hours before."), findsOneWidget);
 
-      await press(tester, 'save-appointment');
-      expect(find.text('Choose the clinic or hospital.'), findsOneWidget);
-      expect(count(app.backend, 'POST /me/appointments'), 0);
+      expect(
+        find.text('Optional: the clinic, doctor or hospital on the map'),
+        findsOneWidget,
+      );
 
       app.backend.on(
         'GET /places/search',
@@ -425,7 +491,6 @@ void main() {
       await tester.tap(key('clinic-40'));
       await tester.pumpAndSettle();
       expect(find.text('Rosary Sisters Hospital'), findsWidgets);
-      expect(find.text('Choose the clinic or hospital.'), findsNothing);
 
       await tester.enterText(key('field-doctor'), 'Dr. Haddad');
       app.backend.on(

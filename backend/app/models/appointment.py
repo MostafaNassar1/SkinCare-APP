@@ -25,7 +25,8 @@ class Appointment(Base):
 
     id: Mapped[IntPK]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    clinic_id: Mapped[int] = mapped_column(ForeignKey("clinics.id", ondelete="RESTRICT"))
+    # optional since migration 0023: the user's own doctor is often not on the map
+    clinic_id: Mapped[int | None] = mapped_column(ForeignKey("clinics.id", ondelete="RESTRICT"))
     doctor_id: Mapped[int | None]  # partner-clinic doctors (future work; unused by the tracker)
     requested_datetime: Mapped[datetime]  # when the appointment is
     status: Mapped[str] = mapped_column(String(20), server_default="scheduled")
@@ -40,8 +41,8 @@ class Appointment(Base):
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 
-    # the real place (imported from OpenStreetMap) where the appointment is
-    clinic: Mapped["Clinic"] = relationship()
+    # the real place (imported from OpenStreetMap) where the appointment is, if the user chose one
+    clinic: Mapped["Clinic | None"] = relationship()
 
 
 class CalendarEvent(Base):

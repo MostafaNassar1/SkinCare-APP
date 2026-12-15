@@ -44,7 +44,9 @@ def _local_midnight(day: date, user: User) -> datetime:
 def _appointment_title(appointment: Appointment) -> str:
     if appointment.doctor_name:
         return f"Appointment with {appointment.doctor_name}"
-    return f"Appointment at {appointment.clinic.name}"
+    if appointment.clinic is not None:
+        return f"Appointment at {appointment.clinic.name}"
+    return "Appointment"
 
 
 def _appointment_out(appointment: Appointment, user: User) -> CalendarEventOut:
@@ -56,7 +58,9 @@ def _appointment_out(appointment: Appointment, user: User) -> CalendarEventOut:
         starts_at=appointment.requested_datetime.astimezone(user_zone(user)),
         notes=appointment.notes,
         status=appointment.status,
-        place=CalendarPlaceOut(id=place.id, name=place.name, category=place.category),
+        place=None
+        if place is None
+        else CalendarPlaceOut(id=place.id, name=place.name, category=place.category),
     )
 
 
@@ -186,7 +190,7 @@ def _appointment_ics(appointment: Appointment) -> IcsEvent:
     place = appointment.clinic
     details = [
         f"Doctor: {appointment.doctor_name}" if appointment.doctor_name else None,
-        f"Phone: {place.phone_number}" if place.phone_number else None,
+        f"Phone: {place.phone_number}" if place is not None and place.phone_number else None,
         appointment.notes,
     ]
     return IcsEvent(
@@ -195,7 +199,9 @@ def _appointment_ics(appointment: Appointment) -> IcsEvent:
         starts_at=appointment.requested_datetime,
         duration=APPOINTMENT_LENGTH,
         description="\n".join(d for d in details if d) or None,
-        location=", ".join(p for p in (place.name, place.address) if p),
+        location=None
+        if place is None
+        else ", ".join(p for p in (place.name, place.address) if p),
         cancelled=appointment.status == "cancelled",
         alarm_before=APPOINTMENT_ALARM if appointment.status == "scheduled" else None,
     )

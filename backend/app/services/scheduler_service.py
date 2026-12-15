@@ -141,11 +141,18 @@ def appointment_message(appointment: Appointment, user: User, now: datetime) -> 
     zone = user_zone(user)
     local_at = appointment.requested_datetime.astimezone(zone)
     word = _day_word(local_at.date(), now.astimezone(zone).date())
-    who = f"With {appointment.doctor_name} at " if appointment.doctor_name else "At "
-    return (
-        f"📅 Appointment {word}",
-        f"{who}{appointment.clinic.name}, {word} at {clock(local_at.time())}.",
-    )
+    when = f"{word} at {clock(local_at.time())}"
+    place = appointment.clinic.name if appointment.clinic is not None else None
+    doctor = appointment.doctor_name
+    if doctor and place:
+        body = f"With {doctor} at {place}, {when}."
+    elif doctor:
+        body = f"With {doctor}, {when}."
+    elif place:
+        body = f"At {place}, {when}."
+    else:  # no doctor and no map place (both optional)
+        body = f"Your appointment is {when}."
+    return (f"📅 Appointment {word}", body)
 
 
 def due_appointment_reminders(db: Session, now: datetime) -> list[Notification]:

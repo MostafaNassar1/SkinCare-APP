@@ -242,3 +242,42 @@ def test_appointment_survives_its_place_closing(
 
 def test_appointments_require_login(client: TestClient):
     assert client.get("/me/appointments").status_code == 401
+
+
+# ---------- No map place (optional since migration 0023) ----------
+
+
+def test_an_appointment_without_a_place(client: TestClient, user_headers):
+    """The user's own doctor is often not on the map: the place may be left out."""
+    response = client.post(
+        "/me/appointments",
+        headers=user_headers,
+        json={"appointment_at": in_days(3), "doctor_name": "Dr. Haddad"},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["place"] is None
+    assert body["doctor_name"] == "Dr. Haddad"
+    [listed] = client.get("/me/appointments", headers=user_headers).json()
+    assert listed["id"] == body["id"]
+    assert listed["place"] is None
+    moved = client.patch(
+        f"/me/appointments/{body['id']}", headers=user_headers, json={"appointment_at": in_days(4)}
+    )
+    assert moved.status_code == 200
+    assert moved.json()["place"] is None
+    assert client.post(
+        f"/me/appointments/{body['id']}/cancel", headers=user_headers
+    ).json()["status"] == "cancelled"
+
+
+def test_a_null_place_is_the_same_as_none(client: TestClient, user_headers):
+    response = client.post(
+        "/me/appointments",
+        headers=user_headers,
+        json={"place_id": None, "appointment_at": in_days(3)},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["place"] is None

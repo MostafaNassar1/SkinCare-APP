@@ -10,7 +10,7 @@ def create(
     db: Session,
     *,
     user_id: int,
-    place_id: int,
+    place_id: int | None,
     at: datetime,
     doctor_name: str | None,
     notes: str | None,

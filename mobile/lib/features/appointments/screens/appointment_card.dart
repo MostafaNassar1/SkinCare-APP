@@ -38,12 +38,14 @@ class AppointmentCard extends ConsumerWidget {
     final reminder = waiting
         ? null
         : nextReminderText(a, now, remindersOn: remindersOn);
-    final phone = phoneNumbersIn(a.place.phoneNumber).firstOrNull;
+    final place = a.place;
+    final phone = phoneNumbersIn(place?.phoneNumber).firstOrNull;
 
     final details = [
       weekdayNames[a.at.weekday - 1],
       clockText(a.at),
-      ?a.doctorName,
+      // without a place the doctor is already the title
+      if (place != null) ?a.doctorName,
     ].join(' · ');
     final status = a.isCancelled
         ? const AppTag('Cancelled')
@@ -85,7 +87,7 @@ class AppointmentCard extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                a.place.name,
+                                a.title,
                                 style: text.titleMedium!.copyWith(
                                   fontWeight: FontWeight.w700,
                                   decoration: a.isCancelled
@@ -100,9 +102,9 @@ class AppointmentCard extends ConsumerWidget {
                                   color: AppColors.muted,
                                 ),
                               ),
-                              if (!a.place.isActive)
+                              if (place != null && !place.isActive)
                                 Text(
-                                  '${categoryLabel(a.place.category)} no longer on the map',
+                                  '${categoryLabel(place.category)} no longer on the map',
                                   style: text.bodySmall!.copyWith(
                                     color: AppColors.muted,
                                   ),
@@ -274,7 +276,7 @@ class _MoreMenu extends StatelessWidget {
     final a = appointment;
     return PopupMenuButton<_Choice>(
       key: ValueKey('more-${a.id}'),
-      tooltip: 'More for ${a.place.name}',
+      tooltip: 'More for ${a.title}',
       enabled: !busy,
       icon: busy
           ? const SizedBox.square(
@@ -342,7 +344,7 @@ class AppointmentActions {
     final sure = await _confirm(
       title: 'Cancel this appointment?',
       message:
-          'Its reminders stop. Remember to tell ${a.place.name} too: '
+          'Its reminders stop. Remember to tell ${a.place?.name ?? 'the clinic'} too: '
           'cancelling here does not call them.',
       yes: 'Cancel appointment',
       no: 'Keep it',

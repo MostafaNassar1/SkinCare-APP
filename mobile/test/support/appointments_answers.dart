@@ -27,6 +27,7 @@ Map<String, Object?> appointmentJson({
   String? doctor = 'Dr. Khoury',
   String? notes,
   Map<String, Object?>? place,
+  bool noPlace = false,
 }) => {
   'id': id,
   'status': status,
@@ -34,5 +35,5 @@ Map<String, Object?> appointmentJson({
   'doctor_name': doctor,
   'notes': notes,
   'created_at': '2026-12-01T09:00:00Z',
-  'place': place ?? appointmentPlaceJson(),
+  'place': noPlace ? null : place ?? appointmentPlaceJson(),
 };

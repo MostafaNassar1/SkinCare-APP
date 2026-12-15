@@ -89,8 +89,8 @@ void main() {
       expect(a.at.isUtc, isFalse);
       expect(a.at, DateTime.utc(2026, 12, 10, 14).toLocal());
       expect(a.doctorName, isNull, reason: 'blank text = nothing');
-      expect(a.place.name, 'Rosary Sisters Hospital');
-      expect(a.place.phoneNumber, '+961 1 565 000');
+      expect(a.place!.name, 'Rosary Sisters Hospital');
+      expect(a.place!.phoneNumber, '+961 1 565 000');
       expect(a.isScheduled, isTrue);
     });
 
@@ -556,7 +556,7 @@ void main() {
       );
     });
 
-    test('no place, a past time, too long texts', () {
+    test('no place is fine (optional); a past time, too long texts', () {
       final errors = appointmentErrors(
         AppointmentForm(
           placeId: null,
@@ -568,7 +568,7 @@ void main() {
       );
       expect(
         errors.keys,
-        unorderedEquals(['place', 'date', 'doctor', 'notes']),
+        unorderedEquals(['date', 'doctor', 'notes']),
       );
       expect(errors['date'], 'Choose a time later than now.');
     });

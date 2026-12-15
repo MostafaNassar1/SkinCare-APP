@@ -158,3 +158,33 @@ def test_no_reminders_when_the_user_turned_them_off(
     # turned on again: the next reminder comes
     client.patch("/me/reminders", headers=user_headers, json={"appointment_reminders": True})
     assert run_due(db, AT - timedelta(hours=1, minutes=58)).appointment_reminders == 1
+
+
+@pytest.mark.parametrize(
+    ("doctor", "with_place", "message"),
+    [
+        ("Dr. Haddad", False, "With Dr. Haddad, tomorrow at 4:00 PM."),
+        (None, True, "At Test Hospital, tomorrow at 4:00 PM."),
+        (None, False, "Your appointment is tomorrow at 4:00 PM."),
+    ],
+)
+def test_the_message_without_a_doctor_or_a_place(
+    db: Session, app_user, hospital, doctor, with_place, message
+):
+    """Both the doctor and the map place are optional (migration 0023)."""
+    db.add(
+        Appointment(
+            user_id=app_user.id,
+            clinic_id=hospital.id if with_place else None,
+            requested_datetime=AT,
+            doctor_name=doctor,
+            created_at=AT - timedelta(days=7),
+        )
+    )
+    db.flush()
+
+    run_due(db, AT - timedelta(hours=23, minutes=55))
+
+    [reminder] = saved(db, app_user)
+    assert reminder.title == "📅 Appointment tomorrow"
+    assert reminder.message == message

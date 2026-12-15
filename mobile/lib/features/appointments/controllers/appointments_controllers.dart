@@ -216,7 +216,7 @@ class AppointmentForm {
     this.notes,
   });
 
-  /// Null = no clinic chosen yet (opened from "+ Add").
+  /// Null = no clinic chosen (optional).
   final int? placeId;
   final DateTime at;
   final String? doctorName;
@@ -229,7 +229,6 @@ Map<String, String> appointmentErrors(AppointmentForm form, DateTime now) {
   final doctor = form.doctorName?.trim() ?? '';
   final notes = form.notes?.trim() ?? '';
   return {
-    if (form.placeId == null) 'place': 'Choose the clinic or hospital.',
     if (!form.at.isAfter(now))
       'date': 'Choose a time later than now.'
     else if (dateOnly(form.at).isAfter(AppointmentRules.lastDay(now)))
