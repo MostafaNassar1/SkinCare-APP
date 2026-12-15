@@ -62,6 +62,7 @@ class ApiClient {
     Object? body,
     Map<String, Object?>? query,
     Options? options,
+    ProgressCallback? onSendProgress,
   }) async {
     try {
       final response = await dio.request<Object?>(
@@ -69,6 +70,7 @@ class ApiClient {
         data: body,
         queryParameters: query == null ? null : _withoutNulls(query),
         options: (options ?? Options()).copyWith(method: method),
+        onSendProgress: onSendProgress,
       );
       final data = response.data;
       return data is String && data.isEmpty ? null : data;

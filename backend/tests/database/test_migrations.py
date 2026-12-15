@@ -33,7 +33,7 @@ def _table_names(connection) -> set[str]:
 def test_upgrade_creates_all_tables_and_triggers():
     with engine.connect() as conn:
         assert _table_names(conn) == set(Base.metadata.tables)
-        assert len(_table_names(conn)) == 35
+        assert len(_table_names(conn)) == 36
         triggers = conn.execute(text("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal"))
         assert triggers.scalar() == 8
         # the database is at the newest migration file, whichever that is
@@ -64,7 +64,7 @@ def test_downgrade_to_empty_and_upgrade_again():
         command.downgrade(alembic_config(conn), "base")
         assert _table_names(conn) == set()
         command.upgrade(alembic_config(conn), "head")
-        assert len(_table_names(conn)) == 35
+        assert len(_table_names(conn)) == 36
 
 
 # migration 0020: the 5 reasons in plain words (approved by the student, 2026-12-08)

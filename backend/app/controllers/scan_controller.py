@@ -25,6 +25,7 @@ from app.schemas.scan import (
 )
 from app.services import (
     achievement_service,
+    concern_explanation_service,
     notification_service,
     referral_service,
     scan_photo_storage,
@@ -179,6 +180,7 @@ def _summary(scan: ScanResult, known: dict[int, SkinConcern]) -> dict:
             for c in sorted(scan.concerns, key=lambda c: c.skin_concern_id)
         ],
         "low_detail": raw.get("low_detail", False),
+        "spot_count": sum(1 for s in raw.get("spots", []) if s["drawn"]),
     }
 
 
@@ -188,6 +190,7 @@ def _out(scan: ScanResult, known: dict[int, SkinConcern]) -> ScanOut:
     drawn = [_spot(s, raw["photo"]) for s in raw.get("spots", []) if s["drawn"]]
     wrinkles = raw.get("wrinkles", {})
     found_wrinkles = any(c.name == "wrinkles" for c in summary["concerns"])
+    severe = any(c.severity == "severe" for c in scan.concerns)
     return ScanOut(
         **summary,
         detected_spots=SpotsOut(count=len(drawn), message=_spots_message(len(drawn)), spots=drawn),
@@ -197,7 +200,8 @@ def _out(scan: ScanResult, known: dict[int, SkinConcern]) -> ScanOut:
             lines=wrinkles.get("lines", []) if found_wrinkles else [],
         ),
         note=LOW_DETAIL_NOTE if summary["low_detail"] else None,
-        see_dermatologist=any(c.severity == "severe" for c in scan.concerns),
+        see_dermatologist=severe,
+        dermatologist_message=concern_explanation_service.SEVERE_ADVICE if severe else None,
         model_version=scan.model_version,
         disclaimer=DISCLAIMER,
     )

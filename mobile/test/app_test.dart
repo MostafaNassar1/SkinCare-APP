@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skincare/features/scans/screens/scan_tab.dart';
 import 'package:skincare/features/shell/today_tab.dart';
 import 'package:skincare/app.dart';
 import 'package:skincare/core/auth/token_store.dart';
@@ -113,7 +114,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Scan'));
     await tester.pumpAndSettle();
-    expect(find.text('Built in Phase 6.'), findsOneWidget);
+    expect(find.byType(ScanTab), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Profile'));
     await tester.pumpAndSettle();

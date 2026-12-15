@@ -160,6 +160,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0020` = the 5 ingredient_conflicts reasons in plain words (shown to users since Phase 5 Step 1.5; approved
   by the student 2026-12-08; texts only, downgrade restores the old ones exactly).
   `0021` = notifications.details (JSONB, nullable): the daily forecast keeps its numbers and parts for screen 29.
+  `0022` = scan_consents (who agreed to which consent version, when; withdrawn_at; one open agreement per user).
+  `0023` = appointments.clinic_id nullable (the place is optional; downgrade DELETES appointments without one).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1152,4 +1154,44 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   had ignored the failure kind). Test answers `ngrokEndpointOffline` / `ngrokBackendStopped` in fake_backend.dart.
   Open (the student's decision: later, not an obstacle): sign-up 4.2 s, verify-email 2.0 s, `/auth/google` 6.6 s on the
   production server (same as Phase 4). Not yet tested: a scan through the tunnel (scan screens = later in Phase 6).
-  1,266 backend + 551 Flutter tests.
+  1,266 backend + 551 Flutter tests. PR #42 squash-merged 2026-12-14, tag `phase6-step1`. Daily summary Day 24
+  (14 December 2026) written. Branch of Step 2: `mostafa/feature/phase6-step2-scans`.
+- **Phase 6 Step 2** (scans in the app, screens 42-52 of deck v2, 2026-12-14/15). Decisions: own camera screen with
+  the `camera` package (CameraX, option A) + "Choose from gallery" (`image_picker`, Android's photo picker; cached copies
+  deleted after reading; RECORD_AUDIO / storage permissions removed with `tools:node="remove"`); a FIXED hint "Fit your
+  face inside the oval" (no ML Kit); scan consent recorded on the server (choice B), withdrawing stops only NEW scans
+  (existing scans stay); consent + privacy notice texts approved 2026-12-14 with NO contact line (the student's decision).
+  2.1 backend: `scan_consent_service` (VERSION 1, 7 points; `require` = 403 `scan_consent_required` details.version,
+  checked BEFORE the photo body is read; `agree` 409 `consent_outdated`, idempotent; `withdraw`), `GET/POST/DELETE
+  /me/scan-consent` (no-store), public cached `GET /privacy-notice` (`privacy_notice_service`, 7 sections, updated
+  2026-12-14); tests agree through an autouse `agreed` fixture in tests/scans and `Person.agree_to_scans()` in journeys.
+  `GET /me/scans` items + `spot_count` (drawn spots), `GET /me/scans/{id}` + `dermatologist_message` on a severe scan.
+  2.2 app logic: `core/device/face_camera.dart` (FaceCamera / PhotoPicker behind providers; tests: FakeFaceCamera /
+  FakePhotoPicker), `features/scans/` (ScansRepository: the request body IS the photo, 2 min send / 90 s answer limits,
+  upload progress; ScanConsentController, ScanSender phases, ScansListController, ScanDetailController reads a just-taken
+  scan from `justTakenScansProvider` (no provider change during build), scanProgressProvider).
+  2.3 screens 42-47 (`/scan/new` = ScanFlowScreen: agreement, tips, camera with oval + switch + lifecycle, check, analysing
+  with the real upload %, refused with the server's problems). 2.4 screens 48-52 (result with marks on/off, severe =
+  dermatologist card + clinic button, "See my updated routine"; about; My scans = the Scan tab with pages; progress
+  30/90/365 days with trends; no scans yet) + Profile rows "Scan agreement" (date, points, withdraw after a question) and
+  "Privacy notice"; `showNewBadge` moved to core/widgets. A scan never changes the routine by itself: the recommendations
+  follow the new concerns and the review screen shows what to add / remove / swap (a "what changed" card on the result
+  was discussed and dropped for now, the student's decision 2026-12-15: an extra after the scope).
+  2.5 real run (2026-12-15, PRODUCTION through ngrok, emulator WINDOW, the student's own selfie with permission): consent,
+  scan, result, list, progress, about; 0 server errors. The emulator keeps the laptop CPU at ~93 %, so a scan took 48-71 s
+  (pimple finder 30-38 s; the same analysis alone on the laptop: 18 s with model loading): re-measure on the real phone.
+  A connection cut after ~60 s of silence made the first scan say "No connection" although the server SAVED it; "Try
+  again" saved a second one (duplicate after a lost answer: the student chose not to fix it). Both scans deleted in the
+  app; the photo queue ran at the next 5-min tick; Cloudinary checked: 0 private photos left; the local `draw_scan` copy
+  deleted. **Windows Defender** quarantined ngrok 3.39.14 as `Trojan:Win32/Kepavll!rfn` (reputation detection; the old
+  3.3.1 passed): reinstalled from winget + `ngrok update`, signature checked (Valid, EV, ngrok, Inc.), a ONE-file Defender
+  exclusion added by the student as Administrator; the start script runs `ngrok version` first and stops with a clear
+  message (deploy/README.md "Windows Defender and ngrok"). Fixed after the run (the student's notes): the calendar day
+  number sits in the MIDDLE of the chosen-day square (Stack, cells 8 px taller; test fails on the old code); **the
+  appointment place is optional** (migration 0023; reason: only 33 doctors and no dermatology in OSM Lebanon): card title =
+  place, else doctor, else "Appointment"; reminders "With Dr. X, tomorrow at ..." / "Your appointment is tomorrow at ...";
+  calendar / .ics without LOCATION; the place still cannot change after saving. Emulator notes: closing the launcher's
+  emulator restores its old snapshot (an old app copy, pushed photos gone: reinstall); `monkey` may leave the app behind
+  the launcher (use `am start -n com.mostafanassar.skincare/.MainActivity`); a fresh install asks for the notification
+  permission again (normal). Production DB: 0022 applied; **0023 at the next server start (answer y)**. 1,303 backend +
+  617 Flutter tests.

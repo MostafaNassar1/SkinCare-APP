@@ -127,6 +127,23 @@ class _ProfileList extends ConsumerWidget {
           SettingsCard(
             children: [
               SettingsRow(
+                icon: Icons.verified_user_outlined,
+                title: 'Scan agreement',
+                subtitle: 'How your face photos are used',
+                onTap: () => open(Routes.profileScanAgreement),
+              ),
+              SettingsRow(
+                icon: Icons.policy_outlined,
+                title: 'Privacy notice',
+                subtitle: 'What the app keeps, and why',
+                onTap: () => open(Routes.privacy),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SettingsCard(
+            children: [
+              SettingsRow(
                 icon: Icons.lock_outline_rounded,
                 tone: Tone.grey,
                 title: profile.hasPassword

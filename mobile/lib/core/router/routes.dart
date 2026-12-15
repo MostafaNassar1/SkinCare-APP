@@ -37,6 +37,9 @@ abstract final class Routes {
   static const profilePasswordNew = '/profile/password/new';
   static const profileDelete = '/profile/delete';
 
+  /// The scan agreement (withdraw it) and the privacy notice, from the Profile (Phase 6 Step 2).
+  static const profileScanAgreement = '/profile/scan-agreement';
+
   /// Recommendations and the routine (Phase 5 Step 1), full screen above the tabs: "Your skin
   /// today" (19) → choose a product per step (20, own product 21 as a sheet) → review and save
   /// (22, clash 23 as a dialog) → "Your routine is ready" (24). Editing opens the review directly.
@@ -72,6 +75,19 @@ abstract final class Routes {
   static const appointments = '/appointments';
   static const appointmentEdit = '/appointments/edit';
   static const appointmentView = '/appointments/view';
+
+  /// The face scan (Phase 6 Step 2), full screen above the tabs: a new scan from the Scan tab
+  /// (agreement 42 the first time, tips 43, camera 44, check 45, analysing 46, refused 47).
+  static const scanNew = '/scan/new';
+
+  /// One scan (`?id=`): the result (48, with a ScanResultArgs in `extra` right after a scan) and
+  /// "About this scan" (49); the progress (51). The list (50) / no scans (52) is the Scan tab.
+  static const scanView = '/scans/view';
+  static const scanAbout = '/scans/about';
+  static const scanProgress = '/scans/progress';
+
+  /// The privacy notice (from the scan agreement, later the profile).
+  static const privacy = '/privacy';
 
   /// The inbox (Step 8), full screen above the tabs; opened by the bell and by a tapped push.
   static const notifications = '/notifications';

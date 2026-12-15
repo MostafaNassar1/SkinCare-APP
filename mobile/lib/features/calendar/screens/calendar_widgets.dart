@@ -122,7 +122,8 @@ class MonthGrid extends StatelessWidget {
           final cell = constraints.maxWidth / 7;
           // the circle grows with the text size, but never wider than its column
           final circle = math.min(cell - 8, scaler.scale(36)).clamp(28.0, 64.0);
-          final cellHeight = circle + 16;
+          // room above AND below the circle, so it sits in the middle of the chosen-day square
+          final cellHeight = circle + 24;
           return Column(
             children: [
               ExcludeSemantics(
@@ -244,33 +245,42 @@ class _DayCell extends StatelessWidget {
             key: ValueKey('day-${day.day}'),
             customBorder: shape,
             onTap: onTap,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            // the circle is exactly in the middle; the event dot sits in the space below it
+            child: Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.center,
               children: [
-                Container(
-                  width: circle,
-                  height: circle,
-                  decoration: BoxDecoration(
-                    color: mark.fill,
-                    shape: BoxShape.circle,
-                    border: mark.ring == null
-                        ? null
-                        : Border.all(color: mark.ring!, width: mark.ringWidth),
-                  ),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.all(4),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('${day.day}', style: number),
+                Center(
+                  child: Container(
+                    width: circle,
+                    height: circle,
+                    decoration: BoxDecoration(
+                      color: mark.fill,
+                      shape: BoxShape.circle,
+                      border: mark.ring == null
+                          ? null
+                          : Border.all(
+                              color: mark.ring!,
+                              width: mark.ringWidth,
+                            ),
+                    ),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('${day.day}', style: number),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 3),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: events > 0 ? AppColors.peach : null,
-                    shape: BoxShape.circle,
+                Positioned(
+                  bottom: 2,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: events > 0 ? AppColors.peach : null,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ],

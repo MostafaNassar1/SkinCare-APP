@@ -22,7 +22,9 @@ class AppointmentCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    place_id: int  # a clinic, doctor or hospital from the map
+    # a clinic, doctor or hospital from the map; optional (migration 0023): the user's own
+    # doctor is often not on the map
+    place_id: int | None = None
     # with its time zone (e.g. 2026-10-20T16:00:00+03:00), so it can never be misread
     appointment_at: AwareDatetime
     doctor_name: DoctorName = None
@@ -64,4 +66,4 @@ class AppointmentOut(BaseModel):
     doctor_name: str | None
     notes: str | None
     created_at: datetime
-    place: AppointmentPlaceOut
+    place: AppointmentPlaceOut | None  # None when no map place was chosen

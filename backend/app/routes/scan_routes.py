@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.controllers import scan_controller
 from app.core.dependencies import CurrentUser, get_db
 from app.schemas.scan import NewScanOut, ScanListOut, ScanOut, ScanProgressOut
+from app.services import scan_consent_service
 from app.services.skin_ai.photo_checks import MAX_BYTES, PhotoRefused
 
 router = APIRouter(prefix="/me/scans", tags=["Scans"])
@@ -18,10 +19,17 @@ def private_answer(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"
 
 
-async def photo_body(user: CurrentUser, request: Request) -> bytes:
+def consenting_user(user: CurrentUser, db: DB) -> None:
+    """403 `scan_consent_required` without an agreement to the current text (screen 42)."""
+    scan_consent_service.require(db, user)
+
+
+async def photo_body(
+    request: Request, _consent: Annotated[None, Depends(consenting_user)]
+) -> bytes:
     """The request body (the photo itself), read piece by piece and refused as soon as it is too
-    large, so nobody can fill the server's memory. Depends on the user: the body of a request
-    without a valid token is never read."""
+    large, so nobody can fill the server's memory. Depends on the user AND the scan agreement:
+    the body of a request without a valid token or without the agreement is never read."""
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_BYTES:
         raise scan_controller.photo_refused(PhotoRefused("photo_too_large"))
@@ -58,8 +66,9 @@ def create_scan(
     background: BackgroundTasks,
 ):
     """Scan one face photo: the request body is the JPEG or PNG file itself (at most 15 MB, the
-    camera's original). 422 `photo_refused` lists every problem of the photo in
-    `details.problems`; 503 `scan_unavailable` when the models or the photo storage are off."""
+    camera's original). 403 `scan_consent_required` before POST /me/scan-consent. 422
+    `photo_refused` lists every problem of the photo in `details.problems`; 503
+    `scan_unavailable` when the models or the photo storage are off."""
     return scan_controller.create(db, user, photo, background)
 
 

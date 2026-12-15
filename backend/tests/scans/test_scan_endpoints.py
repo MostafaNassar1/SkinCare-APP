@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.controllers import scan_controller
 from app.models import ScanPhotoDeletion, ScanResult, ScanResultConcern
 from app.routes import scan_routes
-from app.services import concern_service, scan_service
+from app.services import concern_explanation_service, concern_service, scan_service
 from app.services.skin_ai.model_files import ModelsUnavailable
 from app.services.skin_ai.photo_checks import MESSAGES
 from tests.scans.conftest import (
@@ -47,6 +47,8 @@ def test_a_scan_is_saved_and_answered(scan, ai, storage, db, app_user):
     assert [s["type"] for s in body["detected_spots"]["spots"]] == [None, "whitehead", "whitehead"]
     assert body["wrinkles"]["percent"] == 1.5
     assert body["model_version"] == "test-1" and body["see_dermatologist"] is False
+    assert body["dermatologist_message"] is None
+    assert body["spot_count"] == body["detected_spots"]["count"]
     assert body["low_detail"] is False and body["note"] is None
     assert "not a medical opinion" in body["disclaimer"]
 
@@ -99,6 +101,15 @@ def test_severe_acne_refers_to_a_dermatologist(scan, ai):
     ai.result = analysis([spot()] * 80)
     body = scan().json()
     assert body["concerns"][0]["severity"] == "severe" and body["see_dermatologist"] is True
+    # the same advice as the quiz result's, in the server's words
+    assert body["dermatologist_message"] == concern_explanation_service.SEVERE_ADVICE
+
+
+def test_the_list_shows_the_spots_drawn(scan, ai, client, user_headers):
+    ai.result = analysis(ACNE)
+    scan()
+    [listed] = client.get("/me/scans", headers=user_headers).json()["scans"]
+    assert listed["spot_count"] == 3
 
 
 def test_the_low_detail_note(scan, ai):

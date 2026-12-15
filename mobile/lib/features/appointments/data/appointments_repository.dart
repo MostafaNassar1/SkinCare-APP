@@ -58,7 +58,7 @@ class Appointment {
     required this.id,
     required this.status,
     required this.at,
-    required this.place,
+    this.place,
     this.doctorName,
     this.notes,
   });
@@ -69,7 +69,10 @@ class Appointment {
     at: DateTime.parse(json['appointment_at'] as String).toLocal(),
     doctorName: _text(json['doctor_name']),
     notes: _text(json['notes']),
-    place: AppointmentPlace.fromJson(json['place'] as Json),
+    place: switch (json['place']) {
+      final Json place => AppointmentPlace.fromJson(place),
+      _ => null,
+    },
   );
 
   final int id;
@@ -81,7 +84,13 @@ class Appointment {
   final DateTime at;
   final String? doctorName;
   final String? notes;
-  final AppointmentPlace place;
+
+  /// The clinic, doctor or hospital from the map; null when none was chosen (optional: the
+  /// user's own doctor is often not on the map).
+  final AppointmentPlace? place;
+
+  /// What the appointment is called: the place, else the doctor, else just "Appointment".
+  String get title => place?.name ?? doctorName ?? 'Appointment';
 
   bool get isScheduled => status == 'scheduled';
   bool get isCompleted => status == 'completed';
@@ -95,13 +104,14 @@ class Appointment {
 /// What the user chose on screen 34.
 class AppointmentDraft {
   const AppointmentDraft({
-    required this.placeId,
     required this.at,
+    this.placeId,
     this.doctorName,
     this.notes,
   });
 
-  final int placeId;
+  /// Null = no place on the map (optional).
+  final int? placeId;
 
   /// A wall-clock time on the phone.
   final DateTime at;

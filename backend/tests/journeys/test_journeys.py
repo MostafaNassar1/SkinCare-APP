@@ -282,6 +282,7 @@ def test_continuing_after_a_referral_never_unlocks_an_unsafe_product(join, ai, s
 
 def test_a_refused_photo_leaves_nothing_and_the_next_one_works(join, ai, storage, connection):
     aya = join()
+    aya.agree_to_scans()
     ai.refuse = ("photo_blurry", "photo_too_dark")
     assert aya.error("POST", "/me/scans", 422, content=b"photo") == "photo_refused"
     assert aya.get("/me/scans")["scans"] == [] and storage.photos == {}

@@ -592,6 +592,9 @@ void main() {
         200,
         scrollable: calendarList,
       );
+      // a little further: just visible at the bottom edge = under the tab bar
+      await tester.drag(calendarList, const Offset(0, -200));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('my-appointments')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('add-first-appointment')));

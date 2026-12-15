@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- the app talks to the backend -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- the daily skin forecast (and the Phase 5 map) need only the area: APPROXIMATE location, never
@@ -7,6 +8,15 @@
     <!-- push notifications (reminders, forecast, badges, appointments); Android 13+ asks the user,
          at the moment it is first needed (Reminders screen or the card on Today) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- the face scan's own camera screen (Phase 6). Asked the first time the camera opens. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- the camera plugin also asks for the microphone (video) and old shared storage (which makes
+         Android's build add READ as well): the app takes still photos only and keeps them in
+         memory, and the gallery uses Android's photo picker (no storage permission), so all three
+         are removed -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
 
     <application
         android:label="SkinCare"

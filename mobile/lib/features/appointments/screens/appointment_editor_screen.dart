@@ -100,7 +100,7 @@ class _AppointmentEditorScreenState
     setState(() => _errors = errors);
     if (errors.isNotEmpty) return;
     final draft = AppointmentDraft(
-      placeId: _place!.id,
+      placeId: _place?.id,
       at: _at,
       doctorName: _doctor.text,
       notes: _notes.text,
@@ -288,6 +288,7 @@ class _AppointmentEditorScreenState
                         ],
                         _PlaceCard(
                           place: _place,
+                          editing: editing,
                           error: _errors['place'] ?? state.placeError,
                           onChange: editing || state.saving
                               ? null
@@ -383,11 +384,13 @@ class _AppointmentEditorScreenState
 class _PlaceCard extends StatelessWidget {
   const _PlaceCard({
     required this.place,
+    required this.editing,
     required this.error,
     required this.onChange,
   });
 
   final AppointmentPlace? place;
+  final bool editing;
   final String? error;
   final VoidCallback? onChange;
 
@@ -395,9 +398,12 @@ class _PlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final place = this.place;
-    final subtitle = place == null
-        ? 'The clinic, doctor or hospital you booked with'
-        : [categoryLabel(place.category), ?place.address].join(' · ');
+    // optional: the user's own doctor is often not on the map
+    final subtitle = place != null
+        ? [categoryLabel(place.category), ?place.address].join(' · ')
+        : editing
+        ? 'No place from the map'
+        : 'Optional: the clinic, doctor or hospital on the map';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -420,7 +426,8 @@ class _PlaceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      place?.name ?? 'Choose the place',
+                      place?.name ??
+                          (editing ? 'No place chosen' : 'Choose the place'),
                       style: text.bodyLarge!.copyWith(
                         fontWeight: FontWeight.w700,
                       ),

@@ -38,7 +38,13 @@ Set-Location $Backend
 
 # ---- 1. settings ---------------------------------------------------------------------------
 Write-Step 'Production settings'
-foreach ($file in $EnvFile, $NgrokConfig, $Python, $Ngrok, (Join-Path $PgBin 'pg_dump.exe')) {
+# Windows Defender flagged ngrok 3.39 as "Trojan:Win32/Kepavll!rfn" on 2026-12-15 (a false alarm: the file is signed
+# by ngrok, Inc.) and removed or blocked it; the fix is a Defender exclusion for this ONE file (deploy/README.md)
+$ngrokHelp = "ngrok cannot run. If Windows Security removed or blocked it, see 'Windows Defender and ngrok' in deploy\README.md"
+if (-not (Test-Path $Ngrok)) { Stop-WithError "missing: $Ngrok`n$ngrokHelp" }
+try { $null = & $Ngrok version 2>&1; $ngrokOk = ($LASTEXITCODE -eq 0) } catch { $ngrokOk = $false }
+if (-not $ngrokOk) { Stop-WithError $ngrokHelp }
+foreach ($file in $EnvFile, $NgrokConfig, $Python, (Join-Path $PgBin 'pg_dump.exe')) {
     if (-not (Test-Path $file)) { Stop-WithError "missing: $file" }
 }
 # The settings go into THIS window's environment only (they override backend/.env)

@@ -100,6 +100,25 @@ List<String?> monthsAsked(FakeBackend backend) => [
 
 void main() {
   group('31 month view', () {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the number sits in the middle of the chosen-day square '
+          '(text $scale x)', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await openCalendar(tester);
+
+        for (final number in [3, 4, 20]) {
+          final cell = tester.getRect(day(number));
+          final text = tester.getCenter(
+            find.descendant(of: day(number), matching: find.text('$number')),
+          );
+          expect(text.dy, moreOrLessEquals(cell.center.dy, epsilon: 0.5));
+          expect(text.dx, moreOrLessEquals(cell.center.dx, epsilon: 0.5));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('the month, each day in words, today and its events', (
       tester,
     ) async {

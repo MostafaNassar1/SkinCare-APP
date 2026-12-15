@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/new_badge_dialog.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_images.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_tag.dart';
 import '../../../core/widgets/product_picture.dart';
 import '../../../core/widgets/tone.dart';
 import '../../profile/data/profile_repository.dart';
@@ -26,12 +26,6 @@ String greetingFor(int hour) => hour < 12
 String daysText(int days) => days == 1 ? '1 day' : '$days days';
 
 /// The icon of a badge, by what it counts (an unknown kind gets the trophy).
-IconData achievementIcon(String criteriaType) => switch (criteriaType) {
-  'streak_days' => Icons.local_fire_department_rounded,
-  'scans_completed' => Icons.photo_camera_rounded,
-  'routine_adherence' => Icons.task_alt_rounded,
-  _ => Icons.emoji_events_rounded,
-};
 
 /// "days", "logs", "scans" for "5 of 7 days"; one of a goal of 1: "0 of 1 scan" (real run 2.4).
 /// An unknown kind: the numbers alone.
@@ -657,71 +651,14 @@ class TodayStepRow extends StatelessWidget {
   }
 }
 
-/// Screen 27: a badge just earned. Closed by "Great!" (the next one, if any, follows).
-Future<void> showNewAchievement(BuildContext context, Achievement badge) {
-  return showDialog<void>(
-    context: context,
-    useRootNavigator: true,
-    builder: (context) {
-      final text = Theme.of(context).textTheme;
-      return Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: ExcludeSemantics(
-                  child: Container(
-                    width: 112,
-                    height: 112,
-                    decoration: const BoxDecoration(
-                      color: AppColors.peachSoft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      achievementIcon(badge.criteriaType),
-                      size: 52,
-                      color: Tone.peach.icon,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Center(child: AppTag('New badge', tone: Tone.peach)),
-              const SizedBox(height: 10),
-              Semantics(
-                header: true,
-                child: Text(
-                  badge.title,
-                  textAlign: TextAlign.center,
-                  style: text.headlineMedium,
-                ),
-              ),
-              // what the user did, never the goal: "Log your routine..." read like an order
-              if (badge.earnedText != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  badge.earnedText!,
-                  textAlign: TextAlign.center,
-                  style: text.bodyLarge!.copyWith(color: AppColors.muted),
-                ),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Great!'),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
+/// Screen 27: a badge just earned (the window itself is shared with the scan result).
+Future<void> showNewAchievement(BuildContext context, Achievement badge) =>
+    showNewBadge(
+      context,
+      title: badge.title,
+      earnedText: badge.earnedText,
+      criteriaType: badge.criteriaType,
+    );
 
 /// The serif title + italic accent of a skin tip ("Sunscreen / every morning").
 TextStyle tipTitleStyle(BuildContext context) =>
