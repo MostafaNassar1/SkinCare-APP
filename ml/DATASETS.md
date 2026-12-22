@@ -652,3 +652,45 @@ measured (no consented person with acne). Progress rule (`backend/app/services/s
 one value per day (median, comparable scans only), the first 3 days against the last 3 (medians, at
 least 6 days), spots change only from 3 spots AND 40%, wrinkles from 0.5 points; texts say "fewer / more
 / about the same visible spots", never better or worse. The limits are our choice from this table.
+
+## Model improvement round (Phase 3 Step 7, 2026-12-22 → 2026-12-23)
+
+The professor found the ~60-70% acne-level agreement too low and asked for a model that still works
+on blurred photos and screenshots. Everything chosen on VALIDATION only; the frozen test sets stay
+untouched until Step 7.7 (if the final test is run again, the report says it is their second use).
+
+**7.1 Robustness benchmark** (`scripts/robustness_benchmark.py`, `skincare_ml/robustness.py`,
+`skincare_ml/degradations.py`): the pimple finder scored exactly as the app runs it on the 152
+validation faces with a face (23 of 175 have none), clean and under 22 kinds of damage. Run C:
+severity right 69.1% clean (95% range 62-76%), 34.2% on a "typical bad selfie" (blur + noise +
+JPEG + small face); dots stay right (85-94%) but it finds fewer pimples (48% clean, 23-30% damaged):
+it goes quiet rather than inventing. Pimples under 20 px: 33% found clean. Results
+`prepared/robustness/benchmark_20261222_044149.json`.
+
+**7.2 Run D data** (`skincare_ml/app_scale.py`, `scripts/build_app_scale_data.py`): training faces
+at the app's scale (YuNet crop, face up to 1,100 px stored) drawn at 400-1,050 px with fresh random
+damage on 70% of the reads; screenshot and beauty mode are NEVER trained (honest unseen checks).
+715 training faces (19,276 boxes; 103 photos without a face), 688 clean validation tiles.
+
+**7.3 Other networks** (runs E-H in `scripts/train_yolo.py`, same data, from COCO weights, each face
+read 3x per epoch, 50 epochs): E YOLO11m, F YOLO26s, G YOLO26m, H YOLO26s-P2 (an extra stride-4
+output for tiny pimples). Chosen with the benchmark on accuracy AND server time.
+
+**7.4 Severity grader** (`skincare_ml/severity_grader.py`, `scripts/train_severity_grader.py`):
+EfficientNet-B0 / B3 on the whole app-scale face (512 px), soft level targets + the dermatologists'
+lesion count (log) as a second target (the idea of ACNE04's authors, Wu et al. 2019), weighted by
+level frequency; best epoch = mean agreement on clean and fixed-damage validation faces. How its
+level is combined with the pimple count is chosen afterwards on validation (CPU, saved
+probabilities).
+
+**7.5 Type model at the app's scale** (`skincare_ml/type_app.py`, `scripts/train_type_app.py`): starts
+from the current model (MobileNetV3-large, 96 px), close-ups cut from app-scale faces with random
+damage; selection = mean balanced accuracy on clean and damaged app-scale validation close-ups,
+saved only if it beats the current model on them. Data: `prepared/app_faces`
+(`scripts/build_app_faces.py`): 715 train + 152 val faces, 1,183 + 326 type labels (labels on
+photos without a face, and 14 outside the face crop, are not used).
+
+**One GPU trip** (decided with the student 2026-12-22): `scripts/train_queue.py` trains D, both
+graders, the type model, F, H, E, G, runs the benchmark on the GPU and collects the results;
+`scripts/make_gpu_package.py` builds the USB folder WITHOUT any test photo or test label.
+Instructions in `TRAINING_GPU.md` ("Robustness round").

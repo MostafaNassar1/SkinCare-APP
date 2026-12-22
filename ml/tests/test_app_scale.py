@@ -196,3 +196,31 @@ def test_the_training_dataset_gives_ultralytics_valid_views(tmp_path):
     sample = dataset[0]  # through mosaic and Ultralytics' own augmentations
     assert tuple(sample["img"].shape) == (3, 320, 320)
     assert len(dataset.buffer) > 0
+
+
+def test_repeats_show_every_face_several_times_per_epoch(tmp_path):
+    pytest.importorskip("ultralytics")
+    from ultralytics.cfg import get_cfg
+
+    sources, out = tmp_path / "sources", tmp_path / "out"
+    sources.mkdir()
+    images, faces = [], {}
+    for n in range(3):
+        boxes = [[1300, 1400, 1340, 1440]]
+        write_photo(sources / f"p{n}.jpg", 3000, 3000, boxes)
+        images.append({"file": f"p{n}.jpg", "split": "train", "boxes": [{"box": b} for b in boxes]})
+        faces[f"p{n}.jpg"] = [600, 600, 1800, 1800]
+    export_app_scale({"images": images}, faces, sources, out)
+    hyp = get_cfg(overrides={"imgsz": 320, "mosaic": 1.0, "scale": 0.25})
+    dataset = app_scale.app_scale_dataset_class(repeats=3)(
+        img_path=str(out / "images" / "train"), imgsz=320, batch_size=2, augment=True, hyp=hyp,
+        rect=False, cache=None, stride=32, pad=0.0, data={"names": {0: "pimple"}, "channels": 3},
+        task="detect",
+    )  # fmt: skip
+    assert len(dataset) == 9 and len(dataset.labels) == 3
+    random.seed(0)
+    label = dataset.get_image_and_label(7)  # face 7 % 3 = 1, a new view of it
+    assert label["im_file"] == dataset.im_files[1]
+    assert all(index < 3 for index in dataset.buffer)  # mosaic partners are real faces
+    with pytest.raises(ValueError):
+        app_scale.app_scale_dataset_class(repeats=0)

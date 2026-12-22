@@ -6,6 +6,8 @@ On the GPU laptop (see ml/TRAINING_GPU.md):
     python scripts/train_yolo.py --run B --epoch-confidence
     python scripts/train_yolo.py --run C --epoch-confidence
     python scripts/train_yolo.py --run D --epoch-confidence   # Phase 3 Step 7.2
+    python scripts/train_yolo.py --run E --epoch-confidence   # Phase 3 Step 7.3 (also F, G, H)
+    python scripts/train_queue.py                             # D-H + grader + type model + benchmark
 Here, only to prove a run's pipeline works (a few images, one epoch, CPU; not a usable model):
     python scripts/train_yolo.py --run B --smoke
 
@@ -24,6 +26,14 @@ Runs (each one change, chosen later on VALIDATION only; decided 2026-11-06):
   skincare_ml/app_scale.py. Dataset: scripts/build_app_scale_data.py. Ultralytics' own random
   zoom is reduced (scale 0.25) because the face size is already drawn. A checkpoint every 10
   epochs, so the robustness benchmark (validation) can compare epochs, not only Ultralytics' best.
+- E, F, G, H (Phase 3 Step 7.3, 2026-12-22): other networks on the SAME app-scale data and damage,
+  each from its COCO-pretrained weights (none has a pimple model to start from): E = YOLO11m (bigger),
+  F = YOLO26s (newer design, same size as C), G = YOLO26m (newer and bigger), H = YOLO26s with an
+  extra stride-4 output (Ultralytics' yolo26-p2.yaml) made for tiny objects (C finds only 33% of the
+  pimples under 20 px). Every face is read 3 times per epoch (`repeats`), each time anew: 50 epochs =
+  ~107,000 views (D: 120 x ~715 = ~86,000, on top of everything C learned). All five are compared
+  with the robustness benchmark (validation) on accuracy AND server time; YOLO26 removes duplicate
+  boxes inside the network, so choosing one means updating backend/app/services/skin_ai.
 Shared settings (decided 2026-11-03): no hue shift and a gentler saturation change (the colour of a
 spot is information), no upside-down flips, fixed seed. Runs are saved in
 C:\SkinCareData\prepared\yolo_runs\ (never in the repository); weights in C:\SkinCareData\models.
@@ -59,6 +69,9 @@ TILE_TUNE = FINE_TUNE | {"epochs": 20, "patience": 8, "close_mosaic": 5, "imgsz"
 # D: ~700 training faces, each one view per epoch (fresh size + damage), so more epochs than C
 APP_TUNE = FINE_TUNE | {"epochs": 120, "patience": 30, "close_mosaic": 10, "imgsz": 1024,
                         "scale": 0.25, "save_period": 10}  # fmt: skip
+# E-H: from general (COCO) weights, so a higher lr, a longer warm-up and the faces read 3x per epoch
+SCRATCH_APP = APP_TUNE | {"epochs": 50, "patience": 15, "lr0": 0.002, "warmup_epochs": 3.0,
+                          "save_period": 5}  # fmt: skip
 # run -> (dataset folder, starting weights in C:\SkinCareData\models, phone copies, settings)
 RUNS = {
     "v1": ("yolo_pimples", "yolo11s.pt", False,
@@ -67,7 +80,19 @@ RUNS = {
     "B": ("yolo_pimples_tiles", "yolo_pimples_v1.pt", False, TILE_TUNE),
     "C": ("yolo_pimples_tiles", "yolo_pimples_v1.pt", True, TILE_TUNE),
     "D": ("yolo_pimples_app", "yolo_pimples_final.pt", False, APP_TUNE),
+    "E": ("yolo_pimples_app", "yolo11m.pt", False, SCRATCH_APP),
+    "F": ("yolo_pimples_app", "yolo26s.pt", False, SCRATCH_APP),
+    "G": ("yolo_pimples_app", "yolo26m.pt", False, SCRATCH_APP),
+    "H": ("yolo_pimples_app", "yolo26s.pt", False, SCRATCH_APP),
 }  # fmt: skip
+# runs trained on the app-scale faces (skincare_ml/app_scale.py) -> views of every face per epoch
+APP_RUNS = {"D": 1, "E": 3, "F": 3, "G": 3, "H": 3}
+# runs whose network is built from an Ultralytics config, the starting weights loaded into it
+# (layers that match are copied; H's extra small-object layers start fresh)
+MODEL_CONFIGS = {"H": "yolo26s-p2.yaml"}
+# app runs read and damage every face; 2 helper processes keep the GPU busy (8 exhausted the GPU
+# laptop's 16 GB in run A, 2026-11-15; --workers 0 if memory runs short)
+APP_WORKERS = 2
 SMOKE = {"epochs": 1, "batch": 2, "fraction": 0.01, "device": "cpu", "workers": 0, "plots": False,
          "imgsz": 640, "val": False}  # fmt: skip  (validation was proven by v1's smoke run)
 
@@ -98,7 +123,7 @@ def starting_weights(name: str):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / name
     if not target.exists():
-        if not name.startswith("yolo11"):
+        if not name.startswith(("yolo11", "yolo26")):
             raise FileNotFoundError(f"{target} not found (copy it there first)")
         from ultralytics.utils.downloads import attempt_download_asset
 
@@ -112,9 +137,13 @@ def starting_weights(name: str):
 
 
 def run_settings(run: str, smoke: bool = False, batch: int | None = None,
-                 lr: float | None = None) -> dict:  # fmt: skip
+                 lr: float | None = None, workers: int | None = None) -> dict:  # fmt: skip
     """Every setting of a run, as passed to Ultralytics."""
     settings = SHARED | RUNS[run][3]
+    if run in APP_RUNS:
+        settings["workers"] = APP_WORKERS
+    if workers is not None:
+        settings["workers"] = workers
     # explicit AdamW so the requested lr is applied (Ultralytics' automatic choice ignores lr0);
     # momentum and bias warmup as its automatic AdamW (as used for v1 on 2026-11-05)
     settings |= {"optimizer": "AdamW", "momentum": 0.9, "warmup_bias_lr": 0.0}
@@ -140,11 +169,11 @@ def print_epoch_confidence(trainer) -> None:
         best_index = smooth(f1_curve.mean(axis=0), 0.1).argmax()
         confidence = f"{box.px[best_index]:.3f}"
     losses = trainer.label_loss_items(trainer.tloss)
+    # YOLO26 has no DFL loss: print whichever losses the network has
+    loss_text = " ".join(f"{k.removeprefix('train/')}={float(v):.3f}" for k, v in losses.items())
     summary = (
         f"Epoch {trainer.epoch + 1}/{trainer.epochs} | "
-        f"lr={trainer.optimizer.param_groups[0]['lr']:.6f} | "
-        f"box_loss={losses['train/box_loss']:.3f} cls_loss={losses['train/cls_loss']:.3f} "
-        f"dfl_loss={losses['train/dfl_loss']:.3f} | "
+        f"lr={trainer.optimizer.param_groups[0]['lr']:.6f} | {loss_text} | "
         f"val P={box.mp:.3f} R={box.mr:.3f} mAP50={box.map50:.3f} mAP50-95={box.map:.3f} | "
         f"best-F1 confidence={confidence}"
     )
@@ -162,6 +191,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", default=None, help="run name (default: pimples_<run>)")
     parser.add_argument("--resume", action="store_true",
                         help="continue this run from its saved last.pt (after an interruption)")
+    parser.add_argument("--workers", type=int,
+                        help="override the helper processes that read images (0 = none)")
+    parser.add_argument("--exist-ok", action="store_true",
+                        help="reuse an existing run folder that has no checkpoint (train_queue.py)")
     parser.add_argument("--epoch-confidence", action="store_true",
                         help="only epoch summaries (with best-F1 confidence), warnings and errors")
     args = parser.parse_args(argv)
@@ -169,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--lr must be a finite number greater than zero")
     if args.batch is not None and args.batch < 1:
         parser.error("--batch must be at least 1")
+    if args.workers is not None and args.workers < 0:
+        parser.error("--workers cannot be negative")
 
     # never let Ultralytics pip-install missing packages at runtime: it would pull opencv-python
     # (possibly OpenCV 5, which breaks YuNet); only the pinned requirements are used
@@ -191,22 +226,24 @@ def main(argv: list[str] | None = None) -> int:
         if not checkpoint.is_file():
             parser.error(f"Resume checkpoint not found: {checkpoint}")
         model = YOLO(str(checkpoint))
+    elif args.run in MODEL_CONFIGS:
+        model = YOLO(MODEL_CONFIGS[args.run]).load(str(starting_weights(weights)))
     else:
         model = YOLO(str(starting_weights(weights)))
     if args.epoch_confidence:
         model.add_callback("on_model_save", print_epoch_confidence)
     extra = {}
-    if args.run == "D":  # training faces get a random app-like size and damage on every read
+    if args.run in APP_RUNS:  # training faces get a random app-like size and damage on every read
         from skincare_ml.app_scale import app_scale_trainer_class
 
-        extra["trainer"] = app_scale_trainer_class()
+        extra["trainer"] = app_scale_trainer_class(APP_RUNS[args.run])
     model.train(
         data=data_yaml(dataset, phone),
         project=str(config.prepared_dir() / "yolo_runs"),
         name=run_name,
-        exist_ok=args.smoke,
+        exist_ok=args.smoke or args.exist_ok,
         resume=args.resume,
-        **run_settings(args.run, args.smoke, args.batch, args.lr),
+        **run_settings(args.run, args.smoke, args.batch, args.lr, args.workers),
         **extra,
     )
     return 0

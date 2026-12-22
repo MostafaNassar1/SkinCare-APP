@@ -27,6 +27,24 @@ MIN_ACNE_SPOTS = 3  # backend scan_rules.MIN_ACNE_SPOTS
 NO_ACNE = "no acne"
 
 
+def crop_window(photo_shape: tuple[int, ...], face_box: tuple[float, float, float, float],
+                max_face_width: float = APP_FACE_WIDTH) -> tuple[float, tuple[int, int, int, int]]:  # fmt: skip
+    """(scale, (left, top, right, bottom)) of the server's face crop: the photo is shrunk by `scale`
+    (never enlarged) so the face is at most `max_face_width` px wide, then the face box + MARGIN is
+    cut out, inside the shrunk photo (`photo_shape` = the ORIGINAL photo's shape)."""
+    x, y, width, height = face_box
+    scale = min(1.0, max_face_width / width)
+    rows, cols = photo_shape[:2]
+    if scale < 1.0:  # cv2.resize's rounding of the new size
+        rows, cols = int(round(rows * scale)), int(round(cols * scale))
+    x, y, width, height = (v * scale for v in face_box)
+    left = max(0, int(x - width * MARGIN))
+    top = max(0, int(y - height * MARGIN))
+    right = min(cols, int(round(x + width * (1 + MARGIN))))
+    bottom = min(rows, int(round(y + height * (1 + MARGIN))))
+    return scale, (left, top, right, bottom)
+
+
 def app_crop(photo: np.ndarray, truth: np.ndarray, face_box: tuple[float, float, float, float],
              max_face_width: float = APP_FACE_WIDTH) -> tuple[np.ndarray, np.ndarray, float]:  # fmt: skip
     """(face crop, expert boxes in its pixels, face width in its pixels) as the server prepares a
@@ -34,22 +52,15 @@ def app_crop(photo: np.ndarray, truth: np.ndarray, face_box: tuple[float, float,
     (x1 y1 x2 y2, original pixels); boxes whose centre is outside the crop are dropped. The face is
     shrunk to at most `max_face_width` (the server's 1,000 px; run D stores training faces a bit
     larger and shrinks them at random while training)."""
-    x, y, width, height = face_box
-    scale = min(1.0, max_face_width / width)
+    scale, (left, top, right, bottom) = crop_window(photo.shape, face_box, max_face_width)
     if scale < 1.0:
         photo = cv2.resize(photo, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    x, y, width, height = (v * scale for v in face_box)
     truth = truth.reshape(-1, 4) * scale
-    rows, cols = photo.shape[:2]
-    left = max(0, int(x - width * MARGIN))
-    top = max(0, int(y - height * MARGIN))
-    right = min(cols, int(round(x + width * (1 + MARGIN))))
-    bottom = min(rows, int(round(y + height * (1 + MARGIN))))
     cx, cy = (truth[:, 0] + truth[:, 2]) / 2, (truth[:, 1] + truth[:, 3]) / 2
     inside = (cx >= left) & (cx < right) & (cy >= top) & (cy < bottom)
     moved = truth[inside] - np.array([left, top, left, top], dtype=float)
     moved = np.clip(moved, 0, [right - left, bottom - top] * 2)
-    return photo[top:bottom, left:right].copy(), moved.reshape(-1, 4), width
+    return photo[top:bottom, left:right].copy(), moved.reshape(-1, 4), face_box[2] * scale
 
 
 def app_severity(boxes: np.ndarray, scores: np.ndarray, face_width: float, settings: dict) -> str:

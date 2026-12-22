@@ -212,13 +212,24 @@ def normalised_xywh_to_xyxy(boxes: np.ndarray, width: int, height: int) -> np.nd
     return np.stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], axis=1)
 
 
-def app_scale_dataset_class():
-    """AppScaleDataset, built on Ultralytics' YOLODataset (imported only when training)."""
+def app_scale_dataset_class(repeats: int = 1):
+    """AppScaleDataset, built on Ultralytics' YOLODataset (imported only when training).
+    `repeats`: every face is read that many times per epoch (each time a NEW size, window and damage),
+    so runs that start from general weights see enough views without validating after every ~700
+    (runs E-H, Phase 3 Step 7.3); run D keeps 1."""
     from ultralytics.data.dataset import YOLODataset
+
+    if repeats < 1:
+        raise ValueError("repeats must be at least 1")
 
     class AppScaleDataset(YOLODataset):
         """Training faces shown at a random app-like size with fresh random damage on every read.
         Mosaic and Ultralytics' own augmentations still run afterwards (on our view)."""
+
+        views_per_face = repeats
+
+        def __len__(self) -> int:
+            return len(self.labels) * self.views_per_face
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
@@ -227,11 +238,12 @@ def app_scale_dataset_class():
             self.face_widths = [widths[Path(f).stem] for f in self.im_files]
             self.rng = None  # seeded from Ultralytics' seeded `random` at the first read
             # printed (not logged) so it shows even with --epoch-confidence: proof in the run's log
-            print(f"run D data: {len(self.im_files)} training faces, random size "
-                  f"{SMALLEST_FACE}-1050 px + random damage on {DAMAGE_SHARE:.0%} of the reads",
-                  flush=True)  # fmt: skip
+            print(f"app-scale data: {len(self.im_files)} training faces x {self.views_per_face} "
+                  f"views per epoch, random size {SMALLEST_FACE}-1050 px + random damage on "
+                  f"{DAMAGE_SHARE:.0%} of the reads", flush=True)  # fmt: skip
 
         def get_image_and_label(self, index: int) -> dict:
+            index %= len(self.labels)  # the same face again, seen anew
             if self.rng is None:
                 self.rng = random.Random(random.getrandbits(64))
             label = deepcopy(self.labels[index])
@@ -262,13 +274,13 @@ def app_scale_dataset_class():
     return AppScaleDataset
 
 
-def app_scale_trainer_class():
+def app_scale_trainer_class(repeats: int = 1):
     """A DetectionTrainer whose TRAINING set is an AppScaleDataset (validation unchanged)."""
     from ultralytics.models.yolo.detect import DetectionTrainer
     from ultralytics.utils import colorstr
     from ultralytics.utils.torch_utils import unwrap_model
 
-    dataset_class = app_scale_dataset_class()
+    dataset_class = app_scale_dataset_class(repeats)
 
     class AppScaleTrainer(DetectionTrainer):
         def build_dataset(self, img_path, mode="train", batch=None):
