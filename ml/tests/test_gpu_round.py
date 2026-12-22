@@ -172,3 +172,26 @@ def test_package_never_carries_test_photos_or_labels(scripts, tmp_path):
     assert (target / "PACKAGE.json").is_file()
     with pytest.raises(FileExistsError):
         package.build(data, target)
+
+
+# ---------- the comparison table ----------
+
+
+def test_comparison_ranks_by_average_and_flags_a_clean_drop(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    sys.modules.pop("compare_round", None)
+    import compare_round
+
+    def model(clean, blur, shot):
+        conditions = {"clean": (clean, "clean"), "out of focus 0.3%": (blur, "out of focus"),
+                      "screenshot": (shot, "screenshot")}  # fmt: skip
+        return {"conditions": {name: {"severity_agreement": value, "group": group, "dots_recall": 0.5}
+                               for name, (value, group) in conditions.items()}}  # fmt: skip
+
+    report = {"faces": 3, "models": {"C": model(0.70, 0.50, 0.60), "D_best": model(0.69, 0.65, 0.66),
+                                     "E_best": model(0.60, 0.80, 0.70)}}  # fmt: skip
+    table = compare_round.rows(report)
+    assert [r["model"] for r in table] == ["E_best", "D_best", "C"]
+    allowed = {r["model"]: r["allowed"] for r in table}
+    assert allowed == {"E_best": False, "D_best": True, "C": True}  # E lost 10 points on clean
+    assert table[1]["unseen"] == 0.66  # only the screenshot / beauty-mode conditions

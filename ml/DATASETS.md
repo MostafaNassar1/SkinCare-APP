@@ -661,7 +661,7 @@ untouched until Step 7.7 (if the final test is run again, the report says it is 
 
 **7.1 Robustness benchmark** (`scripts/robustness_benchmark.py`, `skincare_ml/robustness.py`,
 `skincare_ml/degradations.py`): the pimple finder scored exactly as the app runs it on the 152
-validation faces with a face (23 of 175 have none), clean and under 22 kinds of damage. Run C:
+validation faces with a face (23 of 175 have none), clean and under 20 kinds of damage (21 conditions). Run C:
 severity right 69.1% clean (95% range 62-76%), 34.2% on a "typical bad selfie" (blur + noise +
 JPEG + small face); dots stay right (85-94%) but it finds fewer pimples (48% clean, 23-30% damaged):
 it goes quiet rather than inventing. Pimples under 20 px: 33% found clean. Results

@@ -565,6 +565,19 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   exist), report honestly that the tests were already used once.
 - **Phase 3 COMPLETE on 2026-11-30** (Steps 1-6; PR #21 squash-merged, tag `phase3-step6`; 1,118 backend
   + 169 ml tests). The professor's answer on the models is still awaited: model work = its own branch from main.
+- **Phase 3 Step 7** (model improvement, 2026-12-21 →, worktree `C:\dev\SkinCare-APP-models`, branch
+  `mostafa/feature/phase3-step7-model-improvement`; runs in parallel with the Phase 6/7 session). The professor: ~60%
+  is too low, it must work on blurred photos and screenshots. Plan 7.1-7.7 (validation only; a second final test is
+  said honestly). 7.1 robustness benchmark (`ml/scripts/robustness_benchmark.py`, 20 damages, app-like scoring): C =
+  69% severity clean, 34% on a typical bad selfie, finds 48% of pimples clean (33% under 20 px). 7.2 run D data
+  (faces at the app's scale 400-1,050 px + fresh random damage; screenshot / beauty mode never trained). 7.3-7.5 in
+  ONE GPU trip (the student's decision 2026-12-22): runs D, E YOLO11m, F YOLO26s, G YOLO26m, H YOLO26s-P2, the
+  severity grader (EfficientNet-B0/B3, whole face, fused with the count later on CPU) and the type model at the app's
+  scale, all by `ml/scripts/train_queue.py` (resumable, benchmark + collect at the end); USB folder by
+  `ml/scripts/make_gpu_package.py` (1.8 GB, no test photo or label). Instructions `ml/TRAINING_GPU.md` "Robustness
+  round"; details `ml/DATASETS.md`. A YOLO26 winner needs `backend/app/services/skin_ai` changes (NMS inside the
+  network). The student's 10 internet screenshots (`C:\SkinCareData\real_phone_test`, stock / watermarked) = informal
+  check only, never the test set. 7.6 = consented volunteers' photos (the student collects consent). 235 ml tests.
 - **Phase 4 planned 2026-12-01 (Flutter app foundation; Android only, iOS = future work: needs a Mac and a
   paid Apple account for push).** Emulator Pixel 9a first; a real Android phone (with Google services) is
   needed by Phase 6. Phase 4 = accounts, onboarding, profile, push + inbox; Phase 5 = routines, calendar, map,

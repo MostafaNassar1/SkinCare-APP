@@ -203,7 +203,7 @@ resumed_*.json) to `C:\SkinCareData\prepared\unet_runs\v1\` on the development l
 
 # Robustness round: runs D-H + severity grader + type model (Phase 3 Steps 7.2-7.5, prepared 2026-12-23)
 
-The Step 7.1 benchmark (152 validation faces, 22 kinds of damage, scored as the app scores) showed
+The Step 7.1 benchmark (152 validation faces, 20 kinds of damage, scored as the app scores) showed
 that run C, the app's model, finds 48% of the pimples on clean faces but only 23-30% on blurred,
 shaken, small or noisy ones (severity right 69% clean, 34% on a "typical bad selfie"). Everything
 below is trained in ONE trip to the GPU laptop by one command (`scripts/train_queue.py`):
@@ -233,7 +233,7 @@ git checkout mostafa/feature/phase3-step7-model-improvement
 git pull
 ```
 
-## 2. Copy (USB drive, ~2.3 GB)
+## 2. Copy (USB drive, ~1.8 GB)
 
 Copy the CONTENTS of `C:\SkinCareData\gpu_package\SkinCareData\` (made by
 `scripts/make_gpu_package.py`) INTO the GPU laptop's data folder
