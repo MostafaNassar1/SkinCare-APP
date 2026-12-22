@@ -27,13 +27,15 @@ MIN_ACNE_SPOTS = 3  # backend scan_rules.MIN_ACNE_SPOTS
 NO_ACNE = "no acne"
 
 
-def app_crop(photo: np.ndarray, truth: np.ndarray, face_box: tuple[float, float, float, float]
-             ) -> tuple[np.ndarray, np.ndarray, float]:  # fmt: skip
+def app_crop(photo: np.ndarray, truth: np.ndarray, face_box: tuple[float, float, float, float],
+             max_face_width: float = APP_FACE_WIDTH) -> tuple[np.ndarray, np.ndarray, float]:  # fmt: skip
     """(face crop, expert boxes in its pixels, face width in its pixels) as the server prepares a
     photo. `face_box` = YuNet's x, y, width, height in the ORIGINAL photo; `truth` = expert boxes
-    (x1 y1 x2 y2, original pixels); boxes whose centre is outside the crop are dropped."""
+    (x1 y1 x2 y2, original pixels); boxes whose centre is outside the crop are dropped. The face is
+    shrunk to at most `max_face_width` (the server's 1,000 px; run D stores training faces a bit
+    larger and shrinks them at random while training)."""
     x, y, width, height = face_box
-    scale = min(1.0, APP_FACE_WIDTH / width)
+    scale = min(1.0, max_face_width / width)
     if scale < 1.0:
         photo = cv2.resize(photo, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     x, y, width, height = (v * scale for v in face_box)

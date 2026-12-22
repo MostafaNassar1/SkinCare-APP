@@ -198,3 +198,71 @@ python scripts/train_unet.py                  # the real run "v1"
 
 `...\SkinCareData\prepared\unet_runs\v1\` (best.pt, last.pt, results.csv, settings.json and any
 resumed_*.json) to `C:\SkinCareData\prepared\unet_runs\v1\` on the development laptop.
+
+---
+
+# Robustness session: run D (Phase 3 Step 7.2, prepared 2026-12-22)
+
+The Step 7.1 benchmark (152 validation faces, 22 kinds of damage, scored as the app scores) showed
+that run C, the app's model, finds 48% of the pimples on clean faces but only 23-30% on blurred,
+shaken, small or noisy ones (severity right 69% clean, 34% on a "typical bad selfie"). Run D
+continues from C on the faces **at the app's size** (400-1,050 px, as the server shrinks them and
+as screenshots give them) with **fresh random damage every epoch** (`skincare_ml/app_scale.py`).
+Checked on the development laptop with `train_yolo.py --run D --smoke` and the tests.
+
+## 1. Update the repository on the GPU laptop
+
+```
+cd D:\Development\Projects\skincare_ai\SkinCare-APP
+git status                      # must be clean; if not, stop and ask
+git fetch
+git checkout mostafa/feature/phase3-step7-model-improvement
+git pull
+```
+
+## 2. Copy (USB drive)
+
+| From the development laptop | To the GPU laptop's data folder |
+|---|---|
+| `C:\SkinCareData\prepared\yolo_pimples_app\` (images, labels, faces.json) | `...\SkinCareData\prepared\yolo_pimples_app\` |
+| `C:\SkinCareData\models\yolo_pimples_final.pt` (run C, the starting point) | `...\SkinCareData\models\yolo_pimples_final.pt` |
+
+`faces.json` is needed: it holds the face width of every training crop.
+
+## 3. Train
+
+```
+cd D:\Development\Projects\skincare_ai\SkinCare-APP\ml
+conda activate hsn
+$env:SKINCARE_DATA_DIR = "D:\Development\Data\Datasets\Processed\SkinCareData"
+$env:PYTHONPATH = "."
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+python scripts/train_yolo.py --run D --smoke             # a few minutes, CPU: checks copy + code
+python scripts/train_yolo.py --run D --epoch-confidence  # the real run
+```
+
+- At most 120 epochs; stops by itself after 30 epochs without improvement on the (clean)
+  validation tiles. A checkpoint is kept every 10 epochs (`epoch10.pt`, `epoch20.pt`, ...): do not
+  delete them, the robustness benchmark compares them on damaged validation faces.
+- The random damage is made on the CPU while the GPU trains: an epoch may be slower than C's per
+  picture; that is expected.
+- **"CUDA out of memory"**: start again with `--batch 2` added.
+- **Stopped**: `python scripts/train_yolo.py --run D --resume`.
+- Laptop plugged in, sleep off; do not open `results.csv` in Excel while it trains.
+- The test photos are never used here.
+
+## 4. Optional on the GPU laptop: the robustness benchmark (much faster there)
+
+```
+python scripts/robustness_benchmark.py --device 0 `
+    --model D=..\prepared\yolo_runs\pimples_D\weights\best.pt `
+    --model D_last=..\prepared\yolo_runs\pimples_D\weights\last.pt
+```
+
+It needs `C:\SkinCareData\sources\` (the ACNE04 photos, validation only) and the YuNet model of the
+starter kit; if they are not on the GPU laptop, skip this step: it is run on the development laptop.
+
+## 5. Bring back
+
+`...\SkinCareData\prepared\yolo_runs\pimples_D\` (weights incl. the epoch checkpoints, results.csv,
+plots) to `C:\SkinCareData\prepared\yolo_runs\pimples_D\` on the development laptop.

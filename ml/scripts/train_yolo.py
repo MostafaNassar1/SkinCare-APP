@@ -5,6 +5,7 @@ On the GPU laptop (see ml/TRAINING_GPU.md):
     python scripts/train_yolo.py --run A --epoch-confidence
     python scripts/train_yolo.py --run B --epoch-confidence
     python scripts/train_yolo.py --run C --epoch-confidence
+    python scripts/train_yolo.py --run D --epoch-confidence   # Phase 3 Step 7.2
 Here, only to prove a run's pipeline works (a few images, one epoch, CPU; not a usable model):
     python scripts/train_yolo.py --run B --smoke
 
@@ -17,6 +18,12 @@ Runs (each one change, chosen later on VALIDATION only; decided 2026-11-06):
   size of ~30-40 px instead of ~16): the strongest known fix for tiny objects.
 - C: as B, plus "phone-like" copies of every training tile (blur, shrink, JPEG, brightness), so the
   model also learns selfie-quality pimples.
+- D (Phase 3 Step 7.2, 2026-12-22): continue from C (the app's model) on faces at the APP's scale
+  (YuNet crop, face drawn between 400 and ~1,050 px each time, 1,024 px windows) with FRESH random
+  damage on every read (out of focus, shaking, noise / low light, exposure, JPEG); see
+  skincare_ml/app_scale.py. Dataset: scripts/build_app_scale_data.py. Ultralytics' own random
+  zoom is reduced (scale 0.25) because the face size is already drawn. A checkpoint every 10
+  epochs, so the robustness benchmark (validation) can compare epochs, not only Ultralytics' best.
 Shared settings (decided 2026-11-03): no hue shift and a gentler saturation change (the colour of a
 spot is information), no upside-down flips, fixed seed. Runs are saved in
 C:\SkinCareData\prepared\yolo_runs\ (never in the repository); weights in C:\SkinCareData\models.
@@ -49,6 +56,9 @@ FINE_TUNE = {"epochs": 60, "patience": 20, "lr0": 0.001, "warmup_epochs": 1.0, "
 # tiles: 11,403 training tiles (22,806 with the phone copies) instead of 818 photos, so one epoch
 # shows the model ~9x (C: ~18x) more pimples: far fewer epochs are needed (2026-11-06)
 TILE_TUNE = FINE_TUNE | {"epochs": 20, "patience": 8, "close_mosaic": 5, "imgsz": 1024}
+# D: ~700 training faces, each one view per epoch (fresh size + damage), so more epochs than C
+APP_TUNE = FINE_TUNE | {"epochs": 120, "patience": 30, "close_mosaic": 10, "imgsz": 1024,
+                        "scale": 0.25, "save_period": 10}  # fmt: skip
 # run -> (dataset folder, starting weights in C:\SkinCareData\models, phone copies, settings)
 RUNS = {
     "v1": ("yolo_pimples", "yolo11s.pt", False,
@@ -56,6 +66,7 @@ RUNS = {
     "A": ("yolo_pimples", "yolo_pimples_v1.pt", False, FINE_TUNE | {"imgsz": 1280}),
     "B": ("yolo_pimples_tiles", "yolo_pimples_v1.pt", False, TILE_TUNE),
     "C": ("yolo_pimples_tiles", "yolo_pimples_v1.pt", True, TILE_TUNE),
+    "D": ("yolo_pimples_app", "yolo_pimples_final.pt", False, APP_TUNE),
 }  # fmt: skip
 SMOKE = {"epochs": 1, "batch": 2, "fraction": 0.01, "device": "cpu", "workers": 0, "plots": False,
          "imgsz": 640, "val": False}  # fmt: skip  (validation was proven by v1's smoke run)
@@ -184,6 +195,11 @@ def main(argv: list[str] | None = None) -> int:
         model = YOLO(str(starting_weights(weights)))
     if args.epoch_confidence:
         model.add_callback("on_model_save", print_epoch_confidence)
+    extra = {}
+    if args.run == "D":  # training faces get a random app-like size and damage on every read
+        from skincare_ml.app_scale import app_scale_trainer_class
+
+        extra["trainer"] = app_scale_trainer_class()
     model.train(
         data=data_yaml(dataset, phone),
         project=str(config.prepared_dir() / "yolo_runs"),
@@ -191,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         exist_ok=args.smoke,
         resume=args.resume,
         **run_settings(args.run, args.smoke, args.batch, args.lr),
+        **extra,
     )
     return 0
 
