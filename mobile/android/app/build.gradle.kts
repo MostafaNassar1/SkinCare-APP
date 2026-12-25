@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // Firebase Cloud Messaging (push notifications): settings from google-services.json
@@ -5,6 +7,16 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val releaseKeyFile = file(
+    System.getenv("SKINCARE_KEY_PROPERTIES") ?: "C:/SkinCareData/secrets/key.properties",
+)
+val releaseKey: Properties? =
+    if (releaseKeyFile.exists()) {
+        Properties().apply { releaseKeyFile.inputStream().use { load(it) } }
+    } else {
+        null
+    }
 
 android {
     namespace = "com.mostafanassar.skincare"
@@ -35,11 +47,35 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            // The release key lives OUTSIDE the repo (Phase 6 Step 4): C:\SkinCareData\secrets\key.properties
+            // (another place with SKINCARE_KEY_PROPERTIES). Never committed; a backup copy is kept elsewhere.
+            if (releaseKey != null) {
+                storeFile = file(releaseKey.getProperty("storeFile"))
+                storePassword = releaseKey.getProperty("storePassword")
+                keyAlias = releaseKey.getProperty("keyAlias")
+                keyPassword = releaseKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Debug keys until the release key is made (Phase 6); the key will never be committed.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+// A release build without the key stops with a clear message, never signed with the debug key
+// (a debug-signed "release" could not be updated by the real one later).
+gradle.taskGraph.whenReady {
+    val buildsRelease = allTasks.any { it.project == project && it.name.contains("Release") }
+    if (buildsRelease && releaseKey == null) {
+        throw GradleException(
+            "Release signing key not found: $releaseKeyFile. " +
+                "Restore key.properties and skincare-release.jks from the backup copy.",
+        )
     }
 }
 
