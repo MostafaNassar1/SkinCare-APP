@@ -1221,3 +1221,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   and every reminder time is written on the 12-hour clock (`ClockTime.label` "9:00 PM"; `ClockTime.text` "21:00"
   stays what the server receives): Reminders, Today's card ("Skin forecast 11:00 AM"), screen 24. At > 130 % text the
   time sits under "Morning" / "Evening" (beside it, "9:00 PM" ran off a 360 px phone at 200 %: found by a test).
+  (3) no way to skip a step while choosing the first routine → "Skip this step" under "Choose · i of N" (screen 20 in
+  the walk): a treatment is skipped at once, a cleanser / moisturizer / sunscreen asks first (`confirmLeaveOut`, also
+  used by the review's "Leave this step out"; "Keep this step" / "Skip it"; text to be checked by the student); a
+  skipped step waits on the review under "Not in your routine · Add"; "Choose" on a step skipped before takes it again.

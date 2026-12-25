@@ -318,6 +318,8 @@ class ChooseProductScreen extends ConsumerWidget {
           draft.days != null;
 
       void next() {
+        // back in the walk on a step skipped before: "Choose" takes it again
+        builder.include(step.key, true);
         if (wizard == null) {
           context.pop();
         } else if (wizard + 1 < total) {
@@ -394,15 +396,16 @@ class ChooseProductScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             _DaysEditor(step: step, draft: draft),
           ],
-          // removing a step: from the review only (the first-time walk shows every step once)
+          // removing a step from the review (in the walk: "Skip this step" under the button)
           if (wizard == null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () {
+                onPressed: () async {
+                  if (!await confirmLeaveOut(context, step)) return;
                   builder.include(step.key, false);
-                  context.pop();
+                  if (context.mounted) context.pop();
                 },
                 icon: const Icon(Icons.remove_circle_outline_rounded),
                 label: const Text('Leave this step out'),
@@ -417,10 +420,70 @@ class ChooseProductScreen extends ConsumerWidget {
               wizard == null ? 'Choose' : 'Choose · ${wizard + 1} of $total',
             ),
           ),
+          // real phone, 2026-12-25: a user who does not want a step (a third serum...) had to
+          // choose a product anyway; skipped steps can be added back on the review screen
+          if (wizard != null)
+            TextButton(
+              key: const ValueKey('skip-step'),
+              onPressed: () async {
+                if (!await confirmLeaveOut(context, step)) return;
+                builder.include(step.key, false);
+                // the next step, or the review (a skipped step waits there under "Add")
+                if (!context.mounted) return;
+                if (wizard + 1 < total) {
+                  openChooseStep(
+                    context,
+                    state.steps[wizard + 1].key,
+                    wizard: wizard + 1,
+                  );
+                } else {
+                  await context.push<void>(Routes.routineReview);
+                }
+              },
+              child: const Text(skipStepLabel),
+            ),
         ],
       );
     });
   }
+}
+
+const skipStepLabel = 'Skip this step';
+
+/// Leaving a step out: a treatment goes at once; a cleanser, moisturizer or sunscreen (the basic
+/// steps every routine keeps, `baseCategories`) asks first. true = leave it out.
+Future<bool> confirmLeaveOut(BuildContext context, RecommendedStep step) async {
+  if (!baseCategories.contains(step.category)) return true;
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      scrollable: true,
+      title: Text('Skip ${step.title}?'),
+      content: Text(
+        '${step.title} is one of the basic steps every skin needs: cleanse, '
+        'moisturize and protect. You can add it back later from your routine.',
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowDirection: VerticalDirection.down,
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Keep this step'),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Skip it'),
+          ),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
 }
 
 /// One product as a selectable card (only one per step).

@@ -347,6 +347,95 @@ void main() {
     },
   );
 
+  group('"Skip this step" while choosing (real phone, 2026-12-25)', () {
+    testWidgets('a treatment at once, a cleanser after a question; added back later', (
+      tester,
+    ) async {
+      final backend = await openToday(tester);
+      await tap(tester, 'See my recommendations');
+      await tap(tester, 'Build my routine');
+
+      // 1 of 4, the morning cleanser: a basic step asks first, "Keep" stays
+      expect(find.text('Morning · Cleanse'), findsOneWidget);
+      await tap(tester, skipStepLabel);
+      expect(find.text('Skip Cleanse?'), findsOneWidget);
+      await tap(tester, 'Keep this step');
+      expect(find.text('Morning · Cleanse'), findsOneWidget);
+      await tap(tester, skipStepLabel);
+      await tap(tester, 'Skip it');
+
+      // 2 of 4 chosen; 3 of 4, a treatment: skipped without a question
+      expect(find.text('Evening · Cleanse'), findsOneWidget);
+      await tap(tester, 'Choose · 2 of 4');
+      expect(find.text('Evening · Acne Treatment'), findsOneWidget);
+      await tap(tester, skipStepLabel);
+      expect(find.text('Skip Acne Treatment?'), findsNothing);
+
+      // 4 of 4, then the review: the skipped steps wait under "Not in your routine"
+      expect(find.text('Evening · Anti-Aging Treatment'), findsOneWidget);
+      await tap(tester, 'Choose · 4 of 4');
+      expect(find.byType(ReviewRoutineScreen), findsOneWidget);
+      expect(find.text('Not in your routine'), findsOneWidget);
+      expect(find.text('Add Cleanse'), findsNothing);
+      expect(find.bySemanticsLabel('Add Cleanse'), findsOneWidget);
+      expect(find.bySemanticsLabel('Add Acne Treatment'), findsOneWidget);
+
+      await tap(tester, 'Save my routine');
+      final steps = lastBody(backend, 'PUT /me/routine')['steps'] as List;
+      expect(steps.map((s) => ((s as Map)['time_of_day'], s['mapping_id'])), [
+        ('evening', 1),
+        ('evening', 9),
+      ]);
+    });
+
+    testWidgets('back to a skipped step: "Choose" takes it again', (
+      tester,
+    ) async {
+      await openToday(tester);
+      await tap(tester, 'See my recommendations');
+      await tap(tester, 'Build my routine');
+      await tap(tester, 'Choose · 1 of 4');
+      await tap(tester, 'Choose · 2 of 4');
+      await tap(tester, skipStepLabel); // the acne treatment → step 4
+      await tester.pageBack(); // back to the acne treatment
+      await tester.pumpAndSettle();
+      expect(find.text('Evening · Acne Treatment'), findsOneWidget);
+      await tap(tester, 'Choose · 3 of 4');
+      await tap(tester, 'Choose · 4 of 4');
+      expect(find.text('Not in your routine'), findsNothing);
+    });
+
+    testWidgets('the review\'s "Leave this step out" asks for a basic step too', (
+      tester,
+    ) async {
+      await openToday(tester, routine: savedRoutine());
+      await tap(tester, 'Edit my routine');
+      await tester.tap(find.byTooltip('Change Cleanse').first);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Leave this step out');
+      expect(find.text('Skip Cleanse?'), findsOneWidget);
+      await tap(tester, 'Keep this step');
+      expect(find.byType(ChooseProductScreen), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone at 200 % text', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openToday(tester);
+      await tap(tester, 'See my recommendations');
+      await tap(tester, 'Build my routine');
+      expect(find.text(skipStepLabel), findsOneWidget);
+      await tap(tester, skipStepLabel);
+      expect(tester.takeException(), isNull, reason: 'the question');
+      await tap(tester, 'Skip it');
+      expect(tester.takeException(), isNull);
+      expect(find.text('Evening · Cleanse'), findsOneWidget);
+    });
+  });
+
   group('an own product the user should not use (real phone, 2026-12-25)', () {
     // the student's own product had parabens, an allergy of theirs: the warning came only AFTER
     // the save, with no way to cancel
