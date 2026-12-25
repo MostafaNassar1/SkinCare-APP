@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/device/device_location.dart';
+import '../../../core/format/date_text.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
@@ -98,8 +99,13 @@ class ClockTime {
   final int hour;
   final int minute;
 
+  /// "21:00": what the server receives.
   String get text =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  /// "9:00 PM": what the user reads, the same clock as the AM / PM time sheet (the student's
+  /// choice for the reminders too, real phone 2026-12-25).
+  String get label => hourMinuteText(hour, minute);
 
   @override
   bool operator ==(Object other) =>

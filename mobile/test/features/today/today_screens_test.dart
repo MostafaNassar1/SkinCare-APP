@@ -61,13 +61,15 @@ void main() {
       expect(find.text('2 days'), findsOneWidget);
       expect(find.text('0 of 2 steps done'), findsOneWidget);
       expect(find.text('Morning routine'), findsOneWidget);
-      expect(find.text('08:00'), findsOneWidget);
+      // the 12-hour clock of the time sheet (real phone, 2026-12-25)
+      expect(find.text('8:00 AM'), findsOneWidget);
       expect(find.text('Evening routine'), findsOneWidget);
-      expect(find.text('21:00'), findsOneWidget);
+      expect(find.text('9:00 PM'), findsOneWidget);
       expect(find.text('Skin forecast'), findsOneWidget);
+      expect(find.text('11:00 AM'), findsOneWidget);
       // each time on its own line under its name (real run 2.4: the time broke off the line)
       expect(
-        tester.getTopLeft(find.text('08:00')).dy,
+        tester.getTopLeft(find.text('8:00 AM')).dy,
         greaterThan(tester.getBottomLeft(find.text('Morning routine')).dy - 1),
       );
       // the streak pill is a real button for screen readers (real run 2.4: it had no tap)

@@ -1287,7 +1287,7 @@ class RoutineReadyScreen extends ConsumerWidget {
                               '${count(total, total == 1 ? 'step' : 'steps')}: '
                                   '$morning in the morning, $evening in the evening.',
                               if (reminders != null && reminders.routine)
-                                "We'll remind you at ${reminders.morning.text} and ${reminders.evening.text}.",
+                                "We'll remind you at ${reminders.morning.label} and ${reminders.evening.label}.",
                             ].join('\n'),
                             textAlign: TextAlign.center,
                             style: text.bodyLarge!.copyWith(

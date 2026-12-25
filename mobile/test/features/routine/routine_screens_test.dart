@@ -290,7 +290,7 @@ void main() {
     expect(find.byType(RoutineReadyScreen), findsOneWidget);
     expect(
       find.text(
-        "4 steps: 1 in the morning, 3 in the evening.\nWe'll remind you at 08:00 and 21:00.",
+        "4 steps: 1 in the morning, 3 in the evening.\nWe'll remind you at 8:00 AM and 9:00 PM.",
       ),
       findsOneWidget,
     );

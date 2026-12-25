@@ -265,11 +265,11 @@ class ReminderCard extends StatelessWidget {
     // 08:00" broke before the time: real run 2.4)
     final List<(String, String?)> lines = [
       if (reminders.routine) ...[
-        ('Morning routine', reminders.morning.text),
-        ('Evening routine', reminders.evening.text),
+        ('Morning routine', reminders.morning.label),
+        ('Evening routine', reminders.evening.label),
       ] else
         ('Routine reminders are off', null),
-      if (reminders.dailyForecast) ('Skin forecast', '11:00'),
+      if (reminders.dailyForecast) ('Skin forecast', '11:00 AM'),
     ];
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),

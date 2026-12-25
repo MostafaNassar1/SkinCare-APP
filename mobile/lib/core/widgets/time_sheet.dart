@@ -8,29 +8,39 @@ import '../theme/app_colors.dart';
 /// The student's choice (Option 3 of "Phase 5 Step 4 - Time Picker Designs (AM PM).pdf",
 /// 2026-12-10) instead of Android's round clock: everything is a tap. AM or PM first, then the
 /// hour from a grid of 12, then the minutes every 5 minutes. An impossible time cannot be made.
+///
+/// [title] replaces "Choose a time". [pm] locks the half of the day (true = PM only, false = AM
+/// only, null = both): the reminders, whose morning time must be before noon and the evening one
+/// after it (the server's rule).
 Future<TimeOfDay?> showTimeSheet(
   BuildContext context, {
   required TimeOfDay initial,
+  String? title,
+  bool? pm,
 }) => showModalBottomSheet<TimeOfDay>(
   context: context,
   showDragHandle: true,
   useRootNavigator: true,
   // as tall as it needs (large text, small phones); its middle scrolls beyond the screen
   isScrollControlled: true,
-  builder: (context) => TimeSheet(initial: initial),
+  builder: (context) => TimeSheet(initial: initial, title: title, pm: pm),
 );
 
 class TimeSheet extends StatefulWidget {
-  const TimeSheet({super.key, required this.initial});
+  const TimeSheet({super.key, required this.initial, this.title, this.pm});
 
   final TimeOfDay initial;
+  final String? title;
+
+  /// The only half of the day allowed (null = both).
+  final bool? pm;
 
   @override
   State<TimeSheet> createState() => _TimeSheetState();
 }
 
 class _TimeSheetState extends State<TimeSheet> {
-  late bool _pm = widget.initial.hour >= 12;
+  late bool _pm = widget.pm ?? widget.initial.hour >= 12;
 
   /// 1-12 as written on the grid (12 = noon with PM, midnight with AM).
   late int _hour = widget.initial.hour % 12 == 0
@@ -82,7 +92,7 @@ class _TimeSheetState extends State<TimeSheet> {
                         Semantics(
                           header: true,
                           child: Text(
-                            'Choose a time',
+                            widget.title ?? 'Choose a time',
                             style: text.headlineMedium!.copyWith(fontSize: 22),
                           ),
                         ),
@@ -121,7 +131,9 @@ class _TimeSheetState extends State<TimeSheet> {
                             subtitle: 'before noon',
                             semanticLabel: 'AM, before noon',
                             selected: !_pm,
-                            onTap: () => setState(() => _pm = false),
+                            onTap: widget.pm == true
+                                ? null
+                                : () => setState(() => _pm = false),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -132,7 +144,9 @@ class _TimeSheetState extends State<TimeSheet> {
                             subtitle: 'after noon',
                             semanticLabel: 'PM, after noon',
                             selected: _pm,
-                            onTap: () => setState(() => _pm = true),
+                            onTap: widget.pm == false
+                                ? null
+                                : () => setState(() => _pm = true),
                           ),
                         ),
                       ],
@@ -251,7 +265,9 @@ class _Choice extends StatelessWidget {
   final String? subtitle;
   final String semanticLabel;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// null = cannot be chosen here (e.g. AM for an evening reminder): greyed.
+  final VoidCallback? onTap;
   final bool round;
 
   @override
@@ -263,13 +279,23 @@ class _Choice extends StatelessWidget {
           ? BorderSide.none
           : const BorderSide(color: AppColors.line),
     );
-    final colour = selected ? Colors.white : AppColors.ink;
+    final disabled = onTap == null && !selected;
+    final colour = selected
+        ? Colors.white
+        : disabled
+        ? AppColors.muted
+        : AppColors.ink;
     return Semantics(
       button: true,
       selected: selected,
+      enabled: onTap != null || selected,
       label: semanticLabel,
       child: Material(
-        color: selected ? AppColors.teal : AppColors.surface,
+        color: selected
+            ? AppColors.teal
+            : disabled
+            ? AppColors.background
+            : AppColors.surface,
         shape: shape,
         child: InkWell(
           customBorder: shape,

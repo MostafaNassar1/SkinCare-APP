@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/time_sheet.dart';
+
 import '../../../core/device/device_location.dart';
 import '../../../core/push/push_permission.dart';
 import '../../../core/theme/app_colors.dart';
@@ -94,7 +96,7 @@ class RemindersScreen extends ConsumerWidget {
                       SettingsRow(
                         icon: Icons.wb_cloudy_outlined,
                         title: 'Daily skin forecast',
-                        subtitle: 'Every day at 11:00, with your local weather',
+                        subtitle: 'Every day at 11:00 AM, with your local weather',
                         onTap: () => turned(
                           !reminders.dailyForecast,
                           controller.setDailyForecast,
@@ -152,22 +154,30 @@ class _TimeRow extends StatelessWidget {
   final bool enabled;
   final Future<bool> Function(ClockTime) onPicked;
 
+  /// The approved AM / PM sheet, as in the calendar (the student's choice on the real phone,
+  /// 2026-12-25: Android's round clock was the old design). Morning = AM only, evening = PM only:
+  /// the server's rule (morning before 12:00, evening from 12:00), so a refused time cannot be
+  /// picked.
   Future<void> _pick(BuildContext context) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: time.hour, minute: time.minute),
-      helpText: '$label reminder',
-      builder: (context, child) => MediaQuery(
-        // "21:00" as everywhere else in the app
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+    final picked = await showTimeSheet(
+      context,
+      initial: TimeOfDay(hour: time.hour, minute: time.minute),
+      title: '$label reminder',
+      pm: label == 'Evening',
     );
     if (picked != null) await onPicked(ClockTime(picked.hour, picked.minute));
   }
 
   @override
   Widget build(BuildContext context) {
+    // large text: the time under its name ("9:00 PM" beside it ran off a small phone at 200 %)
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return SettingsRow(
+        title: label,
+        subtitle: time.label,
+        onTap: enabled ? () => _pick(context) : null,
+      );
+    }
     return SettingsRow(
       title: label,
       // the whole row opens the picker, not only the time button
@@ -179,8 +189,8 @@ class _TimeRow extends StatelessWidget {
         ),
         onPressed: enabled ? () => _pick(context) : null,
         child: Text(
-          time.text,
-          semanticsLabel: '$label reminder at ${time.text}',
+          time.label,
+          semanticsLabel: '$label reminder at ${time.label}',
         ),
       ),
     );

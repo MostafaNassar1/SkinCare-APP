@@ -1216,3 +1216,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   stays ON the phone: every coordinate sent to the server is rounded to 2 decimals (`roundedForServer`, ~1 km: the
   location save, /places/nearby, /places/search; before, 5 decimals were sent), so the privacy notice stays true; the
   nearby list is re-measured on the phone from the precise position and re-sorted (`closestFirst`).
+  (1) the reminder times still used Android's round clock → the approved AM / PM sheet (`showTimeSheet(title:, pm:)`:
+  `pm` locks the half of the day, morning = AM only, evening = PM only, the server's rule; the other half is greyed),
+  and every reminder time is written on the 12-hour clock (`ClockTime.label` "9:00 PM"; `ClockTime.text` "21:00"
+  stays what the server receives): Reminders, Today's card ("Skin forecast 11:00 AM"), screen 24. At > 130 % text the
+  time sits under "Morning" / "Evening" (beside it, "9:00 PM" ran off a 360 px phone at 200 %: found by a test).
