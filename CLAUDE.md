@@ -1248,3 +1248,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   java extension) and a release build WITHOUT it stops with a clear message (never debug-signed). Release SHA-1
   `D9:80:FE:AA:2E:BB:86:3C:0C:16:D7:56:C7:B9:B5:43:3A:65:10:D0` (public; needed for the release Google sign-in client).
   Release APK 62 MB (debug 257 MB); the first release build took ~10 min.
+  4.2 (2026-12-25): Android OAuth client "SkinCare Android (release)" (package + release SHA-1) created by the student;
+  the debug client stays. 4.3: `Desktop\SkinCare-1.0.0.apk` sent to the phone by Telegram, installed WITHOUT a cable
+  (debug app uninstalled first: other key), Google sign-in works; the student found the release version fast. Server:
+  `/auth/google` 4.8 s (was 6.6 s), /places ~10 ms, 0 server errors. **No timed speed tests** (the student's decision,
+  2026-12-25: checked by use). Still open: Google consent screen in Testing (examiners must be added as test users or
+  the app published, before the defence).
