@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/device/device_location.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
@@ -283,8 +284,9 @@ class PlacesRepository {
     await _api.getMap(
       '/places/nearby',
       query: {
-        'lat': latitude.toStringAsFixed(5),
-        'lon': longitude.toStringAsFixed(5),
+        // the precise position never leaves the phone (privacy notice: about 1 km)
+        'lat': roundedForServer(latitude).toStringAsFixed(2),
+        'lon': roundedForServer(longitude).toStringAsFixed(2),
         'type': placeType(filters),
         'radius_km': radiusKm,
         'limit': limit,
@@ -306,8 +308,12 @@ class PlacesRepository {
       query: {
         'q': query,
         'type': placeType(filters),
-        'lat': centre?.latitude.toStringAsFixed(5),
-        'lon': centre?.longitude.toStringAsFixed(5),
+        'lat': centre == null
+            ? null
+            : roundedForServer(centre.latitude).toStringAsFixed(2),
+        'lon': centre == null
+            ? null
+            : roundedForServer(centre.longitude).toStringAsFixed(2),
       },
     ),
     (json) => [

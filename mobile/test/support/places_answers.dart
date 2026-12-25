@@ -42,18 +42,29 @@ Map<String, Object?> nearbyJson([List<Map<String, Object?>>? places]) => {
   'places':
       places ??
       [
+        // 0.42 and 1.27 km due north of the test phone (33.8938, 35.5018, also the map's start):
+        // the app measures the distance again from the precise position (the server only gets it
+        // rounded), so the places must really be that far
         {
-          ...markerJson(),
+          ...markerJson(latitude: 33.8938 + 0.42 / kmPerDegree, longitude: 35.5018),
           'distance_km': 0.42,
           'opening_hours': 'Mo-Sa 08:00-22:00; Su off',
         },
         {
-          ...markerJson(id: 3, name: 'Pharmacie Hamra', latitude: 33.8990),
+          ...markerJson(
+            id: 3,
+            name: 'Pharmacie Hamra',
+            latitude: 33.8938 + 1.27 / kmPerDegree,
+            longitude: 35.5018,
+          ),
           'distance_km': 1.27,
           'opening_hours': null,
         },
       ],
 };
+
+/// One degree of latitude, in km (the Earth's mean radius 6,371 km, as `distanceKmBetween`).
+const kmPerDegree = 6371 * 3.141592653589793 / 180;
 
 Map<String, Object?> detailJson({
   int id = 1,

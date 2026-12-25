@@ -1210,3 +1210,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   that error (`isDeadConnection`: "connection closed / reset", broken pipe; never "refused", no internet or a timeout)
   and only when repeating changes nothing: GET / PUT / PATCH / DELETE and POSTs marked `repeatable: true` (a tick, the
   own-product check); never a scan, a sign-up or another POST. Test answer `FakeAnswer.deadConnection()`.
+  (2) the map's "my location" was ~1 km off (approximate permission only) → `ACCESS_FINE_LOCATION` added (Android 12+
+  users may still pick approximate), `DeviceLocation.current(precise: true)` for the map and the nearby list (best
+  accuracy; a last known position only if at most 2 min old), the forecast keeps `current()`. The precise position
+  stays ON the phone: every coordinate sent to the server is rounded to 2 decimals (`roundedForServer`, ~1 km: the
+  location save, /places/nearby, /places/search; before, 5 decimals were sent), so the privacy notice stays true; the
+  nearby list is re-measured on the phone from the precise position and re-sorted (`closestFirst`).

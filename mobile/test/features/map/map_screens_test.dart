@@ -411,7 +411,7 @@ void main() {
       expect(find.text('Pharmacies in this area'), findsOneWidget);
       final query = app.asked('GET /places/nearby').single;
       expect(query['type'], 'pharmacies');
-      expect(double.parse(query['lat'] as String), closeTo(33.8938, 0.001));
+      expect(query['lat'], '33.89', reason: 'rounded: about 1 km');
       expect(app.location.asks, 0, reason: 'the map centre, not the GPS');
       // the deck's rows: open status (Friday 10:00), distance on the right
       expect(find.text('Open until 22:00'), findsOneWidget);

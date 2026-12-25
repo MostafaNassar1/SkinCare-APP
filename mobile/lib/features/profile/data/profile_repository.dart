@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/device/device_location.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
@@ -223,7 +224,12 @@ class ProfileRepository {
         '/me/location',
         await _api.put(
           '/me/location',
-          body: {'latitude': latitude, 'longitude': longitude},
+          // rounded on the phone too (the server rounds again): the precise position, now that
+          // the app may have it for the map, never leaves the phone
+          body: {
+            'latitude': roundedForServer(latitude),
+            'longitude': roundedForServer(longitude),
+          },
         ),
         SavedLocation.fromJson,
       );
