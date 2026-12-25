@@ -21,6 +21,82 @@ Future<ApiException> failure(Future<Object?> call) async {
 }
 
 void main() {
+  group('a dead connection is tried once more (real phone, 2026-12-25)', () {
+    // "No connection" now and then, and "Try again" always worked: nothing had reached the server
+
+    test('a read is sent again and succeeds', () async {
+      final backend = FakeBackend()
+        ..answers['GET /me/routine'] = [
+          const FakeAnswer.deadConnection(),
+          const FakeAnswer(200, {'ok': true}),
+        ];
+      expect(await clientWith(backend).getMap('/me/routine'), {'ok': true});
+      expect(backend.count('GET /me/routine'), 2);
+    });
+
+    test('PUT, PATCH, DELETE and a POST marked repeatable too', () async {
+      final backend = FakeBackend();
+      for (final route in [
+        'PUT /a',
+        'PATCH /b',
+        'DELETE /c',
+        'POST /me/routine/steps/4/log',
+      ]) {
+        backend.answers[route] = [
+          const FakeAnswer.deadConnection(),
+          const FakeAnswer(200, {}),
+        ];
+      }
+      final client = clientWith(backend);
+      await client.put('/a', body: {});
+      await client.patch('/b', body: {});
+      await client.delete('/c');
+      await client.post('/me/routine/steps/4/log', repeatable: true);
+      expect(backend.seen, hasLength(8));
+    });
+
+    test('only once: a second dead connection is "No connection"', () async {
+      final backend = FakeBackend()
+        ..on('GET /me/routine', const FakeAnswer.deadConnection());
+      final error = await failure(clientWith(backend).getMap('/me/routine'));
+      expect(error.code, ApiException.networkUnavailable);
+      expect(backend.count('GET /me/routine'), 2);
+    });
+
+    test('a plain POST (a scan, a sign-up) is never sent twice', () async {
+      final backend = FakeBackend()
+        ..answers['POST /me/scans'] = [
+          const FakeAnswer.deadConnection(),
+          const FakeAnswer(201, {}),
+        ];
+      final error = await failure(clientWith(backend).post('/me/scans'));
+      expect(error.code, ApiException.networkUnavailable);
+      expect(backend.count('POST /me/scans'), 1);
+    });
+
+    test('no internet / server refused: said at once, not tried again', () async {
+      final backend = FakeBackend()
+        ..answers['GET /me/routine'] = [
+          const FakeAnswer.unreachable(),
+          const FakeAnswer(200, {}),
+        ]
+        ..answers['GET /me/streak'] = [
+          const FakeAnswer.timeout(),
+          const FakeAnswer(200, {}),
+        ];
+      final client = clientWith(backend);
+      expect(
+        (await failure(client.getMap('/me/routine'))).code,
+        ApiException.networkUnavailable,
+      );
+      expect(
+        (await failure(client.getMap('/me/streak'))).code,
+        ApiException.timeout,
+      );
+      expect(backend.seen, hasLength(2));
+    });
+  });
+
   group('the app introduces itself', () {
     test('every request carries the app name, never a browser name', () async {
       final backend = FakeBackend()

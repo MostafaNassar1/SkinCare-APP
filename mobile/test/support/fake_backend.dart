@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -22,6 +23,14 @@ class FakeAnswer {
   /// The request takes longer than the receive timeout.
   const FakeAnswer.timeout()
     : status = -2,
+      body = null,
+      headers = const {},
+      delay = Duration.zero;
+
+  /// The request went out on a connection the network had already closed: it never reached the
+  /// server (what dart:io reports, as seen on the real phone 2026-12-25).
+  const FakeAnswer.deadConnection()
+    : status = -3,
       body = null,
       headers = const {},
       delay = Duration.zero;
@@ -102,6 +111,15 @@ class FakeBackend implements HttpClientAdapter {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'connection refused',
+      );
+    }
+    if (answer.status == -3) {
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'Connection closed before full header was received',
+        error: const HttpException(
+          'Connection closed before full header was received',
+        ),
       );
     }
     if (answer.status == -2) {

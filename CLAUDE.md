@@ -1205,4 +1205,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   the review row shows the server's warning (`RoutineBuilder.ownWarnings`, checked through
   `/me/routine/own-product-check` at load and after the own product is chosen) and Save asks first
   (`confirmUnsafeOwnProducts`: "Go back and change it" = nothing saved / "Save anyway"; a failed check lets the save go
-  on, which checks again).
+  on, which checks again). (6) "No connection" now and then, "Try again" always worked, nothing in the server log = a
+  request sent on a connection the network had closed → `ApiClient.send` sends it ONCE more after 300 ms, only for
+  that error (`isDeadConnection`: "connection closed / reset", broken pipe; never "refused", no internet or a timeout)
+  and only when repeating changes nothing: GET / PUT / PATCH / DELETE and POSTs marked `repeatable: true` (a tick, the
+  own-product check); never a scan, a sign-up or another POST. Test answer `FakeAnswer.deadConnection()`.
