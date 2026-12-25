@@ -39,7 +39,14 @@ ADMIN_ROLES = ("super_admin", "moderator", "clinic_manager")
 APPOINTMENT_STATUSES = ("scheduled", "pending", "accepted", "rejected", "completed", "cancelled")
 CALENDAR_EVENT_TYPES = ("routine_reminder", "appointment", "custom")
 
-NOTIFICATION_TYPES = ("reminder", "weather_alert", "achievement", "appointment_update")
+# event_reminder: a personal calendar event, 2 hours before (migration 0024)
+NOTIFICATION_TYPES = (
+    "reminder",
+    "weather_alert",
+    "achievement",
+    "appointment_update",
+    "event_reminder",
+)
 DEVICE_PLATFORMS = ("android", "ios")
 
 EMAIL_TOKEN_PURPOSES = ("password_reset", "email_verification")

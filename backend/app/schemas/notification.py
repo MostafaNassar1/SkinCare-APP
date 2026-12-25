@@ -10,13 +10,16 @@ class NotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    type: Literal[NOTIFICATION_TYPES]  # reminder / weather_alert / achievement / appointment_update
+    # reminder / weather_alert / achievement / appointment_update / event_reminder
+    type: Literal[NOTIFICATION_TYPES]
     title: str | None
     message: str
     is_read: bool
     sent_at: datetime
     # an appointment reminder: the appointment a tap opens (null otherwise)
     appointment_id: int | None = None
+    # a personal event reminder: the event a tap opens (null otherwise)
+    event_id: int | None = None
 
 
 class NotificationListOut(BaseModel):

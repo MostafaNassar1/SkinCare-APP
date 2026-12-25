@@ -1,6 +1,14 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, Index, String, Text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    Text,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, CreatedAt, IntPK, UpdatedAt, check_in
@@ -63,3 +71,9 @@ class CalendarEvent(Base):
     )
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[CreatedAt]
+    # migration 0024 (personal events): an optional place of the map, any kind (a pharmacy too),
+    # and a reminder 2 hours before
+    clinic_id: Mapped[int | None] = mapped_column(ForeignKey("clinics.id", ondelete="SET NULL"))
+    remind_before: Mapped[bool] = mapped_column(server_default=false())
+
+    clinic: Mapped["Clinic | None"] = relationship()

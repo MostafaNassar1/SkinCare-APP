@@ -37,12 +37,15 @@ CHANNELS = {
     "weather_alert": "forecast",
     "achievement": "achievements",
     "appointment_update": "appointments",
+    # personal events share it (the app names it "Appointments and events")
+    "event_reminder": "appointments",
 }
 # How long Google keeps trying a phone that is switched off: a late reminder is useless. Badges
 # keep Google's default (4 weeks).
 TIME_TO_LIVE = {
     "reminder": "3600s",
     "appointment_update": "7200s",
+    "event_reminder": "7200s",
     "weather_alert": "21600s",
 }
 

@@ -10,8 +10,13 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
-from app.models import Appointment, CalendarEvent, User
-from app.repositories import appointment_repository, calendar_repository, routine_repository
+from app.models import Appointment, CalendarEvent, Clinic, User
+from app.repositories import (
+    appointment_repository,
+    calendar_repository,
+    place_repository,
+    routine_repository,
+)
 from app.schemas.calendar import (
     CalendarDayOut,
     CalendarEventCreate,
@@ -31,6 +36,7 @@ EXPORT_FUTURE_DAYS = 365
 APPOINTMENT_LENGTH = timedelta(hours=1)  # the tracker stores only the start time
 EVENT_LENGTH = timedelta(minutes=30)
 APPOINTMENT_ALARM = timedelta(hours=2)  # same as the app's own "2 hours before" reminder
+EVENT_ALARM = timedelta(hours=2)  # personal events with their reminder on (migration 0024)
 
 
 def _not_found() -> AppError:
@@ -65,12 +71,17 @@ def _appointment_out(appointment: Appointment, user: User) -> CalendarEventOut:
 
 
 def _custom_out(event: CalendarEvent, user: User) -> CalendarEventOut:
+    place = event.clinic
     return CalendarEventOut(
         kind="custom",
         id=event.id,
         title=event.title,
         starts_at=event.event_datetime.astimezone(user_zone(user)),
         notes=event.notes,
+        place=None
+        if place is None
+        else CalendarPlaceOut(id=place.id, name=place.name, category=place.category),
+        remind=event.remind_before,
     )
 
 
@@ -151,10 +162,27 @@ def _check_time(at: datetime) -> None:
         )
 
 
+def _place(db: Session, place_id: int | None) -> Clinic | None:
+    """Any open place of the map (a pharmacy too, unlike appointments), or None."""
+    if place_id is None:
+        return None
+    place = place_repository.get_active(db, place_id)
+    if place is None:
+        raise AppError(404, "place_not_found", "This place does not exist or has closed.")
+    return place
+
+
 def create_event(db: Session, user: User, data: CalendarEventCreate) -> CalendarEventOut:
     _check_time(data.starts_at)
+    place = _place(db, data.place_id)
     event = calendar_repository.create_custom(
-        db, user_id=user.id, title=data.title, at=data.starts_at, notes=data.notes
+        db,
+        user_id=user.id,
+        title=data.title,
+        at=data.starts_at,
+        notes=data.notes,
+        place_id=None if place is None else place.id,
+        remind=data.remind,
     )
     db.commit()
     return _custom_out(event, user)
@@ -170,6 +198,12 @@ def update_event(
     if "starts_at" in changes:
         _check_time(changes["starts_at"])
         event.event_datetime = changes.pop("starts_at")
+    if "place_id" in changes:  # null clears it
+        place = _place(db, changes.pop("place_id"))
+        event.clinic_id = None if place is None else place.id
+        event.clinic = place
+    if "remind" in changes:
+        event.remind_before = changes.pop("remind")
     for field, value in changes.items():
         setattr(event, field, value)
     db.commit()
@@ -208,12 +242,18 @@ def _appointment_ics(appointment: Appointment) -> IcsEvent:
 
 
 def _custom_ics(event: CalendarEvent) -> IcsEvent:
+    place = event.clinic
     return IcsEvent(
         uid=f"event-{event.id}",
         title=event.title,
         starts_at=event.event_datetime,
         duration=EVENT_LENGTH,
         description=event.notes,
+        location=None
+        if place is None
+        else ", ".join(p for p in (place.name, place.address) if p),
+        # the same reminder as the app's, when it is on
+        alarm_before=EVENT_ALARM if event.remind_before else None,
     )
 
 

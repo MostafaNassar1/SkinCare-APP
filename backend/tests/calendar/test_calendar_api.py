@@ -304,7 +304,9 @@ def test_ics_export(client: TestClient, db, user_headers, app_user, hospital):
     assert "LOCATION:Test Hospital\\, Gemmayzeh\\, Beirut" in lines
     assert "DESCRIPTION:Doctor: Dr. Haddad\\nPhone: +961 1 440800" in lines
     assert "STATUS:CANCELLED" in lines
-    assert lines.count("BEGIN:VALARM") == 1  # only the scheduled appointment
+    # the scheduled appointment, and the personal event (its 2-hour reminder is on by default,
+    # migration 0024); never the cancelled appointment
+    assert lines.count("BEGIN:VALARM") == 2
     assert "SUMMARY:Patch test" in lines
 
 

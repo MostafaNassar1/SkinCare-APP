@@ -113,8 +113,10 @@ def test_inbox_newest_first_with_unread_count(client, db, user_headers, app_user
         "is_read",
         "sent_at",
         "appointment_id",
+        "event_id",  # migration 0024: a personal event reminder opens its event
     }
     assert body["notifications"][0]["appointment_id"] is None
+    assert body["notifications"][0]["event_id"] is None
 
 
 def test_an_appointment_reminder_names_its_appointment(client, db, user_headers, app_user):

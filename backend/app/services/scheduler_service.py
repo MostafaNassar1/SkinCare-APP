@@ -1,5 +1,5 @@
-"""What the background scheduler sends every few minutes: routine and appointment reminders
-and the daily skin forecast.
+"""What the background scheduler sends every few minutes: routine, appointment and personal
+event reminders and the daily skin forecast.
 
 Written once and called from three places: the in-process scheduler (app/core/scheduler.py),
 the manual command (app/scripts/run_scheduler_once.py) and the protected endpoint
@@ -16,9 +16,10 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.models import Appointment, Notification, Routine, User
+from app.models import Appointment, CalendarEvent, Notification, Routine, User
 from app.repositories import (
     appointment_repository,
+    calendar_repository,
     notification_repository,
     routine_repository,
     user_repository,
@@ -57,6 +58,7 @@ class RunSummary:
     appointment_reminders: int
     forecasts: int
     pushes_sent: int
+    event_reminders: int = 0
 
 
 # ---------- Routine reminders ----------
@@ -186,6 +188,44 @@ def due_appointment_reminders(db: Session, now: datetime) -> list[Notification]:
     return created
 
 
+# ---------- Personal event reminders ----------
+
+EVENT_SHORTLY_BEFORE = timedelta(hours=2)  # the student's choice (2026-12-25), as appointments
+
+
+def event_message(event: CalendarEvent, user: User, now: datetime) -> tuple[str, str]:
+    """(title, body), e.g. ("📅 In 2 hours", "Buy sunscreen at Pharmacie Mazen, today at 4:30 PM.")."""
+    zone = user_zone(user)
+    local_at = event.event_datetime.astimezone(zone)
+    when = f"{_day_word(local_at.date(), now.astimezone(zone).date())} at {clock(local_at.time())}"
+    place = f" at {event.clinic.name}" if event.clinic is not None else ""
+    return ("📅 In 2 hours", f"{event.title}{place}, {when}.")
+
+
+def due_event_reminders(db: Session, now: datetime) -> list[Notification]:
+    created = []
+    for event, user in calendar_repository.list_to_remind_between(
+        db, now, now + EVENT_SHORTLY_BEFORE
+    ):
+        # added after the reminder moment (e.g. an hour before): the user just wrote it down
+        if event.created_at > event.event_datetime - EVENT_SHORTLY_BEFORE:
+            continue
+        title, body = event_message(event, user, now)
+        notification = notification_service.notify(
+            db,
+            user_id=user.id,
+            type="event_reminder",
+            title=title,
+            message=body,
+            # the time is part of the key: a moved event is reminded again
+            dedupe_key=f"event-2h:{event.id}:{event.event_datetime.astimezone(UTC):%Y%m%dT%H%M}",
+            details={"event_id": event.id},  # a tapped reminder opens this event
+        )
+        if notification is not None:
+            created.append(notification)
+    return created
+
+
 # ---------- Daily skin forecast ----------
 
 
@@ -239,12 +279,14 @@ def run_due(db: Session, now: datetime | None = None) -> RunSummary:
     now = now or datetime.now(UTC)
     routine = due_routine_reminders(db, now)
     appointments = due_appointment_reminders(db, now)
+    events = due_event_reminders(db, now)
     forecasts = due_forecasts(db, now)
     db.commit()
-    pushed = notification_service.push_all(db, routine + appointments + forecasts)
+    pushed = notification_service.push_all(db, routine + appointments + events + forecasts)
     return RunSummary(
         routine_reminders=len(routine),
         appointment_reminders=len(appointments),
         forecasts=len(forecasts),
         pushes_sent=pushed,
+        event_reminders=len(events),
     )

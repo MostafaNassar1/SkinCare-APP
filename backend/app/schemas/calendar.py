@@ -31,20 +31,25 @@ class CalendarEventCreate(BaseModel):
     title: Title
     starts_at: AwareDatetime  # with its time zone, e.g. 2026-10-25T09:00:00+03:00
     notes: Notes = None
+    # migration 0024: a place of the map, any kind (a pharmacy too), and a reminder 2 hours before
+    place_id: int | None = None
+    remind: bool = True
 
 
 class CalendarEventUpdate(BaseModel):
-    """Only the sent fields change; null clears the notes."""
+    """Only the sent fields change; null clears the notes or the place."""
 
     model_config = ConfigDict(extra="forbid")
 
     title: Title | None = None
     starts_at: AwareDatetime | None = None
     notes: Notes = None
+    place_id: int | None = None
+    remind: bool | None = None
 
     @model_validator(mode="after")
     def required_not_cleared(self) -> "CalendarEventUpdate":
-        for field in ("title", "starts_at"):
+        for field in ("title", "starts_at", "remind"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be empty")
         return self
@@ -63,7 +68,9 @@ class CalendarEventOut(BaseModel):
     starts_at: datetime  # in the user's time zone
     notes: str | None
     status: Literal[APPOINTMENT_STATUSES] | None = None  # appointments only
-    place: CalendarPlaceOut | None = None  # appointments only
+    place: CalendarPlaceOut | None = None  # the map place, if one was chosen
+    # personal events: reminded 2 hours before (appointments follow the reminder setting)
+    remind: bool | None = None
 
 
 class CalendarDayOut(BaseModel):
