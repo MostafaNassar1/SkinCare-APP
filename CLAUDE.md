@@ -1239,3 +1239,5 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   deleted in the app, photo queue emptied by the 5-min job, Cloudinary 0 private photos. **Speed measured on the
   RELEASE APK in Step 4, no profile build** (the student's decision: same speed, built anyway). The USB cable is only
   for installing; the app works anywhere while the laptop server runs. Daily summary Day 26 (25 December 2026) written.
+  PR #44 squash-merged 2026-12-25, tag `phase6-step3`. Branch of Step 4 (release APK + speed on the phone):
+  `mostafa/feature/phase6-step4-release`.
