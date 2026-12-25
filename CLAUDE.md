@@ -1235,3 +1235,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   "appointments" (now named "Appointments and events" in the app), TTL 2 h. App: screen 32 place card (search sheet of
   every kind, Choose / Change / Remove) + switch, "less than 2 hours away, so no reminder" said; a tapped event
   reminder opens the Calendar tab (on today, no screen reads one event by id). 1,317 backend + 636 Flutter tests.
+  All six re-tested on the phone by the student (2026-12-25: "all working well"); production at 0024; test scans
+  deleted in the app, photo queue emptied by the 5-min job, Cloudinary 0 private photos. **Speed measured on the
+  RELEASE APK in Step 4, no profile build** (the student's decision: same speed, built anyway). The USB cable is only
+  for installing; the app works anywhere while the laptop server runs. Daily summary Day 26 (25 December 2026) written.
