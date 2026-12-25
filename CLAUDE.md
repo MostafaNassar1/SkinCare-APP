@@ -1241,3 +1241,10 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   for installing; the app works anywhere while the laptop server runs. Daily summary Day 26 (25 December 2026) written.
   PR #44 squash-merged 2026-12-25, tag `phase6-step3`. Branch of Step 4 (release APK + speed on the phone):
   `mostafa/feature/phase6-step4-release`.
+- **Phase 6 Step 4** (release APK). 4.1 (2026-12-25): release key `C:\SkinCareData\secrets\skincare-release.jks`
+  (PKCS12, RSA 2048, alias `skincare`, valid to 2056) + `key.properties` there (random 40-char password, never printed;
+  the student keeps a backup copy elsewhere: losing it = the app can never be updated). `build.gradle.kts` reads it
+  (`SKINCARE_KEY_PROPERTIES` overrides the path; in .kts write `import java.util.Properties`, since `java.` is Gradle's
+  java extension) and a release build WITHOUT it stops with a clear message (never debug-signed). Release SHA-1
+  `D9:80:FE:AA:2E:BB:86:3C:0C:16:D7:56:C7:B9:B5:43:3A:65:10:D0` (public; needed for the release Google sign-in client).
+  Release APK 62 MB (debug 257 MB); the first release build took ~10 min.
