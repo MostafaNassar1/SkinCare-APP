@@ -601,6 +601,7 @@ class RoutineRepository {
           .post(
             '/me/routine/own-product-check',
             body: {'ingredient_ids': ingredientIds.toList()..sort()},
+            repeatable: true, // nothing is saved
           )
           .then(
             (json) => _parse(
@@ -616,7 +617,8 @@ class RoutineRepository {
   /// Ticks a step as done TODAY (the server knows which day that is for the user).
   Future<StepLogged> logStep(int stepId) async => _parse(
     '/me/routine/steps/$stepId/log',
-    await _api.post('/me/routine/steps/$stepId/log'),
+    // a second tick of the same step and day changes nothing on the server
+    await _api.post('/me/routine/steps/$stepId/log', repeatable: true),
     StepLogged.fromJson,
   );
 

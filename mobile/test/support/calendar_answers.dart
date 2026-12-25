@@ -35,6 +35,8 @@ Map<String, Object?> personalEventJson({
   String title = 'Start the new sunscreen',
   String startsAt = '2026-12-03T09:00:00+02:00',
   String? notes,
+  bool remind = true,
+  Map<String, Object?>? place,
 }) => {
   'kind': 'custom',
   'id': id,
@@ -42,8 +44,16 @@ Map<String, Object?> personalEventJson({
   'starts_at': startsAt,
   'notes': notes,
   'status': null,
-  'place': null,
+  'place': place,
+  'remind': remind,
 };
+
+/// A place of the map as the server sends it inside an event.
+Map<String, Object?> eventPlaceJson({
+  int id = 51,
+  String name = 'Pharmacie Mazen',
+  String category = 'pharmacy',
+}) => {'id': id, 'name': name, 'category': category};
 
 /// An appointment from the tracker (read only in the calendar).
 Map<String, Object?> appointmentEventJson({

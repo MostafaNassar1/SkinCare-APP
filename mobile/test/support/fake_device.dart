@@ -20,11 +20,17 @@ class FakeTimeZone implements DeviceTimeZone {
 class FakeLocation implements DeviceLocation {
   Object next = (latitude: 33.8938, longitude: 35.5018);
   int asks = 0;
+
+  /// What each ask wanted: true = precise (the map).
+  final List<bool> preciseAsks = [];
   final List<LocationProblem> settingsOpened = [];
 
   @override
-  Future<({double latitude, double longitude})> current() async {
+  Future<({double latitude, double longitude})> current({
+    bool precise = false,
+  }) async {
     asks += 1;
+    preciseAsks.add(precise);
     final answer = next;
     if (answer is LocationProblem) throw LocationUnavailable(answer);
     return answer as ({double latitude, double longitude});

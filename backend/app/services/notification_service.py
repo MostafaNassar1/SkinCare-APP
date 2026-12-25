@@ -32,6 +32,7 @@ DEFAULT_TITLES = {
     "weather_alert": "🌤️ Today's skin forecast",
     "achievement": "🏆 New badge",
     "appointment_update": "📅 Appointment",
+    "event_reminder": "📅 In 2 hours",
 }
 
 
@@ -68,6 +69,8 @@ def push_data(notification: Notification) -> dict[str, str]:
     data = {"notification_id": str(notification.id), "type": notification.type}
     if notification.appointment_id is not None:
         data["appointment_id"] = str(notification.appointment_id)
+    if notification.event_id is not None:
+        data["event_id"] = str(notification.event_id)
     return data
 
 

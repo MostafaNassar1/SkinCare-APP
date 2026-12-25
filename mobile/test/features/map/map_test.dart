@@ -201,7 +201,7 @@ void main() {
   });
 
   group('closest first (screen 37)', () {
-    test('around the phone: 10 km first, distances kept', () async {
+    test('around the phone: 10 km first, precise on the phone, rounded to the server', () async {
       final (h, location) = await signedIn();
       h.backend.on('GET /places/nearby', FakeAnswer(200, nearbyJson()));
       const args = NearbyArgs(filters: {PlaceFilter.pharmacies});
@@ -210,11 +210,16 @@ void main() {
 
       final state = h.container.read(nearbyProvider(args));
       expect(location.asks, 1);
-      expect(state.places.map((p) => p.distanceKm), [0.42, 1.27]);
+      expect(location.preciseAsks, [true]);
+      expect(state.places.map((p) => p.distanceKm), [
+        closeTo(0.42, 0.001),
+        closeTo(1.27, 0.001),
+      ]);
       expect(state.radiusKm, 10);
+      // real phone, 2026-12-25: the precise position never leaves the phone (about 1 km)
       expect(queries(h, 'GET /places/nearby').single, {
-        'lat': '33.89380',
-        'lon': '35.50180',
+        'lat': '33.89',
+        'lon': '35.50',
         'type': 'pharmacies',
         'radius_km': 10.0,
         'limit': 20,
@@ -247,7 +252,29 @@ void main() {
       await settle(() => !h.container.read(nearbyProvider(args)).loading);
       expect(location.asks, 0);
       expect(queries(h, 'GET /places/nearby').single['type'], 'all');
-      expect(queries(h, 'GET /places/nearby').single['lat'], '34.00000');
+      expect(queries(h, 'GET /places/nearby').single['lat'], '34.00');
+    });
+
+    test('measured again on the phone: the closest first, whatever the server said', () {
+      // the server measured from the rounded centre: up to ~700 m off
+      const centre = (latitude: 33.8938, longitude: 35.5018);
+      NearbyPlace at(int id, double northKm, double serverKm) => NearbyPlace(
+        id: id,
+        name: 'P$id',
+        category: 'pharmacy',
+        latitude: 33.8938 + northKm / kmPerDegree,
+        longitude: 35.5018,
+        distanceKm: serverKm,
+      );
+      final sorted = closestFirst([at(1, 0.9, 0.3), at(2, 0.2, 0.8)], centre);
+      expect(sorted.map((p) => p.id), [2, 1]);
+      expect(sorted.first.distanceKm, closeTo(0.2, 0.001));
+    });
+
+    test('the map asks for the precise position', () async {
+      final (h, location) = await signedIn();
+      await h.read(mapProvider.notifier).locate();
+      expect(location.preciseAsks, [true]);
     });
 
     test('location off: why, the right settings page, then again', () async {

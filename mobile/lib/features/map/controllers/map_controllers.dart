@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/device/device_location.dart';
 import '../../../core/network/api_exception.dart';
+import '../data/place_text.dart';
 import '../data/places_repository.dart';
 
 typedef Position = ({double latitude, double longitude});
@@ -164,13 +165,15 @@ class PlacesMapController extends Notifier<MapState> {
     }
   }
 
-  /// The phone's approximate position (Android asks the first time); null with
+  /// The phone's precise position (Android asks the first time), kept on the phone; null with
   /// [MapState.locationProblem] set when it cannot be known.
   Future<Position?> locate() async {
     if (state.locating) return null;
     state = state.copyWith(locating: true, clearLocationProblem: true);
     try {
-      final position = await ref.read(deviceLocationProvider).current();
+      final position = await ref
+          .read(deviceLocationProvider)
+          .current(precise: true);
       if (!ref.mounted) return null;
       state = state.copyWith(me: position, locating: false);
       return position;
@@ -358,7 +361,7 @@ class NearbyController extends Notifier<NearbyState> {
     var centre = args.centre;
     if (centre == null) {
       try {
-        centre = await ref.read(deviceLocationProvider).current();
+        centre = await ref.read(deviceLocationProvider).current(precise: true);
       } on LocationUnavailable catch (error) {
         if (!ref.mounted || load != _loads) return;
         state = NearbyState(locationProblem: error.problem);
@@ -385,7 +388,8 @@ class NearbyController extends Notifier<NearbyState> {
       }
       if (!ref.mounted || load != _loads) return;
       state = NearbyState(
-        places: answer.places,
+        // the server only got the rounded centre: measured again from the real one, closest first
+        places: closestFirst(answer.places, centre),
         attribution: answer.attribution,
         radiusKm: radius,
       );
@@ -398,6 +402,26 @@ class NearbyController extends Notifier<NearbyState> {
   Future<void> openSettings(LocationProblem problem) =>
       ref.read(deviceLocationProvider).openSettings(problem);
 }
+
+/// [places] with their distance from [centre] (measured on the phone, in a straight line), the
+/// closest first.
+List<NearbyPlace> closestFirst(List<NearbyPlace> places, Position centre) => [
+  for (final place in places)
+    NearbyPlace(
+      id: place.id,
+      name: place.name,
+      category: place.category,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      distanceKm: distanceKmBetween(
+        centre.latitude,
+        centre.longitude,
+        place.latitude,
+        place.longitude,
+      ),
+      openingHours: place.openingHours,
+    ),
+]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
 
 final nearbyProvider = NotifierProvider.autoDispose
     .family<NearbyController, NearbyState, NearbyArgs>(NearbyController.new);

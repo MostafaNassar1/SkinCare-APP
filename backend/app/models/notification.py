@@ -32,7 +32,15 @@ class Notification(Base):
     def appointment_id(self) -> int | None:
         """The appointment an appointment reminder is about, so a tap opens it (Phase 5 Step 7);
         None for every other notification and for reminders saved before it was stored."""
-        value = (self.details or {}).get("appointment_id")
+        return self._id_in_details("appointment_id")
+
+    @property
+    def event_id(self) -> int | None:
+        """The personal calendar event an event reminder is about (migration 0024)."""
+        return self._id_in_details("event_id")
+
+    def _id_in_details(self, key: str) -> int | None:
+        value = (self.details or {}).get(key)
         return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import 'api_exception.dart';
@@ -6,6 +8,9 @@ typedef Json = Map<String, dynamic>;
 
 /// The `extra` key that marks a request as public (read by AuthInterceptor.publicKey).
 const publicRequest = 'public';
+
+/// The `extra` key that marks a POST as safe to send twice (see [ApiClient.post]).
+const repeatableRequest = 'repeatable';
 
 /// The only way the app talks to the backend. Every failure comes out as an [ApiException];
 /// login tokens are added by an interceptor on [dio] (Part 3.2).
@@ -30,18 +35,27 @@ class ApiClient {
   /// (204 No Content).
   ///
   /// [public]: sent without the login and never renews it (the account calls, see AuthInterceptor).
+  ///
+  /// [repeatable]: the server gives the same result when it receives the request twice (e.g. a
+  /// tick: a second one changes nothing), so it may be sent again after a dead connection.
   Future<Json?> post(
     String path, {
     Object? body,
     Map<String, Object?>? query,
     bool public = false,
+    bool repeatable = false,
   }) async => _asMapOrNull(
     await send(
       'POST',
       path,
       body: body,
       query: query,
-      options: public ? Options(extra: {publicRequest: true}) : null,
+      options: Options(
+        extra: {
+          if (public) publicRequest: true,
+          if (repeatable) repeatableRequest: true,
+        },
+      ),
     ),
     path,
   );
@@ -64,7 +78,7 @@ class ApiClient {
     Options? options,
     ProgressCallback? onSendProgress,
   }) async {
-    try {
+    Future<Object?> attempt() async {
       final response = await dio.request<Object?>(
         path,
         data: body,
@@ -74,9 +88,56 @@ class ApiClient {
       );
       final data = response.data;
       return data is String && data.isEmpty ? null : data;
+    }
+
+    try {
+      try {
+        return await attempt();
+      } on DioException catch (error) {
+        // real phone, 2026-12-25: "No connection" now and then, and "Try again" always worked.
+        // The request had gone out on a connection the network had already closed, so it never
+        // reached the server (none in its log). Sent once more, on a new connection, when that
+        // cannot change anything twice.
+        if (!isDeadConnection(error) ||
+            !_repeatable(method, options) ||
+            body is Stream) {
+          rethrow;
+        }
+        await Future<void>.delayed(retryPause);
+        return await attempt();
+      }
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
+  }
+
+  /// The wait before sending a request again after a dead connection.
+  static const retryPause = Duration(milliseconds: 300);
+
+  /// GET, PUT (replaces the whole thing), PATCH (sets the fields it names) and DELETE give the
+  /// same result twice; a POST only when marked [repeatableRequest] (never a scan or a sign-up).
+  static bool _repeatable(String method, Options? options) =>
+      const {'GET', 'PUT', 'PATCH', 'DELETE'}.contains(method) ||
+      options?.extra?[repeatableRequest] == true;
+
+  /// A connection that was open but had been closed by the network (no answer, nothing reached
+  /// the server). Not "no internet" or "connection refused": those are said at once.
+  static bool isDeadConnection(DioException error) {
+    if (error.response != null) return false;
+    if (error.type != DioExceptionType.connectionError &&
+        error.type != DioExceptionType.unknown) {
+      return false;
+    }
+    final cause = error.error;
+    final text = switch (cause) {
+      HttpException() => cause.message,
+      SocketException() => '${cause.message} ${cause.osError?.message ?? ''}',
+      _ => '',
+    }.toLowerCase();
+    return text.contains('connection closed') ||
+        text.contains('connection reset') ||
+        text.contains('broken pipe') ||
+        text.contains('connection abort');
   }
 
   // optional query values that are null are left out instead of being sent as "null"

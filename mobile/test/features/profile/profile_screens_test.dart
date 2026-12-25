@@ -9,6 +9,7 @@ import 'package:skincare/core/device/device_location.dart';
 import 'package:skincare/core/device/device_time_zone.dart';
 import 'package:skincare/core/providers.dart';
 import 'package:skincare/core/push/push_messaging.dart';
+import 'package:skincare/core/widgets/time_sheet.dart';
 import 'package:skincare/features/auth/data/google_account_picker.dart';
 import 'package:skincare/features/onboarding/screens/onboarding_screens.dart';
 import 'package:skincare/features/profile/screens/account_screens.dart';
@@ -240,7 +241,7 @@ void main() {
       );
       await tap(tester, 'Reminders and forecast');
       expect(find.byType(RemindersScreen), findsOneWidget);
-      expect(find.text('08:00'), findsOneWidget);
+      expect(find.text('8:00 AM'), findsOneWidget);
 
       await tester.tap(find.byType(Switch).last);
       await tester.pumpAndSettle();
@@ -264,13 +265,69 @@ void main() {
       expect(app.lastBody('PATCH /me/reminders'), {'daily_forecast': false});
     });
 
-    testWidgets('tapping a time row opens the 24-hour picker', (tester) async {
-      await openProfile(tester);
+    // real phone, 2026-12-25: Android's round clock was the old design; the approved AM / PM
+    // sheet of the calendar is used, the morning locked to AM and the evening to PM
+    testWidgets('a time row opens the AM / PM sheet (never the round clock)', (
+      tester,
+    ) async {
+      final app = await openProfile(tester);
+      app.backend.on('PATCH /me/reminders', FakeAnswer(200, remindersJson()));
+      await tap(tester, 'Reminders and forecast');
+
+      await tap(tester, 'Evening');
+      expect(find.byType(TimePickerDialog), findsNothing);
+      expect(find.byType(TimeSheet), findsOneWidget);
+      expect(find.text('Evening reminder'), findsOneWidget);
+      expect(find.text('9:00 PM'), findsWidgets);
+
+      // AM cannot be chosen for the evening
+      await tester.tap(find.byKey(const ValueKey('time-am')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('time-chosen')),
+          matching: find.text('9:00 PM'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('hour-10')));
+      await tester.tap(find.byKey(const ValueKey('minute-30')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('time-done')));
+      await tester.pumpAndSettle();
+
+      expect(app.lastBody('PATCH /me/reminders'), {'evening_time': '22:30'});
+    });
+
+    testWidgets('the morning time is AM only', (tester) async {
+      final app = await openProfile(tester);
+      app.backend.on('PATCH /me/reminders', FakeAnswer(200, remindersJson()));
       await tap(tester, 'Reminders and forecast');
 
       await tap(tester, 'Morning');
+      await tester.tap(find.byKey(const ValueKey('time-pm')));
+      await tester.tap(find.byKey(const ValueKey('hour-7')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('time-done')));
+      await tester.pumpAndSettle();
 
-      expect(find.byType(TimePickerDialog), findsOneWidget);
+      expect(app.lastBody('PATCH /me/reminders'), {'morning_time': '07:00'});
+    });
+
+    testWidgets('the reminder sheet fits a small phone at 200 % text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openProfile(tester);
+      await tap(tester, 'Reminders and forecast');
+      await tap(tester, 'Evening');
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('time-done')), findsOneWidget);
     });
 
     testWidgets('a refused switch goes back, with the message', (tester) async {

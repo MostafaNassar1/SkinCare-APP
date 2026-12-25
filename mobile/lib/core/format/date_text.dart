@@ -49,7 +49,8 @@ String monthTitle(DateTime month) =>
     '${monthNames[month.month - 1]} ${month.year}';
 
 /// "4:30 PM", "12:05 AM" (just after midnight), "12:00 PM" (noon): the 12-hour clock with AM / PM,
-/// the student's choice for the calendar (2026-12-10). The reminder times keep their own text.
+/// the student's choice for the calendar (2026-12-10), and for the reminder times since the real
+/// phone test (2026-12-25).
 String hourMinuteText(int hour, int minute) {
   final twelve = hour % 12 == 0 ? 12 : hour % 12;
   final half = hour < 12 ? 'AM' : 'PM';

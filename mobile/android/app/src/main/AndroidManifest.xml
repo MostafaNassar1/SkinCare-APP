@@ -2,9 +2,12 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- the app talks to the backend -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- the daily skin forecast (and the Phase 5 map) need only the area: APPROXIMATE location, never
-         precise; the server rounds it to about 1 km anyway. Asked the first time it is used. -->
+    <!-- location, asked the first time it is used. The map's "my location" needs the PRECISE one
+         (approximate only was about 1 km off on the real phone, 2026-12-25); it stays on the phone:
+         everything sent to the server is rounded to about 1 km first. On Android 12+ the user may
+         still choose "approximate" in the same dialog (both must be declared for that choice). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- push notifications (reminders, forecast, badges, appointments); Android 13+ asks the user,
          at the moment it is first needed (Reminders screen or the card on Today) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

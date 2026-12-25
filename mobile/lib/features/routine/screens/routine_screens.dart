@@ -318,6 +318,8 @@ class ChooseProductScreen extends ConsumerWidget {
           draft.days != null;
 
       void next() {
+        // back in the walk on a step skipped before: "Choose" takes it again
+        builder.include(step.key, true);
         if (wizard == null) {
           context.pop();
         } else if (wizard + 1 < total) {
@@ -394,15 +396,16 @@ class ChooseProductScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             _DaysEditor(step: step, draft: draft),
           ],
-          // removing a step: from the review only (the first-time walk shows every step once)
+          // removing a step from the review (in the walk: "Skip this step" under the button)
           if (wizard == null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () {
+                onPressed: () async {
+                  if (!await confirmLeaveOut(context, step)) return;
                   builder.include(step.key, false);
-                  context.pop();
+                  if (context.mounted) context.pop();
                 },
                 icon: const Icon(Icons.remove_circle_outline_rounded),
                 label: const Text('Leave this step out'),
@@ -417,10 +420,70 @@ class ChooseProductScreen extends ConsumerWidget {
               wizard == null ? 'Choose' : 'Choose · ${wizard + 1} of $total',
             ),
           ),
+          // real phone, 2026-12-25: a user who does not want a step (a third serum...) had to
+          // choose a product anyway; skipped steps can be added back on the review screen
+          if (wizard != null)
+            TextButton(
+              key: const ValueKey('skip-step'),
+              onPressed: () async {
+                if (!await confirmLeaveOut(context, step)) return;
+                builder.include(step.key, false);
+                // the next step, or the review (a skipped step waits there under "Add")
+                if (!context.mounted) return;
+                if (wizard + 1 < total) {
+                  openChooseStep(
+                    context,
+                    state.steps[wizard + 1].key,
+                    wizard: wizard + 1,
+                  );
+                } else {
+                  await context.push<void>(Routes.routineReview);
+                }
+              },
+              child: const Text(skipStepLabel),
+            ),
         ],
       );
     });
   }
+}
+
+const skipStepLabel = 'Skip this step';
+
+/// Leaving a step out: a treatment goes at once; a cleanser, moisturizer or sunscreen (the basic
+/// steps every routine keeps, `baseCategories`) asks first. true = leave it out.
+Future<bool> confirmLeaveOut(BuildContext context, RecommendedStep step) async {
+  if (!baseCategories.contains(step.category)) return true;
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      scrollable: true,
+      title: Text('Skip ${step.title}?'),
+      content: Text(
+        '${step.title} is one of the basic steps every skin needs: cleanse, '
+        'moisturize and protect. You can add it back later from your routine.',
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowDirection: VerticalDirection.down,
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Keep this step'),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Skip it'),
+          ),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
 }
 
 /// One product as a selectable card (only one per step).
@@ -732,6 +795,13 @@ class _ReviewRoutineBody extends ConsumerWidget {
       ];
 
       Future<void> save() async {
+        final warnings = await builder.warningsBeforeSave();
+        if (!context.mounted) return;
+        if (warnings.isNotEmpty &&
+            !await confirmUnsafeOwnProducts(context, warnings)) {
+          return;
+        }
+        if (!context.mounted) return;
         if (!await builder.save() || !context.mounted) return;
         ref.invalidate(savedRoutineProvider);
         ref.read(careChangedSignalProvider.notifier).changed();
@@ -768,6 +838,9 @@ class _ReviewRoutineBody extends ConsumerWidget {
                         _ReviewRow(
                           step: step,
                           draft: state.draftOf(step.key)!,
+                          warnings: state.draftOf(step.key)!.own == null
+                              ? const []
+                              : state.ownWarnings[step.key] ?? const [],
                           onEdit: () => openChooseStep(context, step.key),
                         ),
                     ],
@@ -873,11 +946,15 @@ class _ReviewRow extends ConsumerWidget {
     required this.step,
     required this.draft,
     required this.onEdit,
+    this.warnings = const [],
   });
 
   final RecommendedStep step;
   final StepDraft draft;
   final VoidCallback onEdit;
+
+  /// The server's warnings about this own product (allergy, pregnancy).
+  final List<IngredientWarning> warnings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -924,6 +1001,31 @@ class _ReviewRow extends ConsumerWidget {
                           const AppTag("Don't have it yet"),
                         if (draft.needsChoice)
                           const AppTag('Needs a product', tone: Tone.warn),
+                      ],
+                    ),
+                  ],
+                  for (final warning in warnings) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            size: 20,
+                            color: AppPalette.of(context).alert,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            warning.message,
+                            semanticsLabel: 'Warning: ${warning.message}',
+                            style: text.bodyMedium!.copyWith(
+                              color: AppPalette.of(context).alert,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -1051,6 +1153,66 @@ class _SwapRow extends StatelessWidget {
     );
   }
 }
+
+/// Asked before saving a routine whose own product contains something the user is allergic to
+/// (or should avoid during a pregnancy): true = "Save anyway", false = go back, nothing saved.
+Future<bool> confirmUnsafeOwnProducts(
+  BuildContext context,
+  List<(RecommendedStep, IngredientWarning)> warnings,
+) async {
+  final text = Theme.of(context).textTheme;
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      // icon, title, text AND buttons scroll together: at 200 % text on a small phone they do
+      // not fit (found by the small-phone test)
+      scrollable: true,
+      icon: const IconCircle(
+        Icons.warning_amber_rounded,
+        tone: Tone.alert,
+        size: 56,
+      ),
+      title: const Text('Check your own product'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (step, warning) in warnings) ...[
+            Text(step.title, style: text.titleSmall),
+            const SizedBox(height: 2),
+            Text(warning.message),
+            const SizedBox(height: 12),
+          ],
+          const Text(
+            'Nothing is saved yet. You can go back and choose another product.',
+          ),
+        ],
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowDirection: VerticalDirection.down,
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text(goBackLabel),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text(saveAnywayLabel),
+          ),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}
+
+const goBackLabel = 'Go back and change it';
+const saveAnywayLabel = 'Save anyway';
 
 // ---------------------------------------------------------------- 23 two treatments clash
 
@@ -1188,7 +1350,7 @@ class RoutineReadyScreen extends ConsumerWidget {
                               '${count(total, total == 1 ? 'step' : 'steps')}: '
                                   '$morning in the morning, $evening in the evening.',
                               if (reminders != null && reminders.routine)
-                                "We'll remind you at ${reminders.morning.text} and ${reminders.evening.text}.",
+                                "We'll remind you at ${reminders.morning.label} and ${reminders.evening.label}.",
                             ].join('\n'),
                             textAlign: TextAlign.center,
                             style: text.bodyLarge!.copyWith(

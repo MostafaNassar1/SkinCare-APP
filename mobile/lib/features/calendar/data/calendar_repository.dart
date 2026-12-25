@@ -72,6 +72,27 @@ class CalendarDay {
   final int done;
 }
 
+/// A place of the map an event is at (any kind: a pharmacy too).
+class EventPlace {
+  const EventPlace({
+    required this.id,
+    required this.name,
+    required this.category,
+  });
+
+  factory EventPlace.fromJson(Json json) => EventPlace(
+    id: (json['id'] as num).toInt(),
+    name: json['name'] as String,
+    category: json['category'] as String,
+  );
+
+  final int id;
+  final String name;
+
+  /// clinic, doctor, hospital or pharmacy.
+  final String category;
+}
+
 /// An appointment (from the appointment tracker, read only here) or a personal event.
 class CalendarEvent {
   const CalendarEvent({
@@ -81,7 +102,8 @@ class CalendarEvent {
     required this.at,
     this.notes,
     this.status,
-    this.placeName,
+    this.place,
+    this.remind = false,
   });
 
   factory CalendarEvent.fromJson(Json json) {
@@ -93,7 +115,8 @@ class CalendarEvent {
       at: wallClock(json['starts_at'] as String),
       notes: json['notes'] as String?,
       status: json['status'] as String?,
-      placeName: place?['name'] as String?,
+      place: place == null ? null : EventPlace.fromJson(place),
+      remind: json['remind'] as bool? ?? false,
     );
   }
 
@@ -108,7 +131,13 @@ class CalendarEvent {
 
   /// Appointments only: scheduled, completed or cancelled.
   final String? status;
-  final String? placeName;
+
+  /// The map place, if one was chosen (appointments and, since 2026-12-25, personal events).
+  final EventPlace? place;
+  String? get placeName => place?.name;
+
+  /// Personal events: the server reminds 2 hours before (migration 0024).
+  final bool remind;
 
   bool get isPersonal => kind == 'custom';
   bool get isAppointment => kind == 'appointment';
@@ -164,7 +193,13 @@ class CalendarMonth {
 
 /// What the user typed on screen 32.
 class EventDraft {
-  const EventDraft({required this.title, required this.at, this.notes});
+  const EventDraft({
+    required this.title,
+    required this.at,
+    this.notes,
+    this.place,
+    this.remind = true,
+  });
 
   final String title;
 
@@ -173,6 +208,12 @@ class EventDraft {
 
   /// Null or empty = no notes.
   final String? notes;
+
+  /// Optional: a place of the map (the student's request, real phone 2026-12-25).
+  final EventPlace? place;
+
+  /// "Remind me 2 hours before" (on for a new event).
+  final bool remind;
 }
 
 /// The month in the server's form: "2026-03".
@@ -207,6 +248,8 @@ class CalendarRepository {
         'title': draft.title,
         'starts_at': withOffset(draft.at),
         'notes': _notes(draft.notes),
+        'place_id': draft.place?.id,
+        'remind': draft.remind,
       },
     ),
     CalendarEvent.fromJson,
@@ -223,6 +266,9 @@ class CalendarRepository {
       if (draft.at != before.at) 'starts_at': withOffset(draft.at),
       if (_notes(draft.notes) != _notes(before.notes))
         'notes': _notes(draft.notes),
+      // null clears the place
+      if (draft.place?.id != before.place?.id) 'place_id': draft.place?.id,
+      if (draft.remind != before.remind) 'remind': draft.remind,
     };
     if (body.isEmpty) return before;
     final path = '/me/calendar/events/${before.id}';

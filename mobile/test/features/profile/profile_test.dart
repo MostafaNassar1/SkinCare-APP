@@ -80,9 +80,10 @@ void main() {
       s.backend.on('PUT /me/location', const FakeAnswer(200, savedLocation));
       final saved = await repository.saveLocation(33.8938, 35.5018);
       expect(saved.saved, isTrue);
+      // rounded on the phone (about 1 km): the precise position never leaves it
       expect(s.h.lastBody('PUT /me/location'), {
-        'latitude': 33.8938,
-        'longitude': 35.5018,
+        'latitude': 33.89,
+        'longitude': 35.5,
       });
     });
 
@@ -519,9 +520,12 @@ void main() {
 
       expect(await page().updateLocation(), isTrue);
       expect(s.location.asks, 1);
+      expect(s.location.preciseAsks, [
+        false,
+      ], reason: 'the weather needs only the area');
       expect(s.h.lastBody('PUT /me/location'), {
-        'latitude': 33.8938,
-        'longitude': 35.5018,
+        'latitude': 33.89,
+        'longitude': 35.5,
       });
       expect(state().location!.saved, isTrue);
       expect(state().locationMessage, isNull);

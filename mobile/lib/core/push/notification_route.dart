@@ -31,6 +31,8 @@ class NotificationTarget {
 /// - achievement (new badge) → Streak and badges (28);
 /// - appointment_update → that appointment (the student's decision 2026-12-12); a reminder saved
 ///   before the server named its appointment → My appointments (33);
+/// - event_reminder (a personal event, 2 hours before) → the Calendar tab, which opens on today,
+///   the day of the event (no screen reads one event by its id);
 /// - anything else (a kind added later) → the inbox, as before.
 NotificationTarget notificationTarget(String type, {int? appointmentId}) =>
     switch (type) {
@@ -44,5 +46,6 @@ NotificationTarget notificationTarget(String type, {int? appointmentId}) =>
         ).toString(),
       ),
       'appointment_update' => const NotificationTarget(Routes.appointments),
+      'event_reminder' => const NotificationTarget(Routes.calendar, tab: true),
       _ => const NotificationTarget(Routes.notifications),
     };

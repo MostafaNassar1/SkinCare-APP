@@ -304,6 +304,8 @@ void main() {
           'title': 'Patch test',
           'starts_at': withOffset(DateTime(2026, 12, 9, 18, 30)),
           'notes': null,
+          'place_id': null,
+          'remind': true,
         });
         await settle(() => h.backend.count('GET /me/calendar') == 2);
         expect(h.backend.count('GET /me/calendar'), 2);

@@ -8,6 +8,7 @@ import '../../../core/device/file_sharer.dart';
 import '../../../core/format/date_text.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../map/controllers/map_controllers.dart';
 import '../data/calendar_repository.dart';
 
 /// The logic of the calendar (screens 31-32). The server judges every day (the same judgement as
@@ -255,6 +256,7 @@ class EventEditorState {
     this.message,
     this.requestId,
     this.dateError,
+    this.placeError,
   });
 
   /// Saving or deleting.
@@ -264,7 +266,16 @@ class EventEditorState {
 
   /// The server refused the time (422 invalid_event_time).
   final String? dateError;
+
+  /// The chosen place closed or disappeared meanwhile (404 place_not_found).
+  final String? placeError;
 }
+
+/// The place search of screen 32: every kind of place, pharmacies too (unlike appointments).
+final eventPlaceSearchProvider =
+    NotifierProvider.autoDispose<PlaceSearchController, PlaceSearchState>(
+      PlaceSearchController.new,
+    );
 
 class EventEditorController extends Notifier<EventEditorState> {
   @override
@@ -280,6 +291,8 @@ class EventEditorController extends Notifier<EventEditorState> {
           title: draft.title.trim(),
           at: draft.at,
           notes: draft.notes,
+          place: draft.place,
+          remind: draft.remind,
         );
         if (before == null) {
           await _repository.createEvent(cleaned);
@@ -316,6 +329,8 @@ class EventEditorController extends Notifier<EventEditorState> {
       if (ref.mounted) {
         state = failure.code == 'invalid_event_time'
             ? EventEditorState(dateError: failure.message)
+            : failure.code == 'place_not_found'
+            ? EventEditorState(placeError: failure.message)
             : EventEditorState(
                 message: failure.message,
                 requestId: _requestIdOf(failure),

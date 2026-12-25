@@ -162,6 +162,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0021` = notifications.details (JSONB, nullable): the daily forecast keeps its numbers and parts for screen 29.
   `0022` = scan_consents (who agreed to which consent version, when; withdrawn_at; one open agreement per user).
   `0023` = appointments.clinic_id nullable (the place is optional; downgrade DELETES appointments without one).
+  `0024` = calendar_events.clinic_id (optional place, SET NULL) + remind_before + notification type `event_reminder`
+  (downgrade deletes those notifications).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1194,4 +1196,46 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   emulator restores its old snapshot (an old app copy, pushed photos gone: reinstall); `monkey` may leave the app behind
   the launcher (use `am start -n com.mostafanassar.skincare/.MainActivity`); a fresh install asks for the notification
   permission again (normal). Production DB: 0022 applied; **0023 at the next server start (answer y)**. 1,303 backend +
-  617 Flutter tests.
+  617 Flutter tests. PR #43 squash-merged 2026-12-15, tag `phase6-step2`; daily summary Day 25 (15 December 2026)
+  written. The AI model improvement (the professor's request) runs in a SEPARATE session and worktree
+  (`C:\dev\SkinCare-APP-models`, branch `mostafa/feature/phase3-step7-model-improvement`): never touch ml/,
+  skin_ai/, scan_rules.py or the server models from this one.
+- **Phase 6 Step 3** (real phone, branch `mostafa/feature/phase6-step3-real-phone`, 2026-12-25): Galaxy J7 Pro
+  (SM-J730F, Android 9 / API 28, 32-bit armeabi-v7a only, ~2.9 GB RAM, Google Play services), adb without an extra
+  driver; debug APK (257 MB) through the production tunnel. The student's notes from the first test, fixed one by one:
+  (4) an own product with an allergy / pregnancy ingredient: the warning came only AFTER saving with no way back →
+  the review row shows the server's warning (`RoutineBuilder.ownWarnings`, checked through
+  `/me/routine/own-product-check` at load and after the own product is chosen) and Save asks first
+  (`confirmUnsafeOwnProducts`: "Go back and change it" = nothing saved / "Save anyway"; a failed check lets the save go
+  on, which checks again). (6) "No connection" now and then, "Try again" always worked, nothing in the server log = a
+  request sent on a connection the network had closed → `ApiClient.send` sends it ONCE more after 300 ms, only for
+  that error (`isDeadConnection`: "connection closed / reset", broken pipe; never "refused", no internet or a timeout)
+  and only when repeating changes nothing: GET / PUT / PATCH / DELETE and POSTs marked `repeatable: true` (a tick, the
+  own-product check); never a scan, a sign-up or another POST. Test answer `FakeAnswer.deadConnection()`.
+  (2) the map's "my location" was ~1 km off (approximate permission only) → `ACCESS_FINE_LOCATION` added (Android 12+
+  users may still pick approximate), `DeviceLocation.current(precise: true)` for the map and the nearby list (best
+  accuracy; a last known position only if at most 2 min old), the forecast keeps `current()`. The precise position
+  stays ON the phone: every coordinate sent to the server is rounded to 2 decimals (`roundedForServer`, ~1 km: the
+  location save, /places/nearby, /places/search; before, 5 decimals were sent), so the privacy notice stays true; the
+  nearby list is re-measured on the phone from the precise position and re-sorted (`closestFirst`).
+  (1) the reminder times still used Android's round clock → the approved AM / PM sheet (`showTimeSheet(title:, pm:)`:
+  `pm` locks the half of the day, morning = AM only, evening = PM only, the server's rule; the other half is greyed),
+  and every reminder time is written on the 12-hour clock (`ClockTime.label` "9:00 PM"; `ClockTime.text` "21:00"
+  stays what the server receives): Reminders, Today's card ("Skin forecast 11:00 AM"), screen 24. At > 130 % text the
+  time sits under "Morning" / "Evening" (beside it, "9:00 PM" ran off a 360 px phone at 200 %: found by a test).
+  (3) no way to skip a step while choosing the first routine → "Skip this step" under "Choose · i of N" (screen 20 in
+  the walk): a treatment is skipped at once, a cleanser / moisturizer / sunscreen asks first (`confirmLeaveOut`, also
+  used by the review's "Leave this step out"; "Keep this step" / "Skip it"; text to be checked by the student); a
+  skipped step waits on the review under "Not in your routine · Add"; "Choose" on a step skipped before takes it again.
+  (5) personal events: an optional map place of ANY kind (pharmacies too) and "Remind me 2 hours before" (on by
+  default) → migration 0024; `POST/PATCH /me/calendar/events` + `place_id` (PATCH null clears; 404 `place_not_found`
+  for an unknown / inactive place) + `remind`; events answer `place` + `remind`; `.ics` LOCATION + a 2 h alarm when on;
+  `scheduler_service.due_event_reminders` (2 h before, skipped if created after that moment, key
+  `event-2h:{id}:{UTC time}`, details.event_id, title "📅 In 2 hours" to be checked by the student), push channel
+  "appointments" (now named "Appointments and events" in the app), TTL 2 h. App: screen 32 place card (search sheet of
+  every kind, Choose / Change / Remove) + switch, "less than 2 hours away, so no reminder" said; a tapped event
+  reminder opens the Calendar tab (on today, no screen reads one event by id). 1,317 backend + 636 Flutter tests.
+  All six re-tested on the phone by the student (2026-12-25: "all working well"); production at 0024; test scans
+  deleted in the app, photo queue emptied by the 5-min job, Cloudinary 0 private photos. **Speed measured on the
+  RELEASE APK in Step 4, no profile build** (the student's decision: same speed, built anyway). The USB cable is only
+  for installing; the app works anywhere while the laptop server runs. Daily summary Day 26 (25 December 2026) written.
