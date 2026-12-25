@@ -1194,4 +1194,15 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   emulator restores its old snapshot (an old app copy, pushed photos gone: reinstall); `monkey` may leave the app behind
   the launcher (use `am start -n com.mostafanassar.skincare/.MainActivity`); a fresh install asks for the notification
   permission again (normal). Production DB: 0022 applied; **0023 at the next server start (answer y)**. 1,303 backend +
-  617 Flutter tests.
+  617 Flutter tests. PR #43 squash-merged 2026-12-15, tag `phase6-step2`; daily summary Day 25 (15 December 2026)
+  written. The AI model improvement (the professor's request) runs in a SEPARATE session and worktree
+  (`C:\dev\SkinCare-APP-models`, branch `mostafa/feature/phase3-step7-model-improvement`): never touch ml/,
+  skin_ai/, scan_rules.py or the server models from this one.
+- **Phase 6 Step 3** (real phone, branch `mostafa/feature/phase6-step3-real-phone`, 2026-12-25): Galaxy J7 Pro
+  (SM-J730F, Android 9 / API 28, 32-bit armeabi-v7a only, ~2.9 GB RAM, Google Play services), adb without an extra
+  driver; debug APK (257 MB) through the production tunnel. The student's notes from the first test, fixed one by one:
+  (4) an own product with an allergy / pregnancy ingredient: the warning came only AFTER saving with no way back →
+  the review row shows the server's warning (`RoutineBuilder.ownWarnings`, checked through
+  `/me/routine/own-product-check` at load and after the own product is chosen) and Save asks first
+  (`confirmUnsafeOwnProducts`: "Go back and change it" = nothing saved / "Save anyway"; a failed check lets the save go
+  on, which checks again).

@@ -1,3 +1,5 @@
+﻿import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -126,6 +128,7 @@ class RoutineBuilderState {
     this.requestId,
     this.conflict,
     this.result,
+    this.ownWarnings = const {},
   });
 
   /// null while loading (or when loading failed: [loadError]).
@@ -153,6 +156,10 @@ class RoutineBuilderState {
 
   /// Set once saved: show "Your routine is ready" (screen 24) with the warnings.
   final RoutineSaved? result;
+
+  /// The server's warnings about each own product's ticked ingredients (allergy, pregnancy),
+  /// shown on its review row and asked about before saving.
+  final Map<StepKey, List<IngredientWarning>> ownWarnings;
 
   bool get loading => recommendations == null && loadError == null;
 
@@ -195,6 +202,7 @@ class RoutineBuilderState {
     StepsConflict? conflict,
     bool clearConflict = false,
     RoutineSaved? result,
+    Map<StepKey, List<IngredientWarning>>? ownWarnings,
   }) => RoutineBuilderState(
     recommendations: recommendations ?? this.recommendations,
     saved: saved ?? this.saved,
@@ -206,7 +214,17 @@ class RoutineBuilderState {
     requestId: clearMessage ? null : (requestId ?? this.requestId),
     conflict: clearConflict ? null : (conflict ?? this.conflict),
     result: result ?? this.result,
+    ownWarnings: ownWarnings ?? this.ownWarnings,
   );
+
+  /// The warnings of the included steps' own products, in the recommended order.
+  List<(RecommendedStep, IngredientWarning)> get includedOwnWarnings => [
+    for (final step in includedSteps)
+      if (drafts[step.key]?.own != null)
+        for (final warning
+            in ownWarnings[step.key] ?? const <IngredientWarning>[])
+          (step, warning),
+  ];
 }
 
 /// The drafts for [recommendations]: [current] choices first (after a reload), then the saved
@@ -339,9 +357,53 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
         drafts: draftsFor(recommendations, saved),
         leaving: _leaving(recommendations, saved),
       );
+      // a saved own product may break a pregnancy / allergy declared since: show it on its row
+      unawaited(_checkOwnProducts().catchError((Object _) {}));
     } on ApiException catch (failure) {
       if (ref.mounted) state = state.copyWith(loadError: failure);
     }
+  }
+
+  int _checkNumber = 0;
+
+  /// Asks the server for the warnings of every included own product with ticked ingredients
+  /// (the same rule as the save's warnings, never copied into the app). An older answer never
+  /// replaces a newer one. Throws the request's failure.
+  Future<void> _checkOwnProducts() async {
+    final number = ++_checkNumber;
+    final requests = <StepKey, Future<List<IngredientWarning>>>{
+      for (final step in state.includedSteps)
+        if (state.drafts[step.key]?.own case final own?
+            when own.ingredientIds.isNotEmpty)
+          step.key: _repository.checkOwnProduct(own.ingredientIds),
+    };
+    for (final request in requests.values) {
+      request.ignore(); // each failure is still caught by its own await below
+    }
+    final warnings = <StepKey, List<IngredientWarning>>{};
+    for (final MapEntry(:key, :value) in requests.entries) {
+      warnings[key] = await value;
+    }
+    if (!ref.mounted || number != _checkNumber) return;
+    state = state.copyWith(ownWarnings: warnings);
+  }
+
+  /// Before saving: the own products' warnings as the server sees them NOW, so the user can go
+  /// back before anything is saved (the student's request, 2026-12-25: the warning used to appear
+  /// only after saving, with no way to cancel). A failed check returns none: the save checks
+  /// again, and screen 24 then shows its warnings.
+  Future<List<(RecommendedStep, IngredientWarning)>>
+  warningsBeforeSave() async {
+    if (!state.canSave) return const [];
+    state = state.copyWith(busy: true, clearMessage: true, clearConflict: true);
+    try {
+      await _checkOwnProducts();
+    } on ApiException {
+      return const [];
+    } finally {
+      if (ref.mounted) state = state.copyWith(busy: false);
+    }
+    return ref.mounted ? state.includedOwnWarnings : const [];
   }
 
   /// Saved steps no longer recommended, except those swapped (shown on their new step).
@@ -423,6 +485,7 @@ class RoutineBuilder extends Notifier<RoutineBuilderState> {
         replaces: draft.replaces,
       ),
     );
+    unawaited(_checkOwnProducts().catchError((Object _) {}));
     return true;
   }
 

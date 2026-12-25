@@ -732,6 +732,13 @@ class _ReviewRoutineBody extends ConsumerWidget {
       ];
 
       Future<void> save() async {
+        final warnings = await builder.warningsBeforeSave();
+        if (!context.mounted) return;
+        if (warnings.isNotEmpty &&
+            !await confirmUnsafeOwnProducts(context, warnings)) {
+          return;
+        }
+        if (!context.mounted) return;
         if (!await builder.save() || !context.mounted) return;
         ref.invalidate(savedRoutineProvider);
         ref.read(careChangedSignalProvider.notifier).changed();
@@ -768,6 +775,9 @@ class _ReviewRoutineBody extends ConsumerWidget {
                         _ReviewRow(
                           step: step,
                           draft: state.draftOf(step.key)!,
+                          warnings: state.draftOf(step.key)!.own == null
+                              ? const []
+                              : state.ownWarnings[step.key] ?? const [],
                           onEdit: () => openChooseStep(context, step.key),
                         ),
                     ],
@@ -873,11 +883,15 @@ class _ReviewRow extends ConsumerWidget {
     required this.step,
     required this.draft,
     required this.onEdit,
+    this.warnings = const [],
   });
 
   final RecommendedStep step;
   final StepDraft draft;
   final VoidCallback onEdit;
+
+  /// The server's warnings about this own product (allergy, pregnancy).
+  final List<IngredientWarning> warnings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -924,6 +938,31 @@ class _ReviewRow extends ConsumerWidget {
                           const AppTag("Don't have it yet"),
                         if (draft.needsChoice)
                           const AppTag('Needs a product', tone: Tone.warn),
+                      ],
+                    ),
+                  ],
+                  for (final warning in warnings) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            size: 20,
+                            color: AppPalette.of(context).alert,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            warning.message,
+                            semanticsLabel: 'Warning: ${warning.message}',
+                            style: text.bodyMedium!.copyWith(
+                              color: AppPalette.of(context).alert,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -1051,6 +1090,66 @@ class _SwapRow extends StatelessWidget {
     );
   }
 }
+
+/// Asked before saving a routine whose own product contains something the user is allergic to
+/// (or should avoid during a pregnancy): true = "Save anyway", false = go back, nothing saved.
+Future<bool> confirmUnsafeOwnProducts(
+  BuildContext context,
+  List<(RecommendedStep, IngredientWarning)> warnings,
+) async {
+  final text = Theme.of(context).textTheme;
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      // icon, title, text AND buttons scroll together: at 200 % text on a small phone they do
+      // not fit (found by the small-phone test)
+      scrollable: true,
+      icon: const IconCircle(
+        Icons.warning_amber_rounded,
+        tone: Tone.alert,
+        size: 56,
+      ),
+      title: const Text('Check your own product'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (step, warning) in warnings) ...[
+            Text(step.title, style: text.titleSmall),
+            const SizedBox(height: 2),
+            Text(warning.message),
+            const SizedBox(height: 12),
+          ],
+          const Text(
+            'Nothing is saved yet. You can go back and choose another product.',
+          ),
+        ],
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowDirection: VerticalDirection.down,
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text(goBackLabel),
+          ),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text(saveAnywayLabel),
+          ),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}
+
+const goBackLabel = 'Go back and change it';
+const saveAnywayLabel = 'Save anyway';
 
 // ---------------------------------------------------------------- 23 two treatments clash
 
