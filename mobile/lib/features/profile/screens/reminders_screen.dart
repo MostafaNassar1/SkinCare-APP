@@ -96,7 +96,8 @@ class RemindersScreen extends ConsumerWidget {
                       SettingsRow(
                         icon: Icons.wb_cloudy_outlined,
                         title: 'Daily skin forecast',
-                        subtitle: 'Every day at 11:00 AM, with your local weather',
+                        subtitle:
+                            'Every day at 11:00 AM, with your local weather',
                         onTap: () => turned(
                           !reminders.dailyForecast,
                           controller.setDailyForecast,

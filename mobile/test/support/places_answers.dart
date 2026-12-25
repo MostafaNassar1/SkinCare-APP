@@ -46,7 +46,10 @@ Map<String, Object?> nearbyJson([List<Map<String, Object?>>? places]) => {
         // the app measures the distance again from the precise position (the server only gets it
         // rounded), so the places must really be that far
         {
-          ...markerJson(latitude: 33.8938 + 0.42 / kmPerDegree, longitude: 35.5018),
+          ...markerJson(
+            latitude: 33.8938 + 0.42 / kmPerDegree,
+            longitude: 35.5018,
+          ),
           'distance_km': 0.42,
           'opening_hours': 'Mo-Sa 08:00-22:00; Su off',
         },

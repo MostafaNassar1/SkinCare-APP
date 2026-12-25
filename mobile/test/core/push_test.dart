@@ -282,6 +282,11 @@ void main() {
       notificationTarget('appointment_update'),
       const NotificationTarget(Routes.appointments),
     );
+    // a personal event 2 hours before: the Calendar tab (it opens on today, the event's day)
+    expect(
+      notificationTarget('event_reminder'),
+      const NotificationTarget(Routes.calendar, tab: true),
+    );
     // a kind this version does not know stays in the inbox
     expect(notificationTarget('news').isInbox, isTrue);
     expect(notificationTarget('').isInbox, isTrue);
@@ -296,6 +301,7 @@ void main() {
           'weather_alert',
           'achievement',
           'appointment_update',
+          'event_reminder',
           'new_kind',
         ])
           type: channelFor(type),
@@ -305,6 +311,7 @@ void main() {
         'weather_alert': 'forecast',
         'achievement': 'achievements',
         'appointment_update': 'appointments',
+        'event_reminder': 'appointments',
         'new_kind': 'general',
       },
     );

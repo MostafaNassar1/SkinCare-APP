@@ -348,45 +348,46 @@ void main() {
   );
 
   group('"Skip this step" while choosing (real phone, 2026-12-25)', () {
-    testWidgets('a treatment at once, a cleanser after a question; added back later', (
-      tester,
-    ) async {
-      final backend = await openToday(tester);
-      await tap(tester, 'See my recommendations');
-      await tap(tester, 'Build my routine');
+    testWidgets(
+      'a treatment at once, a cleanser after a question; added back later',
+      (tester) async {
+        final backend = await openToday(tester);
+        await tap(tester, 'See my recommendations');
+        await tap(tester, 'Build my routine');
 
-      // 1 of 4, the morning cleanser: a basic step asks first, "Keep" stays
-      expect(find.text('Morning · Cleanse'), findsOneWidget);
-      await tap(tester, skipStepLabel);
-      expect(find.text('Skip Cleanse?'), findsOneWidget);
-      await tap(tester, 'Keep this step');
-      expect(find.text('Morning · Cleanse'), findsOneWidget);
-      await tap(tester, skipStepLabel);
-      await tap(tester, 'Skip it');
+        // 1 of 4, the morning cleanser: a basic step asks first, "Keep" stays
+        expect(find.text('Morning · Cleanse'), findsOneWidget);
+        await tap(tester, skipStepLabel);
+        expect(find.text('Skip Cleanse?'), findsOneWidget);
+        await tap(tester, 'Keep this step');
+        expect(find.text('Morning · Cleanse'), findsOneWidget);
+        await tap(tester, skipStepLabel);
+        await tap(tester, 'Skip it');
 
-      // 2 of 4 chosen; 3 of 4, a treatment: skipped without a question
-      expect(find.text('Evening · Cleanse'), findsOneWidget);
-      await tap(tester, 'Choose · 2 of 4');
-      expect(find.text('Evening · Acne Treatment'), findsOneWidget);
-      await tap(tester, skipStepLabel);
-      expect(find.text('Skip Acne Treatment?'), findsNothing);
+        // 2 of 4 chosen; 3 of 4, a treatment: skipped without a question
+        expect(find.text('Evening · Cleanse'), findsOneWidget);
+        await tap(tester, 'Choose · 2 of 4');
+        expect(find.text('Evening · Acne Treatment'), findsOneWidget);
+        await tap(tester, skipStepLabel);
+        expect(find.text('Skip Acne Treatment?'), findsNothing);
 
-      // 4 of 4, then the review: the skipped steps wait under "Not in your routine"
-      expect(find.text('Evening · Anti-Aging Treatment'), findsOneWidget);
-      await tap(tester, 'Choose · 4 of 4');
-      expect(find.byType(ReviewRoutineScreen), findsOneWidget);
-      expect(find.text('Not in your routine'), findsOneWidget);
-      expect(find.text('Add Cleanse'), findsNothing);
-      expect(find.bySemanticsLabel('Add Cleanse'), findsOneWidget);
-      expect(find.bySemanticsLabel('Add Acne Treatment'), findsOneWidget);
+        // 4 of 4, then the review: the skipped steps wait under "Not in your routine"
+        expect(find.text('Evening · Anti-Aging Treatment'), findsOneWidget);
+        await tap(tester, 'Choose · 4 of 4');
+        expect(find.byType(ReviewRoutineScreen), findsOneWidget);
+        expect(find.text('Not in your routine'), findsOneWidget);
+        expect(find.text('Add Cleanse'), findsNothing);
+        expect(find.bySemanticsLabel('Add Cleanse'), findsOneWidget);
+        expect(find.bySemanticsLabel('Add Acne Treatment'), findsOneWidget);
 
-      await tap(tester, 'Save my routine');
-      final steps = lastBody(backend, 'PUT /me/routine')['steps'] as List;
-      expect(steps.map((s) => ((s as Map)['time_of_day'], s['mapping_id'])), [
-        ('evening', 1),
-        ('evening', 9),
-      ]);
-    });
+        await tap(tester, 'Save my routine');
+        final steps = lastBody(backend, 'PUT /me/routine')['steps'] as List;
+        expect(steps.map((s) => ((s as Map)['time_of_day'], s['mapping_id'])), [
+          ('evening', 1),
+          ('evening', 9),
+        ]);
+      },
+    );
 
     testWidgets('back to a skipped step: "Choose" takes it again', (
       tester,
@@ -405,18 +406,19 @@ void main() {
       expect(find.text('Not in your routine'), findsNothing);
     });
 
-    testWidgets('the review\'s "Leave this step out" asks for a basic step too', (
-      tester,
-    ) async {
-      await openToday(tester, routine: savedRoutine());
-      await tap(tester, 'Edit my routine');
-      await tester.tap(find.byTooltip('Change Cleanse').first);
-      await tester.pumpAndSettle();
-      await tap(tester, 'Leave this step out');
-      expect(find.text('Skip Cleanse?'), findsOneWidget);
-      await tap(tester, 'Keep this step');
-      expect(find.byType(ChooseProductScreen), findsOneWidget);
-    });
+    testWidgets(
+      'the review\'s "Leave this step out" asks for a basic step too',
+      (tester) async {
+        await openToday(tester, routine: savedRoutine());
+        await tap(tester, 'Edit my routine');
+        await tester.tap(find.byTooltip('Change Cleanse').first);
+        await tester.pumpAndSettle();
+        await tap(tester, 'Leave this step out');
+        expect(find.text('Skip Cleanse?'), findsOneWidget);
+        await tap(tester, 'Keep this step');
+        expect(find.byType(ChooseProductScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('fits a small phone at 200 % text', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
@@ -439,73 +441,77 @@ void main() {
   group('an own product the user should not use (real phone, 2026-12-25)', () {
     // the student's own product had parabens, an allergy of theirs: the warning came only AFTER
     // the save, with no way to cancel
-    void warnPropyleneGlycol(FakeBackend backend) =>
-        backend.serve('POST /me/routine/own-product-check', (request) {
-          final ids = (request.body as Map)['ingredient_ids'] as List;
-          return FakeAnswer(200, {
-            'warnings': [
-              if (ids.contains(8))
-                {
-                  'ingredient': 'Propylene Glycol',
-                  'reason': 'allergy',
-                  'message': 'You told us you are allergic to Propylene Glycol.',
-                },
-            ],
-          });
+    void warnPropyleneGlycol(FakeBackend backend) => backend.serve(
+      'POST /me/routine/own-product-check',
+      (request) {
+        final ids = (request.body as Map)['ingredient_ids'] as List;
+        return FakeAnswer(200, {
+          'warnings': [
+            if (ids.contains(8))
+              {
+                'ingredient': 'Propylene Glycol',
+                'reason': 'allergy',
+                'message': 'You told us you are allergic to Propylene Glycol.',
+              },
+          ],
         });
+      },
+    );
 
-    testWidgets('editing: the warning is on its row; going back saves nothing', (
-      tester,
-    ) async {
-      final backend = await openToday(
-        tester,
-        routine: savedRoutine(),
-        before: warnPropyleneGlycol,
-      );
-      await tap(tester, 'Edit my routine');
-      expect(
-        find.text('You told us you are allergic to Propylene Glycol.'),
-        findsOneWidget,
-        reason: 'shown as soon as the review opens',
-      );
+    testWidgets(
+      'editing: the warning is on its row; going back saves nothing',
+      (tester) async {
+        final backend = await openToday(
+          tester,
+          routine: savedRoutine(),
+          before: warnPropyleneGlycol,
+        );
+        await tap(tester, 'Edit my routine');
+        expect(
+          find.text('You told us you are allergic to Propylene Glycol.'),
+          findsOneWidget,
+          reason: 'shown as soon as the review opens',
+        );
 
-      await tap(tester, 'Save my routine');
-      expect(find.text('Check your own product'), findsOneWidget);
-      expect(find.text('Acne Treatment'), findsWidgets);
-      await tap(tester, goBackLabel);
-      expect(backend.count('PUT /me/routine'), 0);
+        await tap(tester, 'Save my routine');
+        expect(find.text('Check your own product'), findsOneWidget);
+        expect(find.text('Acne Treatment'), findsWidgets);
+        await tap(tester, goBackLabel);
+        expect(backend.count('PUT /me/routine'), 0);
 
-      // choosing a catalogue product instead: no question any more
-      await tester.tap(find.byTooltip('Change Acne Treatment'));
-      await tester.pumpAndSettle();
-      await tap(tester, 'Blemish Control Gel');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(
-        find.text('You told us you are allergic to Propylene Glycol.'),
-        findsNothing,
-      );
-      await tap(tester, 'Save my routine');
-      expect(find.text('Check your own product'), findsNothing);
-      expect(backend.count('PUT /me/routine'), 1);
-    });
+        // choosing a catalogue product instead: no question any more
+        await tester.tap(find.byTooltip('Change Acne Treatment'));
+        await tester.pumpAndSettle();
+        await tap(tester, 'Blemish Control Gel');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(
+          find.text('You told us you are allergic to Propylene Glycol.'),
+          findsNothing,
+        );
+        await tap(tester, 'Save my routine');
+        expect(find.text('Check your own product'), findsNothing);
+        expect(backend.count('PUT /me/routine'), 1);
+      },
+    );
 
-    testWidgets('the check cannot be made: the save goes on (it checks again)', (
-      tester,
-    ) async {
-      final backend = await openToday(
-        tester,
-        routine: savedRoutine(),
-        before: (backend) => backend.serve(
-          'POST /me/routine/own-product-check',
-          (_) => const FakeAnswer.unreachable(),
-        ),
-      );
-      await tap(tester, 'Edit my routine');
-      await tap(tester, 'Save my routine');
-      expect(find.text('Check your own product'), findsNothing);
-      expect(backend.count('PUT /me/routine'), 1);
-    });
+    testWidgets(
+      'the check cannot be made: the save goes on (it checks again)',
+      (tester) async {
+        final backend = await openToday(
+          tester,
+          routine: savedRoutine(),
+          before: (backend) => backend.serve(
+            'POST /me/routine/own-product-check',
+            (_) => const FakeAnswer.unreachable(),
+          ),
+        );
+        await tap(tester, 'Edit my routine');
+        await tap(tester, 'Save my routine');
+        expect(find.text('Check your own product'), findsNothing);
+        expect(backend.count('PUT /me/routine'), 1);
+      },
+    );
   });
 
   group('a cleanser whose recommendation changed: the swap card', () {

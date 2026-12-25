@@ -162,6 +162,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0021` = notifications.details (JSONB, nullable): the daily forecast keeps its numbers and parts for screen 29.
   `0022` = scan_consents (who agreed to which consent version, when; withdrawn_at; one open agreement per user).
   `0023` = appointments.clinic_id nullable (the place is optional; downgrade DELETES appointments without one).
+  `0024` = calendar_events.clinic_id (optional place, SET NULL) + remind_before + notification type `event_reminder`
+  (downgrade deletes those notifications).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1225,3 +1227,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   the walk): a treatment is skipped at once, a cleanser / moisturizer / sunscreen asks first (`confirmLeaveOut`, also
   used by the review's "Leave this step out"; "Keep this step" / "Skip it"; text to be checked by the student); a
   skipped step waits on the review under "Not in your routine · Add"; "Choose" on a step skipped before takes it again.
+  (5) personal events: an optional map place of ANY kind (pharmacies too) and "Remind me 2 hours before" (on by
+  default) → migration 0024; `POST/PATCH /me/calendar/events` + `place_id` (PATCH null clears; 404 `place_not_found`
+  for an unknown / inactive place) + `remind`; events answer `place` + `remind`; `.ics` LOCATION + a 2 h alarm when on;
+  `scheduler_service.due_event_reminders` (2 h before, skipped if created after that moment, key
+  `event-2h:{id}:{UTC time}`, details.event_id, title "📅 In 2 hours" to be checked by the student), push channel
+  "appointments" (now named "Appointments and events" in the app), TTL 2 h. App: screen 32 place card (search sheet of
+  every kind, Choose / Change / Remove) + switch, "less than 2 hours away, so no reminder" said; a tapped event
+  reminder opens the Calendar tab (on today, no screen reads one event by id). 1,317 backend + 636 Flutter tests.

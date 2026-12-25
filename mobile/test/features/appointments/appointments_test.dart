@@ -566,10 +566,7 @@ void main() {
         ),
         now,
       );
-      expect(
-        errors.keys,
-        unorderedEquals(['date', 'doctor', 'notes']),
-      );
+      expect(errors.keys, unorderedEquals(['date', 'doctor', 'notes']));
       expect(errors['date'], 'Choose a time later than now.');
     });
 

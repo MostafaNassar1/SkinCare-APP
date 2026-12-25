@@ -27,8 +27,8 @@ const pushChannels = [
   ),
   PushChannel(
     'appointments',
-    'Appointment reminders',
-    '24 hours and 2 hours before an appointment',
+    'Appointments and events',
+    'Before an appointment (24 hours and 2 hours) or a calendar event (2 hours)',
     urgent: true,
   ),
   PushChannel(
@@ -43,7 +43,7 @@ const pushChannels = [
 /// The category of a notification type (same table as the server).
 String channelFor(String type) => switch (type) {
   'reminder' => 'reminders',
-  'appointment_update' => 'appointments',
+  'appointment_update' || 'event_reminder' => 'appointments',
   'weather_alert' => 'forecast',
   'achievement' => 'achievements',
   _ => 'general',

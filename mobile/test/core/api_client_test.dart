@@ -74,27 +74,30 @@ void main() {
       expect(backend.count('POST /me/scans'), 1);
     });
 
-    test('no internet / server refused: said at once, not tried again', () async {
-      final backend = FakeBackend()
-        ..answers['GET /me/routine'] = [
-          const FakeAnswer.unreachable(),
-          const FakeAnswer(200, {}),
-        ]
-        ..answers['GET /me/streak'] = [
-          const FakeAnswer.timeout(),
-          const FakeAnswer(200, {}),
-        ];
-      final client = clientWith(backend);
-      expect(
-        (await failure(client.getMap('/me/routine'))).code,
-        ApiException.networkUnavailable,
-      );
-      expect(
-        (await failure(client.getMap('/me/streak'))).code,
-        ApiException.timeout,
-      );
-      expect(backend.seen, hasLength(2));
-    });
+    test(
+      'no internet / server refused: said at once, not tried again',
+      () async {
+        final backend = FakeBackend()
+          ..answers['GET /me/routine'] = [
+            const FakeAnswer.unreachable(),
+            const FakeAnswer(200, {}),
+          ]
+          ..answers['GET /me/streak'] = [
+            const FakeAnswer.timeout(),
+            const FakeAnswer(200, {}),
+          ];
+        final client = clientWith(backend);
+        expect(
+          (await failure(client.getMap('/me/routine'))).code,
+          ApiException.networkUnavailable,
+        );
+        expect(
+          (await failure(client.getMap('/me/streak'))).code,
+          ApiException.timeout,
+        );
+        expect(backend.seen, hasLength(2));
+      },
+    );
   });
 
   group('the app introduces itself', () {

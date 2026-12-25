@@ -15,6 +15,7 @@ import '../../support/appointments_answers.dart';
 import '../../support/calendar_answers.dart';
 import '../../support/fake_backend.dart';
 import '../../support/fake_device.dart';
+import '../../support/places_answers.dart';
 import '../../support/today_answers.dart';
 import '../routine/routine_screens_test.dart' show openToday, tap, lastBody;
 
@@ -405,6 +406,8 @@ void main() {
         'title': 'Patch test',
         'starts_at': withOffset(DateTime(2026, 12, 9, 9)),
         'notes': 'Inside of the arm',
+        'place_id': null,
+        'remind': true,
       });
       expect(find.byType(EventScreen), findsNothing);
       expect(find.text('Event added'), findsOneWidget);
@@ -507,6 +510,159 @@ void main() {
       expect(find.byType(EventScreen), findsOneWidget);
     });
   });
+
+  group(
+    '32 a place and a reminder 2 hours before (real phone, 2026-12-25)',
+    () {
+      void answerSearch(FakeBackend backend) => backend.on(
+        'GET /places/search',
+        FakeAnswer(200, {
+          'attribution': osm,
+          'places': [
+            {...markerJson(id: 51), 'distance_km': null},
+            {
+              ...markerJson(
+                id: 40,
+                name: 'Rosary Sisters Hospital',
+                category: 'hospital',
+              ),
+              'distance_km': null,
+            },
+          ],
+        }),
+      );
+
+      testWidgets('a pharmacy can be chosen; the reminder is on by default', (
+        tester,
+      ) async {
+        final (backend, _) = await openCalendar(tester);
+        await tester.tap(day(9));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await tester.enterText(key('field-title'), 'Buy the sunscreen');
+
+        expect(find.text('No place'), findsOneWidget);
+        expect(
+          tester.widget<SwitchListTile>(key('event-remind')).value,
+          isTrue,
+          reason: 'on for a new event',
+        );
+        expect(key('event-remind-line'), findsNothing, reason: '5 days away');
+
+        answerSearch(backend);
+        await press(tester, 'choose-event-place');
+        await tester.enterText(key('event-place-search'), 'pharm');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        expect(
+          backend.seen.last.query,
+          containsPair('type', 'all'),
+          reason: 'pharmacies, clinics and hospitals',
+        );
+        await tester.tap(key('event-place-51'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pharmacie Mazen'), findsOneWidget);
+        expect(find.text('Pharmacy'), findsOneWidget);
+
+        backend.on(
+          'POST /me/calendar/events',
+          FakeAnswer(
+            201,
+            personalEventJson(
+              id: 12,
+              title: 'Buy the sunscreen',
+              place: eventPlaceJson(),
+            ),
+          ),
+        );
+        await tap(tester, 'Save');
+        expect(lastBody(backend, 'POST /me/calendar/events'), {
+          'title': 'Buy the sunscreen',
+          'starts_at': withOffset(DateTime(2026, 12, 9, 9)),
+          'notes': null,
+          'place_id': 51,
+          'remind': true,
+        });
+      });
+
+      testWidgets('edit: the place removed and the reminder turned off', (
+        tester,
+      ) async {
+        final (backend, _) = await openCalendar(
+          tester,
+          month: calendarMonthJson(
+            events: [personalEventJson(place: eventPlaceJson())],
+          ),
+        );
+        backend.on(
+          'PATCH /me/calendar/events/7',
+          FakeAnswer(200, personalEventJson(remind: false)),
+        );
+        await tester.tap(day(3));
+        await tester.pumpAndSettle();
+        await tap(tester, 'Start the new sunscreen');
+        expect(find.text('Pharmacie Mazen'), findsOneWidget);
+
+        await press(tester, 'remove-event-place');
+        expect(find.text('No place'), findsOneWidget);
+        await press(tester, 'event-remind');
+        await tap(tester, 'Save');
+
+        expect(lastBody(backend, 'PATCH /me/calendar/events/7'), {
+          'place_id': null,
+          'remind': false,
+        });
+      });
+
+      testWidgets('less than 2 hours away: said that no reminder is sent', (
+        tester,
+      ) async {
+        await openCalendar(tester); // 4 December, 10:00
+        await tester.tap(find.byTooltip('New event')); // today, 9:00 AM
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'This is less than 2 hours away, so no reminder will be sent.',
+          ),
+          findsOneWidget,
+        );
+        await press(tester, 'event-remind'); // off: nothing to explain
+        expect(key('event-remind-line'), findsNothing);
+      });
+
+      testWidgets('a place that left the map: said under the place', (
+        tester,
+      ) async {
+        final (backend, _) = await openCalendar(tester);
+        answerSearch(backend);
+        backend.on(
+          'POST /me/calendar/events',
+          FakeAnswer(
+            404,
+            errorBody('place_not_found', 'This place is no longer on the map.'),
+          ),
+        );
+        await tester.tap(find.byTooltip('New event'));
+        await tester.pumpAndSettle();
+        await tester.enterText(key('field-title'), 'Visit');
+        await press(tester, 'choose-event-place');
+        await tester.enterText(key('event-place-search'), 'rosary');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        await tester.tap(key('event-place-40'));
+        await tester.pumpAndSettle();
+        await tap(tester, 'Save');
+
+        expect(key('event-place-error'), findsOneWidget);
+        expect(
+          find.text('This place is no longer on the map.'),
+          findsOneWidget,
+        );
+        expect(find.byType(EventScreen), findsOneWidget);
+      });
+    },
+  );
 
   group('32 the time sheet (AM / PM, Option 3)', () {
     testWidgets('AM / PM, hour, minutes: Done shows and saves 4:30 PM', (
@@ -679,6 +835,11 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'time sheet scrolled');
         await press(tester, 'time-done');
         expect(find.text('11:55 PM'), findsOneWidget);
+
+        await press(tester, 'choose-event-place');
+        expect(tester.takeException(), isNull, reason: 'place search');
+        await tester.tapAt(const Offset(10, 10)); // closes the sheet
+        await tester.pumpAndSettle();
 
         await tap(tester, 'Delete event');
         expect(tester.takeException(), isNull, reason: 'dialog');

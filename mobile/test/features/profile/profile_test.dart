@@ -520,11 +520,9 @@ void main() {
 
       expect(await page().updateLocation(), isTrue);
       expect(s.location.asks, 1);
-      expect(
-        s.location.preciseAsks,
-        [false],
-        reason: 'the weather needs only the area',
-      );
+      expect(s.location.preciseAsks, [
+        false,
+      ], reason: 'the weather needs only the area');
       expect(s.h.lastBody('PUT /me/location'), {
         'latitude': 33.89,
         'longitude': 35.5,

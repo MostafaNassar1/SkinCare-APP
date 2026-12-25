@@ -5,10 +5,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/format/date_text.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/icon_circle.dart';
+import '../../../core/widgets/time_sheet.dart';
+import '../../../core/widgets/tone.dart';
 import '../../auth/screens/auth_widgets.dart';
+import '../../map/data/places_repository.dart';
 import '../controllers/calendar_controllers.dart';
 import '../data/calendar_repository.dart';
-import '../../../core/widgets/time_sheet.dart';
 
 /// What screen 32 opens with: a new event on [day] (today when null), or [event] to edit.
 class EventArgs {
@@ -35,6 +39,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
   late final _title = TextEditingController(text: _before?.title ?? '');
   late final _notes = TextEditingController(text: _before?.notes ?? '');
   late DateTime _at = _before?.at ?? _defaultTime();
+  late EventPlace? _place = _before?.place;
+  late bool _remind = _before?.remind ?? true;
 
   /// The form's own messages, shown after the first try to save.
   Map<String, String> _errors = const {};
@@ -52,17 +58,38 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     super.dispose();
   }
 
-  EventDraft get _draft =>
-      EventDraft(title: _title.text, at: _at, notes: _notes.text);
+  EventDraft get _draft => EventDraft(
+    title: _title.text,
+    at: _at,
+    notes: _notes.text,
+    place: _place,
+    remind: _remind,
+  );
 
   bool get _changed {
     final before = _before;
     if (before == null) {
-      return _title.text.trim().isNotEmpty || _notes.text.trim().isNotEmpty;
+      return _title.text.trim().isNotEmpty ||
+          _notes.text.trim().isNotEmpty ||
+          _place != null;
     }
     return _title.text.trim() != before.title ||
         _at != before.at ||
-        _notes.text.trim() != (before.notes ?? '');
+        _notes.text.trim() != (before.notes ?? '') ||
+        _place?.id != before.place?.id ||
+        _remind != before.remind;
+  }
+
+  Future<void> _pickPlace() async {
+    final found = await showEventPlaceSearch(context);
+    if (found == null || !mounted) return;
+    setState(
+      () => _place = EventPlace(
+        id: found.id,
+        name: found.name,
+        category: found.category,
+      ),
+    );
   }
 
   EventEditorController get _editor => ref.read(eventEditorProvider.notifier);
@@ -292,6 +319,26 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                       ],
                     ),
                   LabeledField(
+                    label: 'Place (optional)',
+                    child: _PlaceField(
+                      place: _place,
+                      error: state.placeError,
+                      onChoose: state.busy ? null : _pickPlace,
+                      onClear: state.busy
+                          ? null
+                          : () => setState(() => _place = null),
+                    ),
+                  ),
+                  _RemindSwitch(
+                    value: _remind,
+                    at: _at,
+                    now: ref.read(clockProvider)(),
+                    onChanged: state.busy
+                        ? null
+                        : (on) => setState(() => _remind = on),
+                  ),
+                  const SizedBox(height: 8),
+                  LabeledField(
                     label: 'Notes (optional)',
                     child: TextField(
                       key: const ValueKey('field-notes'),
@@ -327,4 +374,251 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       ),
     );
   }
+}
+
+// The map's colours for a place (map_widgets is a screen of another feature, so not imported):
+// pharmacies teal, clinics / doctors / hospitals red with a cross; the icon differs too.
+IconData _placeIcon(String category) => category == 'pharmacy'
+    ? Icons.local_pharmacy_rounded
+    : Icons.local_hospital_rounded;
+
+Tone _placeTone(String category) =>
+    category == 'pharmacy' ? Tone.teal : Tone.alert;
+
+/// The optional place of a personal event (any kind of the map: a pharmacy too), with
+/// "Choose" / "Change" and "Remove".
+class _PlaceField extends StatelessWidget {
+  const _PlaceField({
+    required this.place,
+    required this.error,
+    required this.onChoose,
+    required this.onClear,
+  });
+
+  final EventPlace? place;
+  final String? error;
+  final VoidCallback? onChoose;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final place = this.place;
+    final error = this.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          key: const ValueKey('event-place'),
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+          decoration: BoxDecoration(
+            color: Tone.teal.background,
+            borderRadius: BorderRadius.circular(16),
+            border: error == null
+                ? null
+                : Border.all(color: Theme.of(context).colorScheme.error),
+          ),
+          child: Row(
+            children: [
+              IconCircle(
+                place == null
+                    ? Icons.place_outlined
+                    : _placeIcon(place.category),
+                tone: place == null ? Tone.teal : _placeTone(place.category),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      place?.name ?? 'No place',
+                      style: text.bodyLarge!.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      place == null
+                          ? 'A pharmacy, clinic or hospital on the map'
+                          : categoryLabel(place.category),
+                      style: text.bodySmall!.copyWith(color: AppColors.ink),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  TextButton(
+                    key: const ValueKey('choose-event-place'),
+                    onPressed: onChoose,
+                    child: Text(place == null ? 'Choose' : 'Change'),
+                  ),
+                  if (place != null)
+                    TextButton(
+                      key: const ValueKey('remove-event-place'),
+                      onPressed: onClear,
+                      child: const Text('Remove'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+            child: Text(
+              error,
+              key: const ValueKey('event-place-error'),
+              style: text.bodySmall!.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// "Remind me 2 hours before" (the server sends it, as for appointments), with a truthful line
+/// when the event is too close for a reminder.
+class _RemindSwitch extends StatelessWidget {
+  const _RemindSwitch({
+    required this.value,
+    required this.at,
+    required this.now,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final DateTime at;
+  final DateTime now;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tooClose = at.difference(now) <= const Duration(hours: 2);
+    return SwitchListTile(
+      key: const ValueKey('event-remind'),
+      contentPadding: EdgeInsets.zero,
+      value: value,
+      onChanged: onChanged,
+      title: const Text('Remind me 2 hours before'),
+      subtitle: value && tooClose
+          ? const Text(
+              'This is less than 2 hours away, so no reminder will be sent.',
+              key: ValueKey('event-remind-line'),
+            )
+          : null,
+    );
+  }
+}
+
+/// "Choose" / "Change" on screen 32: the map's search, every kind of place.
+Future<FoundPlace?> showEventPlaceSearch(BuildContext context) =>
+    showModalBottomSheet<FoundPlace>(
+      context: context,
+      showDragHandle: true,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (context) => const _EventPlaceSearch(),
+    );
+
+class _EventPlaceSearch extends ConsumerWidget {
+  const _EventPlaceSearch();
+
+  static const _all = {PlaceFilter.clinics, PlaceFilter.pharmacies};
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(eventPlaceSearchProvider);
+    final search = ref.read(eventPlaceSearchProvider.notifier);
+    final text = Theme.of(context).textTheme;
+    final failure = state.failure;
+    return Padding(
+      // above the keyboard
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.75,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text('Where is it?', style: text.titleLarge),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('event-place-search'),
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) => search.typed(value, filters: _all),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search_rounded),
+                      hintText: 'Pharmacy, clinic or hospital',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (state.loading) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                children: [
+                  if (!state.longEnough)
+                    const _Hint('Type at least 2 letters of its name.')
+                  else if (failure != null)
+                    _Hint(
+                      failure.isConnectionProblem && !failure.isServerOffline
+                          ? 'No connection. Check your internet and try again.'
+                          : failure.message,
+                    )
+                  else if (!state.loading && state.results.isEmpty)
+                    _Hint(
+                      'No place found for "${state.query}". '
+                      'Places come from OpenStreetMap.',
+                    ),
+                  for (final place in state.results)
+                    ListTile(
+                      key: ValueKey('event-place-${place.id}'),
+                      leading: IconCircle(
+                        _placeIcon(place.category),
+                        tone: _placeTone(place.category),
+                      ),
+                      title: Text(place.name),
+                      subtitle: Text(categoryLabel(place.category)),
+                      onTap: () => Navigator.of(context).pop(place),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(12),
+    child: Text(
+      message,
+      key: const ValueKey('event-place-hint'),
+      style: Theme.of(context).textTheme.bodyMedium!
+          .copyWith(color: AppColors.muted),
+    ),
+  );
 }
