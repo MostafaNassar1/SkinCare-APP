@@ -1252,5 +1252,6 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   the debug client stays. 4.3: `Desktop\SkinCare-1.0.0.apk` sent to the phone by Telegram, installed WITHOUT a cable
   (debug app uninstalled first: other key), Google sign-in works; the student found the release version fast. Server:
   `/auth/google` 4.8 s (was 6.6 s), /places ~10 ms, 0 server errors. **No timed speed tests** (the student's decision,
-  2026-12-25: checked by use). Still open: Google consent screen in Testing (examiners must be added as test users or
-  the app published, before the defence).
+  2026-12-25: checked by use). Still open: Google consent screen in Testing (only listed test users can use the
+  Google button; email sign-up is open to anyone). **The student chose B = publish it "In production", LATER** (before
+  the defence; basic scopes, no review expected).
