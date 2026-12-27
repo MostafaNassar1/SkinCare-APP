@@ -1278,3 +1278,16 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   - Vercel Hobby is free for personal, non-commercial use; whether sign-up asks for a card is not confirmed: if it does,
     stop (the backend can serve the site itself).
   - Possible extra after the scope: a "try the rules" page (the routine for an invented user).
+  - Step 1 (branch `mostafa/feature/phase7-step1-setup`). 1.1 design: `Final Year Project\Documentation\Phase 7 Step 1 -
+    Admin Website Design.pptx` (23 slides, 19 numbered pages) APPROVED 2026-12-27; it is the reference for every admin
+    page. Rules: red = safety only (disabled / locked / not saved = amber); ingredients say "Not flagged", never
+    "allowed in pregnancy"; groups under 5 users = "fewer than 5"; moderators cannot read the audit log; the audit log
+    names users by number only. A demo database with invented users may be prepared in Step 9.
+    1.2 project (2026-12-27): `admin/` (see its README): `src/api/client.ts` (`apiGet`; ApiError = the backend's error;
+    ServerOfflineError = no answer or an answer that is not ours, e.g. an ngrok page), `src/theme/`, `components/ServerOff`
+    (design page 3), a temporary connection page until the login of Step 2, `vercel.json` (content security policy;
+    `connect-src` = the ngrok address). `react-router` 7 + `jsdom` 29: the next versions need Node 22.22 (laptop 22.19).
+    Backend CORS allows `ngrok-skip-browser-warning`. Checked in Chrome with the real security headers and a local
+    backend on and off. 17 admin + 1,318 backend tests. Checks: `npm run lint`, `npm test`, `npm run build`.
+    The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
+    (3 parts = about 1 min).
