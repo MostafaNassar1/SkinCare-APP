@@ -38,6 +38,22 @@ def test_configured_origin_is_allowed():
     assert "authorization" in response.headers["access-control-allow-headers"].lower()
 
 
+def test_the_admin_site_may_skip_ngroks_warning_page():
+    # production is reached through ngrok, which answers a browser's GET with a warning page
+    # unless this header is sent; the browser sends it only if the preflight allows it
+    response = cors_client([ADMIN_ORIGIN]).options(
+        "/health",
+        headers={
+            "Origin": ADMIN_ORIGIN,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization,ngrok-skip-browser-warning",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "ngrok-skip-browser-warning" in response.headers["access-control-allow-headers"].lower()
+
+
 def test_other_origins_are_still_refused():
     response = preflight(cors_client([ADMIN_ORIGIN]), "http://evil.example.com")
 

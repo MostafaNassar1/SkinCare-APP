@@ -68,7 +68,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=False,  # tokens travel in the Authorization header, not in cookies
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type"],
+        # ngrok-skip-browser-warning: without it ngrok answers the admin website's GET requests
+        # with its own warning page (Phase 7)
+        allow_headers=["Authorization", "Content-Type", "ngrok-skip-browser-warning"],
         expose_headers=[REQUEST_ID_HEADER],
     )
 
