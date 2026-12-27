@@ -5,7 +5,11 @@ from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.admin_access import check_dashboard_access, check_super_admin
+from app.core.admin_access import (
+    check_dashboard_access,
+    check_own_password,
+    check_super_admin,
+)
 from app.core.exceptions import account_disabled
 from app.core.security import InvalidTokenError, SubjectType, decode_access_token
 from app.db.session import SessionLocal
@@ -65,11 +69,11 @@ def get_current_user(
     return user
 
 
-def get_current_admin(
+def get_signed_in_admin(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Admin:
-    """The logged-in super admin or moderator. Add to a route to make it require an admin token.
+    """An admin with a valid session, even with a temporary password: only for /admin/auth.
 
     The role comes from the database on every request, not from the token: disabling or demoting
     an admin works at once.
@@ -78,6 +82,13 @@ def get_current_admin(
     if admin is None:
         raise _unauthorized("Invalid or expired token")
     check_dashboard_access(admin)
+    return admin
+
+
+def get_current_admin(admin: Annotated[Admin, Depends(get_signed_in_admin)]) -> Admin:
+    """The logged-in super admin or moderator, with their own password. Add to a route to make it
+    require an admin token."""
+    check_own_password(admin)
     return admin
 
 
@@ -99,5 +110,6 @@ def reference_cache(response: Response) -> None:
 
 # Short forms for route signatures, e.g. `def get_profile(user: CurrentUser): ...`
 CurrentUser = Annotated[User, Depends(get_current_user)]
+SignedInAdmin = Annotated[Admin, Depends(get_signed_in_admin)]
 CurrentAdmin = Annotated[Admin, Depends(get_current_admin)]
 CurrentSuperAdmin = Annotated[Admin, Depends(get_current_super_admin)]

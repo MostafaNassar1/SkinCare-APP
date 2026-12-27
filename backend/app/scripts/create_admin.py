@@ -11,9 +11,8 @@ history or in any file.
 import argparse
 import getpass
 import sys
-from typing import Annotated
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,16 +21,15 @@ from app.db.session import SessionLocal
 from app.models import Admin
 from app.models.choices import DASHBOARD_ROLES
 from app.repositories import admin_repository
-from app.schemas.auth import FullName, NewEmail, NewPassword
-
-# stricter than the 8 required for app users: an admin account can change the rules for everyone
-ADMIN_PASSWORD_MIN_LENGTH = 12
+from app.schemas.admin import ADMIN_PASSWORD_MIN_LENGTH, NewAdminPassword
+from app.schemas.auth import FullName, NewEmail
+from app.services import audit_service
 
 
 class NewAdmin(BaseModel):
     full_name: FullName
     email: NewEmail
-    password: Annotated[NewPassword, Field(min_length=ADMIN_PASSWORD_MIN_LENGTH)]
+    password: NewAdminPassword
     role: str = "super_admin"
 
     @field_validator("role")
@@ -57,6 +55,11 @@ def create_admin(db: Session, data: NewAdmin) -> Admin:
             password_hash=hash_password(data.password),
             role=data.role,
         )
+        audit_service.record(
+            db, None, "admin.created",
+            area="admins", target_id=admin.id, label=admin.full_name,
+            after={"full_name": admin.full_name, "email": admin.email, "role": admin.role},
+        )  # fmt: skip
         db.commit()
     except IntegrityError:
         db.rollback()

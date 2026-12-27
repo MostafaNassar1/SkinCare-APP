@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.controllers import admin_auth_controller
 from app.core.exceptions import AppError
 from app.db.session import SessionLocal
-from app.models import Admin, AdminLoginAttempt, RefreshToken
+from app.models import Admin, AdminLoginAttempt, AuditLog, RefreshToken
 from app.schemas.auth import LoginRequest
 from app.scripts import unlock_admin as script
 from app.scripts.create_admin import NewAdmin, create_admin
@@ -193,6 +193,7 @@ def saved_admin(test_database) -> Generator[None, None, None]:
     with SessionLocal() as db:
         db.execute(delete(AdminLoginAttempt))
         db.execute(delete(RefreshToken).where(RefreshToken.admin_id == admin_id))
+        db.execute(delete(AuditLog).where(AuditLog.target_id == admin_id))
         db.execute(delete(Admin).where(Admin.id == admin_id))
         db.commit()
 

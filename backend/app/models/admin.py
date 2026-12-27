@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func, true
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAt, IntPK, UpdatedAt, check_in
@@ -23,6 +23,8 @@ class Admin(Base):
     clinic_id: Mapped[int | None] = mapped_column(ForeignKey("clinics.id", ondelete="RESTRICT"))
     # soft delete keeps audit history intact
     is_active: Mapped[bool] = mapped_column(server_default=true())
+    # the password was set by a super admin: they must choose their own (migration 0026)
+    must_change_password: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 

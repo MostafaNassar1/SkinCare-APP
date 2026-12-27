@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.controllers import admin_auth_controller
-from app.core.dependencies import CurrentAdmin, get_db
-from app.schemas.admin import AdminAuthResponse, AdminOut
+from app.core.dependencies import SignedInAdmin, get_db
+from app.schemas.admin import AdminAuthResponse, AdminOut, OwnPasswordChange
 from app.schemas.auth import LoginRequest, RefreshTokenRequest, TokenResponse
 
 router = APIRouter(prefix="/admin/auth", tags=["Admin auth"])
@@ -30,5 +30,13 @@ def logout(data: RefreshTokenRequest, db: DB):
 
 
 @router.get("/me", response_model=AdminOut)
-def me(admin: CurrentAdmin):
+def me(admin: SignedInAdmin):
     return admin
+
+
+@router.post("/change-password", response_model=TokenResponse)
+def change_password(data: OwnPasswordChange, admin: SignedInAdmin, db: DB):
+    """Ends every other session and returns new tokens for this one. 403
+    `reauthentication_failed` (wrong current password, counted by the login lock), 422
+    `same_password`."""
+    return admin_auth_controller.change_password(db, admin, data)

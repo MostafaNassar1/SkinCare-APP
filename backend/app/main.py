@@ -12,6 +12,7 @@ from app.middleware.logging_middleware import REQUEST_ID_HEADER, RequestLoggingM
 from app.routes import (
     achievement_routes,
     admin_auth_routes,
+    admin_routes,
     appointment_routes,
     auth_routes,
     calendar_routes,
@@ -77,6 +78,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_routes.router)
     app.include_router(auth_routes.router)
     app.include_router(admin_auth_routes.router)
+    app.include_router(admin_routes.accounts_router)
+    app.include_router(admin_routes.audit_router)
     app.include_router(profile_routes.router)
     app.include_router(skin_quiz_routes.router)
     app.include_router(ingredient_routes.router)

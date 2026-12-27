@@ -165,6 +165,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0024` = calendar_events.clinic_id (optional place, SET NULL) + remind_before + notification type `event_reminder`
   (downgrade deletes those notifications).
   `0025` = admin_login_attempts (login lock).
+  `0026` = admins.must_change_password.
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1308,5 +1309,17 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     guesses at once = 5 checked); reset by a right password or 15 min without a try; tries while locked do not extend it.
     `python -m app.scripts.unlock_admin --email ...` lifts it (production: deploy/README.md). Accepted weakness: whoever
     knows an admin's email can lock that admin out (open sessions go on). 10 deliberate breaks caught.
+    2.2 done 2026-12-27 (backend): `routes/admin_routes.py` (super admins only, `no-store`): `GET/POST /admin/admins`,
+    `PATCH /admin/admins/{id}` (name, role, is_active; never the email), `PUT /admin/admins/{id}/password`; 409
+    `own_account` (nobody changes their own role or status, so one active super admin always remains; both rows are locked
+    and re-read, so two cannot disable each other at once), 409 `email_taken`, 404 `admin_not_found`; admins are never
+    deleted. A password set by someone else is TEMPORARY (`must_change_password`): only `SignedInAdmin` routes work
+    (/admin/auth/me, change-password), everything else 403 `password_change_required`. `POST /admin/auth/change-password`
+    ends the other sessions and returns new tokens (403 `reauthentication_failed`, counted by the login lock; 422
+    `same_password`). Audit log: `audit_service.record(db, admin, "admin.updated", area=, target_id=, label=, before=,
+    after=)` BEFORE the commit of the change (saved together or not at all; refuses any "password" key; users by number
+    only); `GET /admin/audit-log?q=&admin_id=&area=&days=&before_id=&limit=`; no way to edit it from the website, but
+    someone with the database could (limitation); logins and IP addresses are not recorded. Every later admin change
+    must call `record`. Tests in `tests/admin/`; 13 deliberate breaks caught.
     The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
     (3 parts = about 1 min).
