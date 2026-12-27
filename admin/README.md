@@ -19,6 +19,9 @@ The backend refuses browsers by default. For `npm run dev`, add this line to `ba
 CORS_ORIGINS=["http://localhost:5173"]
 ```
 
+The website is https://skincare-admin-nine.vercel.app (Vercel project root: `admin/`). The production backend must list
+exactly that address in its own `CORS_ORIGINS`; the other addresses Vercel makes for each build are refused on purpose.
+
 - `VITE_API_BASE_URL` changes the backend address (default: the laptop in development, the ngrok address in a build).
   Everything named `VITE_...` ends up in the public JavaScript: never put a secret there.
 - Every request sends `ngrok-skip-browser-warning`, or ngrok answers with its own warning page.
