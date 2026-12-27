@@ -1321,5 +1321,16 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     only); `GET /admin/audit-log?q=&admin_id=&area=&days=&before_id=&limit=`; no way to edit it from the website, but
     someone with the database could (limitation); logins and IP addresses are not recorded. Every later admin change
     must call `record`. Tests in `tests/admin/`; 13 deliberate breaks caught.
+    2.3 done 2026-12-27 (website): `src/auth/session.ts` (Session class outside React: access token in memory, refresh token
+    in sessionStorage, ONE shared refresh, one retry on `unauthorized`, signs out only on `invalid_refresh_token` /
+    `account_disabled` / `role_not_allowed`, a late refresh after a logout is thrown away and revoked), `RequireAdmin`,
+    `Shell` (menu per role; a page enters the menu in the step that builds it), pages 1-3, "Choose your password" (not in the
+    deck, approved 2026-12-27), 18, 19 and a temporary Start page (dashboard = Step 8). Audit texts for the website =
+    `src/pages/auditText.ts` (each step adds its actions, areas and fields). Mantine's error colour is amber here (red =
+    safety only); use `PasswordField`, never Mantine's PasswordInput (it does not mark the field invalid for screen
+    readers). Duplicating a tab copies the refresh token: both tabs are logged out at the second use (safe, limitation).
+    Tests: `src/test/backend.tsx` (FakeBackend with single-use refresh tokens); 59 tests, 12 deliberate breaks caught.
+    Vitest fails with "failed to find the current suite" when the folder is opened as `c:\...` instead of `C:\...`.
+    Checked in Chrome with vercel.json's headers and a real local backend on a throwaway database.
     The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
     (3 parts = about 1 min).

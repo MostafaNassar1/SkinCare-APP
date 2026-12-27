@@ -16,3 +16,12 @@ body { background: #f6f8f7; }
     linear-gradient(rgb(246 241 233 / 72%), rgb(246 241 233 / 72%)),
     url('/leaf_shadow_white.webp') center / cover;
 }
+
+.link { color: #2f6f6a; font-weight: 600; font-size: 14px; }
+.link:hover { text-decoration: underline; }
+.tag { display: inline-block; border-radius: 7px; padding: 2px 9px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.nav { border-radius: 8px; font-weight: 500; }
+.nav[data-active] { background: #e1efec; color: #1f4f4b; font-weight: 700; }
+.table { background: #fff; border: 1px solid #dde5e3; border-radius: 14px; overflow: hidden; }
+.table th { font-size: 13px; color: #5e6e6b; font-weight: 600; background: #f6f8f7; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

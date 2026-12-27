@@ -13,6 +13,8 @@ npm test
 npm run build
 ```
 
+Tests say "failed to find the current suite"? The folder was opened as `c:\...`: open it as `C:\...` (Vitest on Windows).
+
 The backend refuses browsers by default. For `npm run dev`, add this line to `backend/.env` and restart the backend:
 
 ```
@@ -24,6 +26,11 @@ exactly that address in its own `CORS_ORIGINS`; the other addresses Vercel makes
 
 - `VITE_API_BASE_URL` changes the backend address (default: the laptop in development, the ngrok address in a build).
   Everything named `VITE_...` ends up in the public JavaScript: never put a secret there.
+- Session (`src/auth/session.ts`): access token in memory, refresh token in `sessionStorage` (this tab only). Pages ask
+  through `session.request(...)`; it renews the token once for all requests and logs out only when the server ends the session.
+  Duplicating a tab copies the token, and using it twice ends the session in both tabs (safe, but log in again).
+- A new page: add it to `src/routes.tsx` and to the menu in `src/components/Shell.tsx`; its audit texts go in
+  `src/pages/auditText.ts`.
 - Every request sends `ngrok-skip-browser-warning`, or ngrok answers with its own warning page.
 - `vercel.json` holds the security headers. Its `connect-src` must name the backend's address.
 - `react-router` 7 and `jsdom` 29 on purpose: the next versions need Node 22.22, the laptop has 22.19.
