@@ -1289,5 +1289,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `connect-src` = the ngrok address). `react-router` 7 + `jsdom` 29: the next versions need Node 22.22 (laptop 22.19).
     Backend CORS allows `ngrok-skip-browser-warning`. Checked in Chrome with the real security headers and a local
     backend on and off. 17 admin + 1,318 backend tests. Checks: `npm run lint`, `npm test`, `npm run build`.
+    1.3 real connection (2026-12-27): the site is https://skincare-admin-nine.vercel.app (Vercel Hobby, project root
+    `admin/`; Vercel builds its PRODUCTION BRANCH setting: the step branch for this test, `main` after the merge).
+    `CORS_ORIGINS` in backend-production.env = exactly that address. Checked through the real tunnel: ngrok passes the
+    OPTIONS preflight on to our server (200, our header allowed), another website gets 400 "Disallowed CORS origin", a
+    GET without `ngrok-skip-browser-warning` gets ngrok's page (ERR_NGROK_6024); the site says "The server is on" / "The
+    server is off" correctly (seen by the student). CORS is only a browser rule: the login protects the data (Step 2).
     The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
     (3 parts = about 1 min).
