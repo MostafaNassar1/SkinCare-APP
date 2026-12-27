@@ -1253,5 +1253,28 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   (debug app uninstalled first: other key), Google sign-in works; the student found the release version fast. Server:
   `/auth/google` 4.8 s (was 6.6 s), /places ~10 ms, 0 server errors. **No timed speed tests** (the student's decision,
   2026-12-25: checked by use). Still open: Google consent screen in Testing (only listed test users can use the
-  Google button; email sign-up is open to anyone). **The student chose B = publish it "In production", LATER** (before
-  the defence; basic scopes, no review expected).
+  Google button; email sign-up is open to anyone). **The student chose B = publish it "In production", LATER: after Phase 7
+  and any extra features** (before the defence; basic scopes, no review expected).
+  PR #45 squash-merged 2026-12-25, tag `phase6-step4`.
+- **Phase 7 planned and approved 2026-12-27 (React admin website, code in `admin/`).** Steps, each on its own branch
+  `mostafa/feature/phase7-step<N>-...`: 1 design deck (approved by the student BEFORE any React code) + project setup +
+  Vercel ↔ ngrok connection tested for real · 2 login, roles checked on the server, audit log, admin accounts · 3
+  ingredients + conflicts, with the safety refresh of ALL affected users' routines · 4 products + review list
+  (`product_suggestions`) · 5 rules · 6 weather tips + badges · 7 users + privacy notice update · 8 dashboard + reports ·
+  9 integration + Phase 7 summary. If time gets short: Steps 1-5 are the core; saved report filters go first.
+  - Tools: React + TypeScript + Vite, React Router, TanStack Query, Mantine (teal). Vercel hosts only the pages; the data
+    comes from the laptop, so the site must say "The server is off" when it is.
+  - ngrok shows its warning page to browser GET requests, `fetch` included: the site sends the header
+    `ngrok-skip-browser-warning`, which CORS `allow_headers` must list; `CORS_ORIGINS` = the exact Vercel address. How
+    ngrok treats the OPTIONS preflight is not documented: test it in Step 1.
+  - Login: access token in memory, refresh token in `sessionStorage` (cookies between the two sites are often blocked) +
+    a strict content security policy.
+  - **Admin login locks for 15 minutes after 5 wrong passwords (admins only; app users keep no limit, as decided).**
+  - Roles: super_admin = everything; moderator = content, but no admin accounts and no disabling users; clinic_manager =
+    no access (today `CurrentAdmin` checks no role).
+  - **An admin sees account data only (name, email, sign-up date, active or disabled, number of scans), never photos, scan
+    results, pregnancy, allergies or notes.** Reports = totals only, very small groups hidden. The privacy notice must
+    say what an admin can see before the Users page goes live.
+  - Vercel Hobby is free for personal, non-commercial use; whether sign-up asks for a card is not confirmed: if it does,
+    stop (the backend can serve the site itself).
+  - Possible extra after the scope: a "try the rules" page (the routine for an invented user).
