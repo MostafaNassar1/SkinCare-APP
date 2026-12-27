@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import CurrentAdmin, CurrentUser, get_db
+from app.core.dependencies import CurrentAdmin, CurrentSuperAdmin, CurrentUser, get_db
 from app.core.security import create_access_token
 from app.main import create_app
-from app.models import Admin, User
+from app.models import Admin, Clinic, User
 
 # A separate copy of the app with one extra route per dependency, so no test-only routes are
 # added to the real app
@@ -24,6 +24,11 @@ def user_only(user: CurrentUser):
 
 @protected_app.get("/admin-only")
 def admin_only(admin: CurrentAdmin):
+    return {"id": admin.id}
+
+
+@protected_app.get("/super-admin-only")
+def super_admin_only(admin: CurrentSuperAdmin):
     return {"id": admin.id}
 
 
@@ -143,3 +148,59 @@ def test_disabled_admin_is_forbidden(api: TestClient, db: Session, admin: Admin)
     response = api.get("/admin-only", headers=bearer(create_access_token(admin.id, "admin")))
 
     assert response.status_code == 403
+
+
+# ---------- Admin roles ----------
+
+
+def open_as(api: TestClient, path: str, admin: Admin):
+    return api.get(path, headers=bearer(create_access_token(admin.id, "admin")))
+
+
+def test_moderator_opens_admin_pages_but_not_super_admin_ones(api: TestClient, admin: Admin):
+    assert admin.role == "moderator"
+    assert open_as(api, "/admin-only", admin).status_code == 200
+
+    response = open_as(api, "/super-admin-only", admin)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "super_admin_required"
+
+
+def test_a_demotion_works_at_once_with_the_same_token(api: TestClient, db: Session, admin: Admin):
+    admin.role = "super_admin"
+    db.flush()
+    headers = bearer(create_access_token(admin.id, "admin"))
+    assert api.get("/super-admin-only", headers=headers).status_code == 200
+
+    admin.role = "moderator"
+    db.flush()
+
+    assert api.get("/super-admin-only", headers=headers).status_code == 403
+
+
+@pytest.mark.parametrize("path", ["/admin-only", "/super-admin-only"])
+def test_clinic_manager_opens_nothing(api: TestClient, db: Session, admin: Admin, path: str):
+    clinic = Clinic(name="Clinic", latitude=33.89, longitude=35.5, source="admin_added")
+    db.add(clinic)
+    db.flush()
+    admin.role, admin.clinic_id = "clinic_manager", clinic.id
+    db.flush()
+
+    response = open_as(api, path, admin)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "role_not_allowed"
+
+
+def test_disabled_super_admin_is_forbidden(api: TestClient, db: Session, admin: Admin):
+    admin.role, admin.is_active = "super_admin", False
+    db.flush()
+
+    assert open_as(api, "/super-admin-only", admin).json()["error"]["code"] == "account_disabled"
+
+
+@pytest.mark.parametrize("path", ["/admin-only", "/super-admin-only"])
+def test_app_user_opens_no_admin_page(api: TestClient, user: User, path: str):
+    headers = bearer(create_access_token(user.id, "user"))
+    assert api.get(path, headers=headers).status_code == 401

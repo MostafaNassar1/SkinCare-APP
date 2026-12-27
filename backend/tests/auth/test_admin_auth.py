@@ -53,7 +53,8 @@ def test_admin_session_lasts_12_hours(client: TestClient, db: Session, admin: Ad
     assert abs(stored.expires_at - expected) < timedelta(seconds=5)
 
 
-def test_clinic_manager_sees_their_clinic(client: TestClient, db: Session):
+@pytest.fixture
+def clinic(db: Session) -> Clinic:
     clinic = Clinic(
         name="Skin Clinic",
         latitude=Decimal("33.89"),
@@ -62,21 +63,34 @@ def test_clinic_manager_sees_their_clinic(client: TestClient, db: Session):
     )
     db.add(clinic)
     db.flush()
-    create_admin(
-        db,
-        NewAdmin(
-            full_name="Manager",
-            email="manager@example.com",
-            password=ADMIN_PASSWORD,
-            role="clinic_manager",
-            clinic_id=clinic.id,
-        ),
-    )
+    return clinic
 
-    body = admin_login(client, email="manager@example.com").json()
 
-    assert body["admin"]["role"] == "clinic_manager"
-    assert body["admin"]["clinic_id"] == clinic.id
+def test_a_clinic_manager_cannot_log_in(client: TestClient, db: Session, admin, clinic: Clinic):
+    admin.role, admin.clinic_id = "clinic_manager", clinic.id
+    db.flush()
+
+    response = admin_login(client)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "role_not_allowed"
+    assert db.query(RefreshToken).count() == 0
+    # only someone who knows the password learns that the account exists
+    wrong = admin_login(client, password="wrong-password-12")
+    assert wrong.json()["error"]["code"] == "invalid_credentials"
+
+
+def test_an_admin_made_clinic_manager_cannot_renew_the_session(
+    client: TestClient, db: Session, admin: Admin, clinic: Clinic
+):
+    token = admin_login(client).json()["refresh_token"]
+    admin.role, admin.clinic_id = "clinic_manager", clinic.id
+    db.flush()
+
+    response = client.post("/admin/auth/refresh", json={"refresh_token": token})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "role_not_allowed"
 
 
 def test_wrong_password_and_unknown_email_get_the_same_answer(client: TestClient, admin: Admin):

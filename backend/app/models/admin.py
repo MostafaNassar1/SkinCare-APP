@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,3 +28,17 @@ class Admin(Base):
 
 
 Index("uq_admins_email_lower", func.lower(Admin.email), unique=True)
+
+
+class AdminLoginAttempt(Base):
+    """Wrong passwords on the admin login since the last right one, per typed email (hashed).
+
+    Emails without an account are counted too, so there is no link to admins (migration 0025).
+    """
+
+    __tablename__ = "admin_login_attempts"
+    __table_args__ = (CheckConstraint("failures >= 1", name="failures_check"),)
+
+    email_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failures: Mapped[int]
+    last_attempt_at: Mapped[datetime]

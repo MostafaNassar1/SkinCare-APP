@@ -1,7 +1,7 @@
-# Importing every model here registers all 36 tables on Base.metadata,
+# Importing every model here registers all 37 tables on Base.metadata,
 # which Alembic needs to compare the models with the database.
 from app.models.achievement import Achievement, UserAchievement
-from app.models.admin import Admin
+from app.models.admin import Admin, AdminLoginAttempt
 from app.models.appointment import Appointment, CalendarEvent
 from app.models.audit import AuditLog, ReportTemplate
 from app.models.auth_token import EmailToken, RefreshToken
@@ -32,6 +32,7 @@ from app.models.weather import WeatherSkinTip
 __all__ = [
     "Achievement",
     "Admin",
+    "AdminLoginAttempt",
     "Appointment",
     "AuditLog",
     "CalendarEvent",

@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.admin_access import check_dashboard_access, check_super_admin
 from app.core.exceptions import account_disabled
 from app.core.security import InvalidTokenError, SubjectType, decode_access_token
 from app.db.session import SessionLocal
@@ -68,12 +69,21 @@ def get_current_admin(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Admin:
-    """The logged-in admin dashboard user. Add to a route to make it require an admin token."""
+    """The logged-in super admin or moderator. Add to a route to make it require an admin token.
+
+    The role comes from the database on every request, not from the token: disabling or demoting
+    an admin works at once.
+    """
     admin = admin_repository.get_by_id(db, _subject_id_from_token(credentials, "admin"))
     if admin is None:
         raise _unauthorized("Invalid or expired token")
-    if not admin.is_active:
-        raise account_disabled()
+    check_dashboard_access(admin)
+    return admin
+
+
+def get_current_super_admin(admin: Annotated[Admin, Depends(get_current_admin)]) -> Admin:
+    """For what moderators may not do (admin accounts, disabling users, audit log)."""
+    check_super_admin(admin)
     return admin
 
 
@@ -90,3 +100,4 @@ def reference_cache(response: Response) -> None:
 # Short forms for route signatures, e.g. `def get_profile(user: CurrentUser): ...`
 CurrentUser = Annotated[User, Depends(get_current_user)]
 CurrentAdmin = Annotated[Admin, Depends(get_current_admin)]
+CurrentSuperAdmin = Annotated[Admin, Depends(get_current_super_admin)]

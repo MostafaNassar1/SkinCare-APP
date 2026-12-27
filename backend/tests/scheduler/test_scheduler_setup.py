@@ -25,6 +25,7 @@ def test_the_scheduled_jobs():
         "send_due_reminders": "interval[0:05:00]",
         "delete_scan_photos": "interval[0:05:00]",
         "cleanup_unverified": "cron[hour='3', minute='0']",
+        "cleanup_login_attempts": "cron[hour='3', minute='0']",
         "refresh_places": "cron[day_of_week='sun', hour='4', minute='0']",
     }
     assert str(scheduler.timezone) == "Asia/Beirut"

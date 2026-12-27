@@ -81,7 +81,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
 - Check email settings: `python -m app.scripts.send_test_email --to <address>`. The user's `.env`
   uses `EMAIL_BACKEND=smtp` (real Gmail): never sign up made-up addresses against the dev server.
 - Create admins (the user runs it; password typed hidden):
-  `python -m app.scripts.create_admin --name "..." --email ... [--role ... --clinic-id N]`.
+  `python -m app.scripts.create_admin --name "..." --email ... [--role moderator]` (default super_admin; clinic managers cannot use the website).
 - Profile endpoints (Step 7): `GET/PATCH /me/profile` (PATCH changes only sent fields; null
   clears optional ones; extra fields rejected; IANA time zone; age 13+; `has_password`),
   `GET /skin-quiz` + `POST /me/skin-quiz`, `GET /ingredients` (public) + `GET/PUT /me/allergies`
@@ -164,6 +164,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0023` = appointments.clinic_id nullable (the place is optional; downgrade DELETES appointments without one).
   `0024` = calendar_events.clinic_id (optional place, SET NULL) + remind_before + notification type `event_reminder`
   (downgrade deletes those notifications).
+  `0025` = admin_login_attempts (login lock).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1295,5 +1296,17 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     OPTIONS preflight on to our server (200, our header allowed), another website gets 400 "Disallowed CORS origin", a
     GET without `ngrok-skip-browser-warning` gets ngrok's page (ERR_NGROK_6024); the site says "The server is on" / "The
     server is off" correctly (seen by the student). CORS is only a browser rule: the login protects the data (Step 2).
+    PR #46 squash-merged 2026-12-27, tag `phase7-step1`; Vercel's production branch is `main` again (the student).
+  - Step 2 (login, roles, audit log, admin accounts; branch `mostafa/feature/phase7-step2-login`). Parts: 2.1 roles + login
+    lock · 2.2 audit log + admin accounts (backend) · 2.3 website pages · 2.4 real test. 2.1 done 2026-12-27:
+    `core/admin_access.py` (`check_dashboard_access` at login, refresh and every request: 403 `account_disabled` /
+    `role_not_allowed` for clinic managers); `CurrentAdmin` = super_admin or moderator, `CurrentSuperAdmin` = 403
+    `super_admin_required` (role read from the DB each request, so a demotion works at once). Lock:
+    `services/login_lock_service.py`, table admin_login_attempts (key = SHA-256 of the lower-case email, unknown emails
+    too): the 5th wrong password answers 429 `login_locked` (details.retry_after); refused for 15 min even with the right
+    password, which is not checked; an attempt is counted in ONE SQL statement and committed BEFORE the password check (20
+    guesses at once = 5 checked); reset by a right password or 15 min without a try; tries while locked do not extend it.
+    `python -m app.scripts.unlock_admin --email ...` lifts it (production: deploy/README.md). Accepted weakness: whoever
+    knows an admin's email can lock that admin out (open sessions go on). 10 deliberate breaks caught.
     The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
     (3 parts = about 1 min).
