@@ -1355,3 +1355,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     installed app shows it in the inbox and opens the inbox on a tap. 1,429 backend tests, 19 deliberate breaks caught.
     Break scripts run on COPIES of backend/ + database/ in parallel, accept only `FAILED` (never `ERROR`: a copy that cannot
     start looks like a catch) and first check that an unbroken copy passes.
+    3.2 done 2026-12-28 (no migration; dev DB at 0027): `GET/POST /admin/conflicts` {ingredient_ids: two, reason}, `PATCH`
+    (reason only) / `DELETE /admin/conflicts/{id}`; answers `first` + `second` by name; 409 `conflict_exists` in any order, 404
+    `conflict_not_found`. The reason is one sentence users read (a missing full stop is added). Saved routines are not touched:
+    a change applies at the next save. 1,438 backend tests, 11 deliberate breaks caught.

@@ -3,11 +3,14 @@ moderators; a rule that is stricter is named on its endpoint."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 
-from app.controllers import admin_ingredients_controller
+from app.controllers import admin_conflicts_controller, admin_ingredients_controller
 from app.core.dependencies import CurrentAdmin
 from app.routes.admin_routes import DB, private_answer
 from app.schemas.admin_content import (
     AdminIngredientOut,
+    ConflictCreate,
+    ConflictOut,
+    ConflictUpdate,
     IngredientCreate,
     IngredientSaved,
     IngredientUpdate,
@@ -17,6 +20,9 @@ ingredients_router = APIRouter(
     prefix="/admin/ingredients",
     tags=["Admin ingredients"],
     dependencies=[Depends(private_answer)],
+)
+conflicts_router = APIRouter(
+    prefix="/admin/conflicts", tags=["Admin conflicts"], dependencies=[Depends(private_answer)]
 )
 
 
@@ -53,3 +59,28 @@ def change_ingredient(
 def delete_ingredient(ingredient_id: int, admin: CurrentAdmin, db: DB) -> None:
     """Only one that nothing uses: 409 `ingredient_in_use` (details.used_by)."""
     admin_ingredients_controller.delete(db, admin, ingredient_id)
+
+
+@conflicts_router.get("", response_model=list[ConflictOut])
+def list_conflicts(admin: CurrentAdmin, db: DB):
+    """Every pair, by name."""
+    return admin_conflicts_controller.list_all(db)
+
+
+@conflicts_router.post("", response_model=ConflictOut, status_code=status.HTTP_201_CREATED)
+def add_conflict(data: ConflictCreate, admin: CurrentAdmin, db: DB):
+    """Applies the next time a routine is saved. 409 `conflict_exists` (in any order), 404
+    `ingredient_not_found`."""
+    return admin_conflicts_controller.create(db, admin, data)
+
+
+@conflicts_router.patch("/{conflict_id}", response_model=ConflictOut)
+def change_conflict(conflict_id: int, data: ConflictUpdate, admin: CurrentAdmin, db: DB):
+    """The reason, which users read. 404 `conflict_not_found`."""
+    return admin_conflicts_controller.update(db, admin, conflict_id, data)
+
+
+@conflicts_router.delete("/{conflict_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conflict(conflict_id: int, admin: CurrentAdmin, db: DB) -> None:
+    """The two may share an evening again, from the next time a routine is saved."""
+    admin_conflicts_controller.delete(db, admin, conflict_id)

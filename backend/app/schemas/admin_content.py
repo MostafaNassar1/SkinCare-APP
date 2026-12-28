@@ -78,3 +78,45 @@ class SafetyImpact(BaseModel):
 class IngredientSaved(BaseModel):
     ingredient: AdminIngredientOut
     impact: SafetyImpact | None  # null = no saved routine changed
+
+
+def clean_reason(value: str) -> str:
+    """One sentence, ending like one: the app shows it after another sentence."""
+    value = clean_name(value)
+    return value if value[-1] in ".!?" else f"{value}."
+
+
+ConflictReason = Annotated[str, Field(max_length=300), AfterValidator(clean_reason)]
+
+
+class IngredientRef(BaseModel):
+    id: int
+    name: str
+
+
+class ConflictOut(BaseModel):
+    id: int
+    first: IngredientRef  # the two by name: a conflict has no direction
+    second: IngredientRef
+    reason: str
+
+
+class ConflictCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ingredient_ids: Annotated[list[int], Field(min_length=2, max_length=2)]
+    reason: ConflictReason
+
+    @model_validator(mode="after")
+    def two_different(self) -> "ConflictCreate":
+        if self.ingredient_ids[0] == self.ingredient_ids[1]:
+            raise ValueError("Choose two different ingredients")
+        return self
+
+
+class ConflictUpdate(BaseModel):
+    """Only the reason: another pair is another conflict (add it, remove this one)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: ConflictReason
