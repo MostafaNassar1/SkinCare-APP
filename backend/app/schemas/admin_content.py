@@ -1,11 +1,11 @@
 """What the admin website sends and gets on its content pages (Phase 7 Steps 3 to 6)."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
-from app.models.choices import INGREDIENT_KINDS, STEP_CATEGORIES
+from app.models.choices import INGREDIENT_KINDS, PRODUCT_SUGGESTION_STATUSES, STEP_CATEGORIES
 
 
 def clean_name(value: str) -> str:
@@ -204,6 +204,8 @@ class ProductCreate(BaseModel):
     suitable_for_sensitive: bool
     source_url: OfficialPage
     checked_on: CheckedOn
+    # "Add to products" on the review list: marked as added when this product is saved
+    suggestion_id: int | None = None
 
 
 class ProductUpdate(BaseModel):
@@ -234,3 +236,23 @@ class ProductUpdate(BaseModel):
 class ProductSaved(BaseModel):
     product: AdminProductOut
     impact: SafetyImpact | None  # null = no saved routine changed
+
+
+class SuggestionOut(BaseModel):
+    """A product name typed by one or more users (capitals and extra spaces do not count)."""
+
+    id: int
+    name: str  # as typed last
+    step_category: StepCategory
+    status: Literal[PRODUCT_SUGGESTION_STATUSES]
+    sent_at: datetime  # when the last new user typed it
+    users: int  # how many asked, never who
+    product: str | None  # the catalogue product it became
+
+
+class SuggestionUpdate(BaseModel):
+    """Reject it, or put a rejected one back; adding it is saving the product."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["pending", "rejected"]

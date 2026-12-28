@@ -30,7 +30,12 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AppError
 from app.models import Routine, RoutineStep, RoutineStepIngredient, RoutineStepProduct, User
 from app.models.choices import STEP_TIMES_OF_DAY
-from app.repositories import ingredient_repository, product_repository, routine_repository
+from app.repositories import (
+    ingredient_repository,
+    product_repository,
+    routine_repository,
+    suggestion_repository,
+)
 from app.services import concern_service, recommendation_service
 from app.services.local_time import local_date, user_today
 from app.services.recommendation_service import ProposedStep
@@ -351,7 +356,7 @@ def _store(
                 RoutineStepIngredient(routine_step_id=step.id, ingredient_id=i)
                 for i in sorted(p.ingredient_ids)
             )
-            product_repository.add_suggestion(
+            suggestion_repository.add(
                 db,
                 user_id=user.id,
                 name=p.choice.own_product_name,

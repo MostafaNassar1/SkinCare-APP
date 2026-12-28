@@ -1,14 +1,18 @@
 """The admin website's content pages: what the app recommends and says. Super admins and
 moderators; a rule that is stricter is named on its endpoint."""
 
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 
 from app.controllers import (
     admin_conflicts_controller,
     admin_ingredients_controller,
     admin_products_controller,
+    admin_suggestions_controller,
 )
 from app.core.dependencies import CurrentAdmin
+from app.core.upload import read_body
 from app.routes.admin_routes import DB, private_answer
 from app.schemas.admin_content import (
     AdminIngredientOut,
@@ -22,7 +26,10 @@ from app.schemas.admin_content import (
     ProductCreate,
     ProductSaved,
     ProductUpdate,
+    SuggestionOut,
+    SuggestionUpdate,
 )
+from app.services.product_picture_service import MAX_BYTES
 
 ingredients_router = APIRouter(
     prefix="/admin/ingredients",
@@ -34,6 +41,9 @@ conflicts_router = APIRouter(
 )
 products_router = APIRouter(
     prefix="/admin/products", tags=["Admin products"], dependencies=[Depends(private_answer)]
+)
+suggestions_router = APIRouter(
+    prefix="/admin/suggestions", tags=["Admin review list"], dependencies=[Depends(private_answer)]
 )
 
 
@@ -105,7 +115,9 @@ def list_products(admin: CurrentAdmin, db: DB):
 
 @products_router.post("", response_model=AdminProductOut, status_code=status.HTTP_201_CREATED)
 def add_product(data: ProductCreate, admin: CurrentAdmin, db: DB):
-    """Offered to nobody until a rule uses it. 409 `product_exists`, 422 `unknown_ingredient`."""
+    """Offered to nobody until a rule uses it. 409 `product_exists`, 422 `unknown_ingredient`.
+    With `suggestion_id` the suggestion is marked as added too: 404 `suggestion_not_found`, 409
+    `suggestion_added`."""
     return admin_products_controller.create(db, admin, data)
 
 
@@ -124,3 +136,45 @@ def change_product(
     (details.rules). 409 `product_exists`, `product_in_rule`; 404 `product_not_found`; 422
     `unknown_ingredient`."""
     return admin_products_controller.update(db, admin, product_id, data, background)
+
+
+async def picture_body(request: Request, _admin: CurrentAdmin) -> bytes:
+    """Never read without a valid admin token."""
+    file = await read_body(request, MAX_BYTES)
+    if file is None:
+        raise admin_products_controller.picture_refused("The picture is larger than 10 MB")
+    return file
+
+
+PICTURE_IN_DOCS = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            kind: {"schema": {"type": "string", "format": "binary"}}
+            for kind in ("image/jpeg", "image/png")
+        },
+    }
+}
+
+
+@products_router.put(
+    "/{product_id}/picture", response_model=AdminProductOut, openapi_extra=PICTURE_IN_DOCS
+)
+def change_product_picture(
+    product_id: int, admin: CurrentAdmin, db: DB, file: Annotated[bytes, Depends(picture_body)]
+):
+    """The request body is the JPEG or PNG file itself (at most 10 MB). 422 `picture_refused`,
+    503 `picture_unavailable`, 404 `product_not_found`."""
+    return admin_products_controller.change_picture(db, admin, product_id, file)
+
+
+@suggestions_router.get("", response_model=list[SuggestionOut])
+def list_suggestions(admin: CurrentAdmin, db: DB):
+    """Every name typed by users, the last one first, with all three statuses."""
+    return admin_suggestions_controller.list_all(db)
+
+
+@suggestions_router.patch("/{suggestion_id}", response_model=SuggestionOut)
+def change_suggestion(suggestion_id: int, data: SuggestionUpdate, admin: CurrentAdmin, db: DB):
+    """Reject it, or put it back. 404 `suggestion_not_found`, 409 `suggestion_added`."""
+    return admin_suggestions_controller.update(db, admin, suggestion_id, data)

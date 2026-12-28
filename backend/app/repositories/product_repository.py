@@ -9,7 +9,6 @@ from app.models import (
     IngredientConflict,
     Product,
     ProductIngredient,
-    ProductSuggestion,
     RoutineStepIngredient,
     RuleProduct,
     SkinConcern,
@@ -89,19 +88,6 @@ def conflict_pairs(db: Session) -> dict[frozenset[int], str]:
             )
         )
     }
-
-
-def add_suggestion(db: Session, *, user_id: int, name: str, step_category: str) -> None:
-    """Put a user's own product on the admin review list (once per user and name)."""
-    already = db.scalar(
-        select(ProductSuggestion.id).where(
-            ProductSuggestion.user_id == user_id,
-            func.lower(ProductSuggestion.name) == name.lower(),
-            ProductSuggestion.status == "pending",
-        )
-    )
-    if already is None:
-        db.add(ProductSuggestion(user_id=user_id, name=name, step_category=step_category))
 
 
 def get_by_ids(db: Session, product_ids: Iterable[int]) -> dict[int, Product]:

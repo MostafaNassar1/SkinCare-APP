@@ -1382,4 +1382,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     any rule uses it), `last_product_of_rule` (details.rules); 422 `unknown_ingredient`. A new product is offered to nobody until a
     rule uses it (Step 5). "Offer to sensitive skin" applies to new recommendations only (saved routines: known limit of 5.6).
     1,474 backend tests, 25 deliberate breaks caught. Possible extra after the scope: warn when the pasted INCI list names an
-    ingredient that is not ticked. For 4.2: `add_suggestion` checks only pending names, so a rejected one comes back.
+    ingredient that is not ticked.
+    4.2 done 2026-12-28 (no migration): `PUT /admin/products/{id}/picture` (body = the JPEG / PNG file, max 10 MB, 422
+    `picture_refused`, 503 `picture_unavailable`): a file, never a link (a server that opens any link can be sent to private
+    addresses); decoded and written again at max 800 px (hidden data gone, transparency kept). Always a NEW random name
+    (`skincare/products/admin-...`) and the old picture is never deleted, because development and production share one
+    Cloudinary account. `GET /admin/suggestions` + `PATCH /admin/suggestions/{id}` {status: rejected | pending}: one row per name
+    (capitals and extra spaces do not count), number of users, never who; `POST /admin/products` + `suggestion_id` marks it
+    added in the same transaction (409 `suggestion_added`). `suggestion_repository.add`: a name already decided about keeps its
+    decision (a rejected one no longer comes back at each save). `core/upload.read_body` is shared with the scans. For Step 7: the
+    privacy notice must say that admins see the product names users type. 1,500 backend tests, 23 deliberate breaks caught; the
+    real Cloudinary upload is checked in 4.4.

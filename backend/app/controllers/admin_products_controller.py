@@ -9,15 +9,22 @@ Products are retired, never deleted: routines that already use one keep it. A ne
 offered to nobody until a rule uses it.
 """
 
+import logging
 from datetime import date
 
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.admin_access import check_super_admin
+from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.models import Admin, Product
-from app.repositories import ingredient_repository, product_repository, routine_repository
+from app.repositories import (
+    ingredient_repository,
+    product_repository,
+    routine_repository,
+    suggestion_repository,
+)
 from app.schemas.admin_content import (
     AdminProductOut,
     ProductContent,
@@ -28,9 +35,15 @@ from app.schemas.admin_content import (
 from app.services import (
     audit_service,
     notification_service,
+    product_picture_service,
     routine_safety_service,
     safety_change_service,
+    suggestion_service,
 )
+from app.services.image_storage_service import ImageStorageError
+from app.services.product_picture_service import PictureRefused
+
+logger = logging.getLogger("app.products")
 
 AREA = "products"
 Contents = dict[int, str | None]  # ingredient id -> the concentration the brand states
@@ -99,11 +112,18 @@ def list_all(db: Session) -> list[AdminProductOut]:
 
 def create(db: Session, admin: Admin, data: ProductCreate) -> AdminProductOut:
     ingredient_repository.lock_safety_data(db)
+    suggested = None
+    if data.suggestion_id is not None:
+        suggested = suggestion_service.open_group(db, data.suggestion_id)
     _check_name(db, data.brand, data.name)
     contents = {i.id: i.concentration for i in data.ingredients}
-    after = data.model_dump(mode="json") | {"ingredients": _names(db, contents)}
-    product = product_repository.add(db, Product(**data.model_dump(exclude={"ingredients"})))
+    after = data.model_dump(mode="json", exclude_none=True)
+    after["ingredients"] = _names(db, contents)
+    values = data.model_dump(exclude={"ingredients", "suggestion_id"})
+    product = product_repository.add(db, Product(**values))
     product_repository.set_contents(db, product.id, contents)
+    if suggested:
+        suggestion_repository.decide(db, suggested, "added", product.id)
     audit_service.record(
         db, admin, "product.created",
         area=AREA, target_id=product.id, label=_label(product), after=after,
@@ -172,3 +192,34 @@ def update(
     db.commit()
     notification_service.push_after_response(background, db, notifications)
     return ProductSaved(product=_out(db, [product])[0], impact=impact)
+
+
+def picture_refused(message: str) -> AppError:
+    return AppError(422, "picture_refused", message)
+
+
+def change_picture(db: Session, admin: Admin, product_id: int, file: bytes) -> AdminProductOut:
+    _get(db, product_id)
+    try:
+        picture = product_picture_service.prepare(file)
+    except PictureRefused as error:
+        raise picture_refused(str(error)) from error
+    db.rollback()  # nothing stays open while the picture travels
+    try:
+        image_url = product_picture_service.store(get_settings(), picture)
+    except ImageStorageError as error:
+        logger.error("Product picture not stored: %s", error)
+        raise AppError(503, "picture_unavailable", "The picture could not be stored") from error
+
+    ingredient_repository.lock_safety_data(db)
+    product = _get(db, product_id)
+    before = product.image_url
+    product.image_url = image_url
+    product.image_source_url = product.source_url  # where it comes from (never shown in the app)
+    audit_service.record(
+        db, admin, "product.picture_changed",
+        area=AREA, target_id=product.id, label=_label(product),
+        before={"image_url": before}, after={"image_url": image_url},
+    )  # fmt: skip
+    db.commit()
+    return _out(db, [product])[0]
