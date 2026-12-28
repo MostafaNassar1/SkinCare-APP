@@ -2,6 +2,7 @@ import { AppShell, Burger, Group, NavLink, Text, UnstyledButton } from '@mantine
 import { useDisclosure } from '@mantine/hooks'
 import { Link, Outlet, useLocation } from 'react-router'
 import { roleNames } from '../api/types'
+import { useSuggestions } from '../api/useProducts'
 import { useAdmin, useSession } from '../auth/useSession'
 import { colors } from '../theme/theme'
 import { Logo } from './Logo'
@@ -15,6 +16,8 @@ const groups = [
     pages: [
       { path: '/ingredients', name: 'Ingredients' },
       { path: '/conflicts', name: 'Conflicts' },
+      { path: '/products', name: 'Products' },
+      { path: '/review-list', name: 'Review list' },
     ],
   },
   {
@@ -31,6 +34,9 @@ export function Shell() {
   const session = useSession()
   const { pathname } = useLocation()
   const [open, { toggle, close }] = useDisclosure()
+  // only a hint: while it cannot be read, the menu simply has no number
+  const waiting = useSuggestions().data?.filter((item) => item.status === 'pending').length ?? 0
+  const isOpen = (path: string) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`))
 
   return (
     <AppShell
@@ -63,8 +69,14 @@ export function Shell() {
                 {group.pages.map((page) => (
                   <NavLink
                     key={page.path} component={Link} to={page.path} label={page.name}
-                    active={pathname === page.path} className="nav" onClick={close}
-                    aria-current={pathname === page.path ? 'page' : undefined}
+                    active={isOpen(page.path)} className="nav" onClick={close}
+                    aria-current={isOpen(page.path) ? 'page' : undefined}
+                    rightSection={page.path === '/review-list' && waiting > 0 && (
+                      <>
+                        <span className="count" aria-hidden="true">{waiting}</span>
+                        <span className="visually-hidden">{`${waiting} waiting`}</span>
+                      </>
+                    )}
                   />
                 ))}
               </div>

@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { user } from '../test/user'
 import { beforeEach, expect, test } from 'vitest'
 import type { AuditEntry } from '../api/types'
 import { boss, FakeBackend, moderator, openLoggedIn } from '../test/backend'
+import { user } from '../test/user'
 import { actionText, changesOf, whenText } from './auditText'
 
 const entry: AuditEntry = {
@@ -102,5 +102,27 @@ test('ingredients and conflicts are written in words', () => {
   expect(changesOf(flagged)).toEqual([
     { field: 'Kind', before: 'Allergen', after: 'Active' },
     { field: 'In pregnancy', before: 'Not flagged', after: 'Avoid' },
+  ])
+})
+
+test('a changed product in words', () => {
+  const change = (area: string, before: object, after: object) => changesOf({
+    id: 1, at: '', admin_id: 1, admin_name: 'Boss', action: '', area, target_id: 1, label: '',
+    before: { ...before }, after: { ...after },
+  })
+  expect(change('products', {
+    is_active: true, ingredients: [], suitable_for_sensitive: true, checked_on: '2026-10-28',
+  }, {
+    is_active: false, ingredients: ['Niacinamide 10%', 'Retinol'], suitable_for_sensitive: false,
+    checked_on: '2026-12-01',
+  })).toEqual([
+    { field: 'Status', before: 'Active', after: 'Retired' },
+    { field: 'Contains', before: 'None', after: 'Niacinamide 10%, Retinol' },
+    { field: 'Sensitive skin', before: 'Suitable', after: 'Not offered' },
+    { field: 'Checked on', before: '28 Oct 2026', after: '1 Dec 2026' },
+  ])
+  expect(change('admins', { is_active: true }, { is_active: false })[0].after).toBe('Disabled')
+  expect(change('product_suggestions', { status: 'pending' }, { status: 'rejected' })).toEqual([
+    { field: 'Status', before: 'Waiting', after: 'Rejected' },
   ])
 })

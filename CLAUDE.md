@@ -1393,3 +1393,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     decision (a rejected one no longer comes back at each save). `core/upload.read_body` is shared with the scans. For Step 7: the
     privacy notice must say that admins see the product names users type. 1,500 backend tests, 23 deliberate breaks caught; the
     real Cloudinary upload is checked in 4.4.
+    4.3 done 2026-12-28 (website): `pages/ProductsPage.tsx` (page 8), `ProductPage.tsx` (page 9 as a full page: /products/new,
+    /products/new?suggestion=4, /products/7), `ReviewListPage.tsx` (page 10; the menu shows the number waiting). The picture is saved
+    as soon as it is chosen; leaving with unsaved changes asks first; a server that stops while saving never wipes the form.
+    "No rule yet" = offered to nobody. Each ingredient has a concentration field (not in the deck). Shared: `components/
+    SafetyQuestion.tsx` (the number before saving), `format.ts`; `apiSend` sends a File as it is. Found by the real Chrome run: after
+    "Add to products" the form disappeared, because the list already said "added" (now read once, when the page opens). 103 website
+    tests, 25 deliberate breaks caught. In Vitest, paste long texts instead of typing them (typing is slow and times out).
+    Pictures: `Documentation\Phase 7 Step 4 - Products and Review List Pages.png`.

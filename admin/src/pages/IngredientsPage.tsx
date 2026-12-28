@@ -13,6 +13,7 @@ import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
 import { ErrorNotice, Problem } from '../components/Problem'
+import { SafetyQuestion } from '../components/SafetyQuestion'
 import { Tag } from '../components/Tag'
 import { colors } from '../theme/theme'
 
@@ -128,7 +129,7 @@ export function IngredientsPage() {
 /** Design page 6: the form, then (when saved routines are affected) the number before saving. */
 function IngredientForm({ item, onDone }: { item: Ingredient | null; onDone: () => void }) {
   const me = useAdmin()
-  const change = useChange(['ingredients', 'conflicts'], onDone)
+  const change = useChange(['ingredients', 'conflicts', 'products'], onDone)
   const [name, setName] = useState(item?.name ?? '')
   const [kind, setKind] = useState<IngredientKind>(item?.kind ?? 'active')
   const [description, setDescription] = useState(item?.description ?? '')
@@ -241,25 +242,20 @@ function IngredientForm({ item, onDone }: { item: Ingredient | null; onDone: () 
   )
 }
 
-function Impact({ name, impact, saving, onBack, onConfirm }: {
+function Impact({ name, impact, ...question }: {
   name: string; impact: SafetyImpact; saving: boolean; onBack: () => void; onConfirm: () => void
 }) {
   const pause = impact.effect === 'pause'
-  // under 5 users the server gives no number, so it cannot point at a person
-  const users = impact.users ?? 'Fewer than 5'
-  const routines = impact.users ?? 'fewer than 5'
-  const steps = impact.steps === null ? 'the steps' : impact.steps === 1 ? '1 step' : `${impact.steps} steps`
   return (
-    <Stack>
-      <Text ff="heading" fz={20}>This change affects {routines} routines</Text>
+    <SafetyQuestion impact={impact} {...question}>
       <Text>
         {pause
           ? <>You are marking <b>{name}</b> as “avoid during pregnancy”.</>
           : <>You are removing the pregnancy warning from <b>{name}</b>.</>}
       </Text>
       <Notice tone="alert">
-        <b>{users} users who said they are pregnant or breastfeeding</b> have a product with it in
-        their saved routine. {pause
+        <b>{impact.users ?? 'Fewer than 5'} users who said they are pregnant or breastfeeding</b> have
+        a product with it in their saved routine. {pause
           ? 'Those steps will be paused now, and the app will ask them to choose another product.'
           : 'Those steps are paused, and will come back into their routine now.'}
       </Notice>
@@ -267,12 +263,6 @@ function Impact({ name, impact, saving, onBack, onConfirm }: {
         {impact.products === 1 ? '1 product contains it. ' : `${impact.products} products contain it. `}
         You see the number of users, never who they are.
       </Text>
-      <Group justify="flex-end">
-        <Button variant="default" onClick={onBack} disabled={saving} autoFocus>Go back</Button>
-        <Button color={colors.alert} onClick={onConfirm} loading={saving}>
-          {pause ? `Save and pause ${steps}` : `Save and bring back ${steps}`}
-        </Button>
-      </Group>
-    </Stack>
+    </SafetyQuestion>
   )
 }

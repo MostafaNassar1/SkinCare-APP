@@ -149,8 +149,9 @@ function Row({ entry, open, onToggle }: {
               <Table.Tbody>
                 {changes.map((change) => (
                   <Table.Tr key={change.field}>
-                    <Table.Td>{change.field}</Table.Td><Table.Td>{change.before}</Table.Td>
-                    <Table.Td>{change.after}</Table.Td>
+                    <Table.Td w="20%">{change.field}</Table.Td>
+                    <Table.Td w="40%" className="long">{change.before}</Table.Td>
+                    <Table.Td className="long">{change.after}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>

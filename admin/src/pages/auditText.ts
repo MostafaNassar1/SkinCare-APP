@@ -1,10 +1,15 @@
-import { kindNames, roleNames, type AuditEntry, type IngredientKind, type Role } from '../api/types'
+import {
+  kindNames, roleNames, stepNames, type AuditEntry, type IngredientKind, type Role, type StepCategory,
+} from '../api/types'
+import { dayText } from '../format'
 
 /** The pages that write to the log, by database table. Each step adds its own. */
 export const areaNames: Record<string, string> = {
   admins: 'Admin accounts',
   ingredients: 'Ingredients',
   ingredient_conflicts: 'Conflicts',
+  products: 'Products',
+  product_suggestions: 'Review list',
 }
 
 const sentences: Record<string, string> = {
@@ -20,6 +25,10 @@ const sentences: Record<string, string> = {
   'conflict.created': 'Added the conflict',
   'conflict.updated': 'Changed the conflict',
   'conflict.deleted': 'Removed the conflict',
+  'product.created': 'Added the product',
+  'product.updated': 'Changed the product',
+  'product.picture_changed': 'Changed the picture of',
+  'suggestion.updated': 'Reviewed the suggestion',
 }
 
 /** The words before the name; an action this page does not know yet is shown as it is. */
@@ -28,14 +37,26 @@ export function actionText(action: string): string {
 }
 
 const fieldNames: Record<string, string> = {
-  full_name: 'Name', email: 'Email', role: 'Role', is_active: 'Status',
-  name: 'Name', kind: 'Kind', avoid_during_pregnancy: 'In pregnancy', description: 'Description',
-  reason: 'Reason',
+  full_name: 'Name', email: 'Email', role: 'Role', is_active: 'Status', status: 'Status',
+  brand: 'Brand', name: 'Name', step_category: 'Step', ingredients: 'Contains',
+  suitable_for_sensitive: 'Sensitive skin', kind: 'Kind', avoid_during_pregnancy: 'In pregnancy', description: 'Description',
+  reason: 'Reason', directions: 'How to use it', inci_list: 'Full ingredient list (INCI)',
+  source_url: 'Official page', checked_on: 'Checked on', image_url: 'Picture',
+  suggestion_id: 'Suggestion number',
 }
 
-function valueText(field: string, value: unknown): string {
+const statusNames: Record<string, string> = {
+  pending: 'Waiting', rejected: 'Rejected', added: 'Added',
+}
+
+function valueText(field: string, value: unknown, area: string | null): string {
   if (value === undefined || value === null) return '–'
-  if (field === 'is_active') return value ? 'Active' : 'Disabled'
+  if (field === 'is_active') return value ? 'Active' : area === 'products' ? 'Retired' : 'Disabled'
+  if (field === 'status') return statusNames[String(value)] ?? String(value)
+  if (field === 'step_category') return stepNames[value as StepCategory] ?? String(value)
+  if (field === 'suitable_for_sensitive') return value ? 'Suitable' : 'Not offered'
+  if (field === 'checked_on') return dayText(String(value))
+  if (Array.isArray(value)) return value.length > 0 ? value.join(', ') : 'None'
   if (field === 'role') return roleNames[value as Role] ?? String(value)
   if (field === 'kind') return kindNames[value as IngredientKind] ?? String(value)
   if (field === 'avoid_during_pregnancy') return value ? 'Avoid' : 'Not flagged'
@@ -53,8 +74,8 @@ export function changesOf(entry: AuditEntry): Change[] {
     .sort((a, b) => place(a) - place(b))
   return fields.map((field) => ({
     field: fieldNames[field] ?? field,
-    before: valueText(field, entry.before[field]),
-    after: valueText(field, entry.after[field]),
+    before: valueText(field, entry.before[field], entry.area),
+    after: valueText(field, entry.after[field], entry.area),
   }))
 }
 
