@@ -24,6 +24,9 @@ CORS_ORIGINS=["http://localhost:5173"]
 The website is https://skincare-admin-nine.vercel.app (Vercel project root: `admin/`). The production backend must list
 exactly that address in its own `CORS_ORIGINS`; the other addresses Vercel makes for each build are refused on purpose.
 
+To test a branch online before merging: Vercel → Settings → Environments → Production → set the branch, push a commit,
+test on the main address, then set the branch back to `main`.
+
 - `VITE_API_BASE_URL` changes the backend address (default: the laptop in development, the ngrok address in a build).
   Everything named `VITE_...` ends up in the public JavaScript: never put a secret there.
 - Session (`src/auth/session.ts`): access token in memory, refresh token in `sessionStorage` (this tab only). Pages ask
