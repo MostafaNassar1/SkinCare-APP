@@ -2,7 +2,7 @@ import {
   Button, Center, FileButton, Group, Loader, Modal, Paper, Select, Stack, Switch, Text, Textarea,
   TextInput, UnstyledButton,
 } from '@mantine/core'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams,
 } from 'react-router'
@@ -90,6 +90,9 @@ function NotFound({ backTo }: { backTo: '/products' | '/review-list' }) {
   )
 }
 
+/** What the page of a product that was just added says about its picture. */
+interface Added { picture: 'saved' | 'none' | 'failed'; reason?: string }
+
 interface Row { id: number; concentration: string }
 
 const rowsOf = (contents: ProductContent[]): Row[] =>
@@ -104,8 +107,10 @@ function ProductForm({ product, suggestion, ingredients }: {
 }) {
   const superAdmin = useAdmin().role === 'super_admin'
   const navigate = useNavigate()
-  const justAdded = (useLocation().state as { added?: boolean } | null)?.added
+  const justAdded = (useLocation().state as { added?: Added } | null)?.added
   const change = useChange(LISTS)
+  const picture = useChange(['products'])
+  const [file, setFile] = useState<File | null>(null) // a new product's picture, sent after it exists
   const [brand, setBrand] = useState(product?.brand ?? '')
   const [name, setName] = useState(product?.name ?? suggestion?.name ?? '')
   const [step, setStep] = useState<StepCategory>(
@@ -140,7 +145,7 @@ function ProductForm({ product, suggestion, ingredients }: {
     JSON.stringify(value) !== JSON.stringify(before[field as keyof typeof before])))
   const touched = product
     ? Object.keys(changes).length > 0
-    : Boolean(brand || directions || inci || page || rows.length || name !== (suggestion?.name ?? ''))
+    : Boolean(brand || directions || inci || page || rows.length || file || name !== (suggestion?.name ?? ''))
 
   const removed = (product?.ingredients ?? []).filter((old) => !rows.some((row) => row.id === old.id))
   const opened = product !== null && sensitive && !product.suitable_for_sensitive
@@ -174,8 +179,25 @@ function ProductForm({ product, suggestion, ingredients }: {
     // after the lists were read again, so the new product is known on its page
     onSuccess: (answer) => {
       leaving.current = true
-      if (product) void navigate('/products')
-      else void navigate(`/products/${(answer as Product).id}`, { replace: true, state: { added: true } })
+      if (product) {
+        void navigate('/products')
+        return
+      }
+      const { id } = answer as Product
+      const open = (added: Added) =>
+        void navigate(`/products/${id}`, { replace: true, state: { added } })
+      if (!file) {
+        open({ picture: 'none' })
+        return
+      }
+      // the product is saved whatever happens to its picture: never send the product again
+      picture.mutate({ method: 'PUT', path: `/admin/products/${id}/picture`, body: file }, {
+        onSuccess: () => open({ picture: 'saved' }),
+        onError: (error) => open({
+          picture: 'failed',
+          reason: error instanceof ApiError ? error.message : 'The server did not answer',
+        }),
+      })
     },
     // nothing is saved yet: the server asks first. Any other refusal is shown on the page.
     onError: (error) => setImpact(
@@ -183,10 +205,11 @@ function ProductForm({ product, suggestion, ingredients }: {
         ? error.details as SafetyImpact : null,
     ),
   })
+  const saving = change.isPending || picture.isPending
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
-    if (change.isPending) return
+    if (saving) return
     if (Object.values(errors).some(Boolean)) {
       setTimeout(() => form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus())
     } else if (Object.keys(changes).length === 0) void navigate('/products')
@@ -203,14 +226,20 @@ function ProductForm({ product, suggestion, ingredients }: {
         subtitle={product
           ? `${product.brand} ${product.name}` : 'Copy everything from the brand’s official page.'}
         action={(
-          <Button type="submit" form={FORM} loading={change.isPending && !impact}>
+          <Button type="submit" form={FORM} loading={saving && !impact}>
             {product ? 'Save' : 'Add product'}
           </Button>
         )}
       />
-      {justAdded && (
+      {justAdded?.picture === 'failed' && (
+        <Notice title="Product added, but its picture was not saved">
+          {justAdded.reason}. Choose the picture again below.
+        </Notice>
+      )}
+      {justAdded && justAdded.picture !== 'failed' && (
         <Notice tone="info" title="Product added">
-          Now add its picture. Users are not offered it until a rule uses it.
+          {justAdded.picture === 'none' && 'It has no picture yet: you can add one below. '}
+          Users are not offered it until a rule uses it.
         </Notice>
       )}
       {suggestion && (
@@ -263,7 +292,9 @@ function ProductForm({ product, suggestion, ingredients }: {
           </Stack>
         </Paper>
         <Stack>
-          {product && <PictureCard product={product} />}
+          {product
+            ? <PictureCard product={product} />
+            : <NewPictureCard file={file} onFile={setFile} saving={saving} />}
           <Paper withBorder radius="lg" p="lg">
             <Contents
               rows={rows} onRows={setRows} ingredients={ingredients} nameOf={nameOf}
@@ -402,44 +433,98 @@ function Contents({ rows, onRows, ingredients, nameOf, locked }: {
   )
 }
 
+const problemWith = (file: File) => {
+  if (!['image/jpeg', 'image/png'].includes(file.type)) return 'Choose a JPEG or PNG picture.'
+  return file.size > MAX_PICTURE ? 'The picture is larger than 10 MB.' : ''
+}
+
+function PictureBox({ url, loading, onChoose, note, children }: {
+  url: string | null; loading: boolean; onChoose: (file: File) => void; note: string
+  children: ReactNode
+}) {
+  const reset = useRef<() => void>(null)
+  const choose = (file: File | null) => {
+    reset.current?.() // or choosing the same file again (to retry) would do nothing
+    if (file) onChoose(file)
+  }
+  return (
+    <Paper withBorder radius="lg" p="lg">
+      <Group wrap="nowrap">
+        <ProductPicture url={url} size={112} />
+        <div>
+          <FileButton accept="image/jpeg,image/png" onChange={choose} resetRef={reset}>
+            {(props) => (
+              <Button {...props} variant="outline" loading={loading}>
+                {url ? 'Change picture' : 'Add picture'}
+              </Button>
+            )}
+          </FileButton>
+          <Text fz={13} c={colors.muted} mt={6}>JPEG or PNG from the official page. {note}</Text>
+        </div>
+      </Group>
+      <div style={{ marginTop: 12 }}>{children}</div>
+    </Paper>
+  )
+}
+
+/** The product does not exist yet: the picture waits here and is sent with "Add product". */
+function NewPictureCard({ file, onFile, saving }: {
+  file: File | null; onFile: (file: File | null) => void; saving: boolean
+}) {
+  const [refused, setRefused] = useState('')
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null)
+  const choose = (next: File) => {
+    const problem = problemWith(next)
+    setRefused(problem)
+    if (problem) return // the one chosen before stays
+    onFile(next)
+    // a data: address, because the site's security rules (vercel.json) refuse blob: pictures
+    const reader = new FileReader()
+    reader.onload = () => setPreview({ file: next, url: reader.result as string })
+    reader.readAsDataURL(next)
+  }
+  return (
+    <PictureBox
+      url={preview && preview.file === file ? preview.url : null} loading={saving}
+      onChoose={choose} note="Saved together with the product."
+    >
+      {refused && <Notice title={refused} />}
+      {file && (
+        <Group gap="xs">
+          <Text fz={14} style={{ overflowWrap: 'anywhere' }}>{file.name}</Text>
+          <UnstyledButton
+            className="link" aria-label="Remove the picture" disabled={saving}
+            onClick={() => { onFile(null); setRefused('') }}
+          >
+            Remove
+          </UnstyledButton>
+        </Group>
+      )}
+    </PictureBox>
+  )
+}
+
 /** Saved as soon as a file is chosen: it does not wait for the Save button. */
 function PictureCard({ product }: { product: Product }) {
   const change = useChange(['products'])
   const [refused, setRefused] = useState('')
-  const choose = (file: File | null) => {
-    if (!file) return
+  const choose = (file: File) => {
     change.reset()
-    const problem = !['image/jpeg', 'image/png'].includes(file.type)
-      ? 'Choose a JPEG or PNG picture.'
-      : file.size > MAX_PICTURE ? 'The picture is larger than 10 MB.' : ''
+    const problem = problemWith(file)
     setRefused(problem)
     if (!problem) {
       change.mutate({ method: 'PUT', path: `/admin/products/${product.id}/picture`, body: file })
     }
   }
   return (
-    <Paper withBorder radius="lg" p="lg">
-      <Group wrap="nowrap">
-        <ProductPicture url={product.image_url} size={112} />
-        <div>
-          <FileButton accept="image/jpeg,image/png" onChange={choose}>
-            {(props) => (
-              <Button {...props} variant="outline" loading={change.isPending}>
-                {product.image_url ? 'Change picture' : 'Add picture'}
-              </Button>
-            )}
-          </FileButton>
-          <Text fz={13} c={colors.muted} mt={6}>
-            JPEG or PNG from the official page. Saved as soon as you choose it.
-          </Text>
-        </div>
-      </Group>
-      <div style={{ marginTop: 12 }}>
-        {refused && <Notice title={refused} />}
-        <ErrorNotice error={change.error} />
-        {change.isSuccess && !refused && <Notice tone="info" title="Picture saved" />}
-      </div>
-    </Paper>
+    <PictureBox
+      url={product.image_url} loading={change.isPending} onChoose={choose}
+      note="Saved as soon as you choose it."
+    >
+      {refused && <Notice title={refused} />}
+      <ErrorNotice error={change.error} />
+      {change.isSuccess && !refused && <Notice tone="info" title="Picture saved" />}
+    </PictureBox>
   )
 }
 

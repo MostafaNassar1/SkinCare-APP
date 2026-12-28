@@ -330,6 +330,82 @@ test('a new product: every field is checked, then it opens its own page', async 
   }])
 })
 
+const PICTURE = 'PUT /admin/products/9/picture'
+const packshot = new File(['picture'], 'milk.png', { type: 'image/png' })
+const fillNew = async () => {
+  const router = openLoggedIn(backend, '/products/new')
+  await fill(await screen.findByLabelText('Brand'), 'New Brand')
+  await fill(screen.getByLabelText('Name'), 'Clean Milk')
+  await fill(screen.getByLabelText('How to use it'), 'Rinse.')
+  await fill(screen.getByLabelText('Full ingredient list (INCI)'), 'Aqua')
+  await fill(screen.getByLabelText('Official page'), 'https://example.com/milk')
+  return router
+}
+const addProduct = () => user.click(screen.getByRole('button', { name: 'Add product' }))
+
+test('a new product and its picture are saved together', async () => {
+  backend.onPrivate(PICTURE, async () => {
+    await new Promise((done) => setTimeout(done, 100))
+    items = items.map((item) => (item.id === 9 ? { ...item, image_url: 'https://x.y/milk.png' } : item))
+    return Response.json(items.at(-1))
+  })
+  const router = await fillNew()
+  await user.upload(fileInput(), packshot)
+  expect(await screen.findByText('milk.png')).toBeVisible()
+  // shown before anything is sent; blob: would be refused by the site's security rules
+  await waitFor(() => expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull())
+  expect(backend.sent.some((sent) => sent.method === 'PUT')).toBe(false)
+
+  await addProduct()
+  await at(router, '/products/9')
+  expect(backend.calls('POST /admin/products')).toHaveLength(1)
+  expect(backend.calls(PICTURE).map((call) => call.body)).toEqual([packshot])
+  expect(await screen.findByText('Product added')).toBeVisible()
+  expect(screen.queryByText(/no picture yet/)).toBeNull()
+  expect(document.querySelector('img[src="https://x.y/milk.png"]')).not.toBeNull()
+})
+
+test('the picture is refused: the product is kept, said so, and never sent twice', async () => {
+  backend.onPrivate(PICTURE, () => refuse(422, 'picture_refused', 'The picture has too many pixels'))
+  const router = await fillNew()
+  await user.upload(fileInput(), packshot)
+  await addProduct()
+  await at(router, '/products/9')
+  expect(await screen.findByText('Product added, but its picture was not saved')).toBeVisible()
+  expect(screen.getByText(/The picture has too many pixels/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add picture' })).toBeVisible()
+  expect(backend.calls('POST /admin/products')).toHaveLength(1)
+})
+
+test('the picture of a new product can be taken back, and a wrong file changes nothing', async () => {
+  const router = await fillNew()
+  await user.upload(fileInput(), packshot)
+  await user.setup({ applyAccept: false })
+    .upload(fileInput(), new File(['x'], 'a.gif', { type: 'image/gif' }))
+  expect(await screen.findByText('Choose a JPEG or PNG picture.')).toBeVisible()
+  expect(screen.getByText('milk.png')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Remove the picture' }))
+  expect(screen.queryByText('milk.png')).toBeNull()
+  expect(document.querySelector('img[src^="data:"]')).toBeNull()
+  for (const again of [1, 2]) { // twice in a row: a browser ignores the same file unless we reset
+    await user.upload(fileInput(), packshot)
+    expect(await screen.findByText('milk.png'), `time ${again}`).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Remove the picture' }))
+  }
+  await addProduct()
+  await at(router, '/products/9')
+  expect(await screen.findByText(/no picture yet/)).toBeVisible()
+  expect(backend.sent.some((sent) => sent.method === 'PUT')).toBe(false)
+})
+
+test('a chosen picture alone is worth asking before leaving', async () => {
+  openLoggedIn(backend, '/products/new')
+  await screen.findByRole('heading', { name: 'Add a product' })
+  await user.upload(fileInput(), packshot)
+  await user.click(screen.getByRole('link', { name: 'Back to the products' }))
+  expect(await screen.findByText('Leave without saving?')).toBeVisible()
+})
+
 // ---------- The review list ----------
 
 test('the review list: waiting ones, how many asked, and the number in the menu', async () => {

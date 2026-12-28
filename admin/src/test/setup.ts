@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+
+// a busy laptop can need more than the usual second to draw a page; something missing still fails
+configure({ asyncUtilTimeout: 5000 })
 
 afterEach(() => {
   cleanup()

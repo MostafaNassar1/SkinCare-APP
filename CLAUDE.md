@@ -1401,3 +1401,9 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     "Add to products" the form disappeared, because the list already said "added" (now read once, when the page opens). 103 website
     tests, 24 deliberate breaks caught. In Vitest, paste long texts instead of typing them (typing is slow and times out).
     Pictures: `Documentation\Phase 7 Step 4 - Products and Review List Pages.png`.
+    4.4 online test (2026-12-28, Vercel + ngrok + production, no migration, 0 server errors): the safety pause and its return, and
+    the review list, work; every product as before. The student's request after it: the picture is chosen ON the "Add a
+    product" form (optional; previewed; sent right after the product is created; a refused picture keeps the product and says
+    so, the product is never sent twice). The preview is a `data:` address: vercel.json's rules refuse `blob:`. FileButton must be
+    reset after each choice, or the same file cannot be chosen again. Tests wait up to 5 s for something to appear (a busy
+    laptop needs more than 1 s). 107 website tests, 9 more deliberate breaks caught.
