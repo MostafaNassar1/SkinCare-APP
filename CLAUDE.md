@@ -1366,3 +1366,6 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (copies in `admin/.tmp-breaks/`, which find node_modules above them; removed at the end). Real Chrome run on a throwaway
     database: 7 pregnant users paused + told, the not pregnant one untouched. Pictures: `Documentation\Phase 7 Step 3 -
     Ingredients and Conflicts Pages.png`.
+    3.4 real test by the student (2026-12-28, Vercel + ngrok + production, now at migration 0027, 0 server errors): an ingredient
+    of their own routine flagged on the website → push + red card on the real phone → flag removed → step back; a test ingredient
+    and conflict added, the delete refused while the conflict used it, then both deleted; all six changes in the audit log.
