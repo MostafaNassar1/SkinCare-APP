@@ -27,22 +27,26 @@ def paused_steps(db: Session, user_id: int, reason: str) -> list[RoutineStep]:
     )
 
 
-def pause(step: RoutineStep, today: date, reason: str) -> None:
-    """Does nothing when the step is already paused for this reason."""
+def pause(step: RoutineStep, today: date, reason: str) -> bool:
+    """False (and nothing changes) when the step is already paused for this reason."""
     mine = [p for p in step.pauses if p.reason == reason]
     if any(p.resumed_on is None for p in mine):
-        return
+        return False
     # resumed earlier today: that pause simply goes on
     again = next((p for p in mine if p.resumed_on == today), None)
     if again is not None:
         again.resumed_on = None
     else:
         step.pauses.append(RoutineStepPause(paused_on=today, reason=reason))
+    return True
 
 
-def resume(step: RoutineStep, today: date, reason: str) -> None:
-    for open_pause in [p for p in step.pauses if p.reason == reason and p.resumed_on is None]:
+def resume(step: RoutineStep, today: date, reason: str) -> bool:
+    """False when the step was not paused for this reason."""
+    open_pauses = [p for p in step.pauses if p.reason == reason and p.resumed_on is None]
+    for open_pause in open_pauses:
         if open_pause.paused_on >= today:
             step.pauses.remove(open_pause)  # paused and resumed on one day: it never counted
         else:
             open_pause.resumed_on = today
+    return bool(open_pauses)

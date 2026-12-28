@@ -39,6 +39,8 @@ SEVERITY_LEVEL = {severity: level for level, severity in enumerate(SEVERITIES)}
 FRAGRANCE = "Fragrance (Parfum)"
 SEVERE_ACNE_HOLDS = ("whiteheads", "pustules")
 ESSENTIAL_OILS = "Essential Oils"  # scent too: avoided with a fragrance allergy
+# found by name by the filter below, so an admin can neither rename nor delete them
+PROTECTED_INGREDIENTS = frozenset({FRAGRANCE, ESSENTIAL_OILS})
 
 
 @dataclass(frozen=True)

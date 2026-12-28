@@ -1,10 +1,19 @@
+from collections.abc import Iterable
 from datetime import date
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
-from app.models import Routine, RoutineLog, RoutineStep, User, UserProfile
+from app.models import (
+    ProductIngredient,
+    Routine,
+    RoutineLog,
+    RoutineStep,
+    RoutineStepIngredient,
+    User,
+    UserProfile,
+)
 
 
 def list_for_user(db: Session, user_id: int) -> list[Routine]:
@@ -25,6 +34,27 @@ def get_active(db: Session, user_id: int) -> Routine | None:
         .where(Routine.user_id == user_id, Routine.is_active)
         .options(selectinload(Routine.steps))
     )
+
+
+def users_with_ingredients(db: Session, ingredient_ids: Iterable[int]) -> list[User]:
+    """Users whose active routine holds one of these, in a catalogue product or in their own
+    product (as they ticked it). Always in the same order, so row locks cannot cross."""
+    ids = list(ingredient_ids)
+    in_products = select(ProductIngredient.product_id).where(
+        ProductIngredient.ingredient_id.in_(ids)
+    )
+    ticked = select(RoutineStepIngredient.routine_step_id).where(
+        RoutineStepIngredient.ingredient_id.in_(ids)
+    )
+    holding = (
+        select(Routine.user_id)
+        .join(RoutineStep, RoutineStep.routine_id == Routine.id)
+        .where(
+            Routine.is_active,
+            or_(RoutineStep.product_id.in_(in_products), RoutineStep.id.in_(ticked)),
+        )
+    )
+    return list(db.scalars(select(User).where(User.id.in_(holding)).order_by(User.id)))
 
 
 def deactivate_all(db: Session, user_id: int) -> None:

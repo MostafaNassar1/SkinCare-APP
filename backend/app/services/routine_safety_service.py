@@ -11,8 +11,14 @@ the step (both by saving the routine: a new version, which only accepts safe pro
 
 How to use: `before = snapshot(...)`, change the profile or the allergies, `refresh(..., before)`.
 The caller commits.
+
+When an ADMIN changes what is unsafe (Phase 7 Step 3), `change_for_everyone` does the same for
+every user whose saved routine holds that ingredient. The two directions wait for each other
+(`ingredient_repository.hold_safety_data` / `lock_safety_data`): without it, a user saving a routine
+or declaring a pregnancy at the same moment as the admin's change would be missed by both.
 """
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -57,7 +63,23 @@ class PausedStep:
     problems: list[Problem]
 
 
+@dataclass(frozen=True)
+class Changed:
+    """What one refresh did to one user's routine."""
+
+    user_id: int
+    paused: int = 0  # steps
+    resumed: int = 0
+
+
 def snapshot(db: Session, user: User) -> Unsafe:
+    """Call it BEFORE changing the user's answers: from here to the commit, an admin cannot change
+    what is unsafe (and one who is doing it is waited for)."""
+    ingredient_repository.hold_safety_data(db)
+    return _unsafe(db, user)
+
+
+def _unsafe(db: Session, user: User) -> Unsafe:
     safety = recommendation_service.safety_for(db, user)
     return Unsafe(
         pregnancy=safety.pregnancy_unsafe_ids if safety.pregnant else frozenset(),
@@ -65,30 +87,48 @@ def snapshot(db: Session, user: User) -> Unsafe:
     )
 
 
-def refresh(db: Session, user: User, before: Unsafe) -> None:
+def refresh(db: Session, user: User, before: Unsafe) -> Changed:
     db.flush()  # the new answers must be visible to the queries
     user_repository.lock(db, user.id)  # two changes at once are judged one after the other
     routine = routine_repository.get_active(db, user.id)
     if routine is None:
-        return
-    unsafe = snapshot(db, user)
+        return Changed(user.id)
+    unsafe = _unsafe(db, user)
     # per reason: an allergy to something already known as unsafe in pregnancy is a new problem
     new = (unsafe.pregnancy - before.pregnancy) | (unsafe.allergy - before.allergy)
     contents = _contents(db, routine.steps)
     today = user_today(user)
+    paused_now = resumed = 0
     for step in routine.steps:
         inside = contents[step.id]
         if not inside & unsafe.all:
-            routine_pause_repository.resume(step, today, SAFETY)
+            resumed += routine_pause_repository.resume(step, today, SAFETY)
         elif step.custom_product_name is None or inside & new:
-            routine_pause_repository.pause(step, today, SAFETY)
+            paused_now += routine_pause_repository.pause(step, today, SAFETY)
     db.flush()
+    return Changed(user.id, paused_now, resumed)
+
+
+def change_for_everyone(
+    db: Session, ingredient_ids: Iterable[int], change: Callable[[], None]
+) -> list[Changed]:
+    """Make an admin's change to these ingredients (`change`) and pause / resume the steps it makes
+    unsafe / safe again, for every user. Returns only the users whose routine changed.
+
+    The caller holds `lock_safety_data` and commits everything together, or rolls back (that is
+    how the website asks "this affects N routines" first: the real change, undone).
+    """
+    users = routine_repository.users_with_ingredients(db, ingredient_ids)
+    before = {user.id: _unsafe(db, user) for user in users}
+    change()
+    results = [refresh(db, user, before[user.id]) for user in users]
+    return [r for r in results if r.paused or r.resumed]
 
 
 def paused(db: Session, user: User) -> list[PausedStep]:
     """The steps paused now, with what is unsafe in their product."""
     steps = routine_pause_repository.paused_steps(db, user.id, SAFETY)
-    unsafe = snapshot(db, user)
+    unsafe = _unsafe(db, user)
     contents = _contents(db, steps)
     names = {i.id: i.name for i in ingredient_repository.get_by_ids(db, unsafe.all)}
     products = product_repository.get_by_ids(db, {s.product_id for s in steps if s.product_id})

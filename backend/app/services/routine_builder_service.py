@@ -91,6 +91,8 @@ class _Planned:
 
 def save(db: Session, user: User, choices: list[StepChoice]) -> SaveResult:
     """Validate the choices, schedule clashes, store a new routine version. The caller commits."""
+    # until the commit no admin can make a chosen product unsafe unnoticed (see that function)
+    ingredient_repository.hold_safety_data(db)
     current = concern_service.current_concerns(db, user)
     proposal = recommendation_service.propose(db, user, current.concerns)
     planned = _check(db, proposal.steps, choices)

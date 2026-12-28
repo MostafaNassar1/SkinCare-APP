@@ -33,6 +33,7 @@ DEFAULT_TITLES = {
     "achievement": "🏆 New badge",
     "appointment_update": "📅 Appointment",
     "event_reminder": "📅 In 2 hours",
+    "routine_paused": "🌿 Your routine changed",
 }
 
 

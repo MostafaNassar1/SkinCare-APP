@@ -166,6 +166,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   (downgrade deletes those notifications).
   `0025` = admin_login_attempts (login lock).
   `0026` = admins.must_change_password.
+  `0027` = notification type `routine_paused` (downgrade deletes those notifications).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1338,3 +1339,19 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     super admin created with create_admin, login, moderator added, temporary password replaced, disabled account refused at
     login (403) and enabled again, 5th wrong password = 429. Not repeated online, covered by automated tests only: the right
     password during a lock, and an open session ending when its account is disabled. To test a branch on Vercel: admin/README.md.
+    PR #47 squash-merged 2026-12-28, tag `phase7-step2`.
+  - Step 3 (ingredients + conflicts, branch `mostafa/feature/phase7-step3-ingredients`). Parts: 3.1 ingredients + safety
+    refresh (server) · 3.2 conflicts (server) · 3.3 website pages · 3.4 real test. Decisions (2026-12-28): affected users get a
+    push that never says why (lock screens); every admin may ADD a pregnancy flag, only a super admin may REMOVE one (or
+    delete a flagged ingredient). 3.1 done 2026-12-28: `routes/admin_content_routes.py` (`CurrentAdmin`) `GET/POST
+    /admin/ingredients`, `PATCH/DELETE /admin/ingredients/{id}`. Changing the flag without `confirm` = the real change, counted,
+    then rolled back: 409 `confirmation_needed` (details effect pause | resume, users, steps, products; fewer than 5 users =
+    null). `routine_safety_service.change_for_everyone` (reuse it in Step 4 when a product's ingredients change) pauses /
+    resumes for all users in the same transaction as the flag and the audit line. Lock: users' requests take
+    `ingredient_repository.hold_safety_data` (inside `snapshot` and the routine save), admins `lock_safety_data` first: a
+    pregnancy declared or a routine saved at the same moment is never missed. Delete: 409 `ingredient_in_use`
+    (details.used_by; the DB would delete allergies and conflicts silently). "Fragrance (Parfum)" and "Essential Oils" are found
+    BY NAME by the filter: 409 `ingredient_protected` on rename / delete. Notification type `routine_paused` (0027): the
+    installed app shows it in the inbox and opens the inbox on a tap. 1,429 backend tests, 19 deliberate breaks caught.
+    Break scripts run on COPIES of backend/ + database/ in parallel, accept only `FAILED` (never `ERROR`: a copy that cannot
+    start looks like a catch) and first check that an unbroken copy passes.
