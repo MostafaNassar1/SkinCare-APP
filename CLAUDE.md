@@ -1334,3 +1334,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Checked in Chrome with vercel.json's headers and a real local backend on a throwaway database.
     The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
     (3 parts = about 1 min).
+    2.4 real test by the student (2026-12-28, Vercel + ngrok + production, now at migration 0026, 0 server errors): first
+    super admin created with create_admin, login, moderator added, temporary password replaced, disabled account refused at
+    login (403) and enabled again, 5th wrong password = 429. Not repeated online, covered by automated tests only: the right
+    password during a lock, and an open session ending when its account is disabled. To test a branch on Vercel: admin/README.md.
