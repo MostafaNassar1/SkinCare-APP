@@ -67,6 +67,21 @@ Remove-Item env:PGPASSWORD
 
 Everything restored belongs to `skincare_app` again (`--role`). Then start the server as usual.
 
+## Locked out of the admin website
+
+5 wrong passwords lock an admin email for 15 minutes. Wait, or lift the lock on the laptop, in a new
+PowerShell window (the server may keep running; close the window afterwards, it holds the production settings):
+
+```powershell
+cd <repo>\backend
+foreach ($line in Get-Content 'C:\SkinCareData\secrets\backend-production.env') {
+    if ($line -match '^\s*([A-Z_][A-Z0-9_]*)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] }
+}
+.venv\Scripts\python.exe -m app.scripts.unlock_admin --email you@example.com
+```
+
+It must print `Database: skincare_app_prod`. The same way runs `create_admin` for the production database.
+
 ## How production was set up (2026-12-14, once)
 
 - PostgreSQL 16 asks a password on every connection (`pg_hba.conf`: `trust` → `scram-sha-256`) and

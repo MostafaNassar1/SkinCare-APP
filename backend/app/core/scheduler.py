@@ -4,7 +4,7 @@ Jobs:
 - every few minutes (SCHEDULER_INTERVAL_MINUTES): routine + appointment reminders and the
   11:00 daily skin forecast, when due
 - every few minutes: remove the photos of deleted scans and accounts from Cloudinary
-- every night at 03:00: delete email sign-ups never verified after 24 h
+- every night at 03:00: delete email sign-ups never verified after 24 h, and old admin login attempts
 - every Sunday at 04:00: refresh the clinics and pharmacies from OpenStreetMap
 
 Started and stopped with the app (create_app's lifespan) when SCHEDULER_ENABLED is true. Each job
@@ -53,6 +53,11 @@ def cleanup_unverified() -> None:
     logger.info("Deleted %d never-verified account(s)", deleted)
 
 
+def cleanup_login_attempts() -> None:
+    with SessionLocal() as db:
+        maintenance_service.cleanup_login_attempts(db)
+
+
 def refresh_places() -> None:
     with SessionLocal() as db:
         result = maintenance_service.refresh_places(db)
@@ -97,6 +102,11 @@ def build_scheduler(settings: Settings) -> BackgroundScheduler:
         _logged(cleanup_unverified),
         CronTrigger(hour=3, minute=0),
         id="cleanup_unverified",
+    )
+    scheduler.add_job(
+        _logged(cleanup_login_attempts),
+        CronTrigger(hour=3, minute=0),
+        id="cleanup_login_attempts",
     )
     scheduler.add_job(
         _logged(refresh_places),

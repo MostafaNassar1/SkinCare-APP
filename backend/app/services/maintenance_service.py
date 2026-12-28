@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.repositories import scan_repository, user_repository
+from app.repositories import login_attempt_repository, scan_repository, user_repository
 from app.services import osm_import_service, scan_photo_storage
 from app.services.image_storage_service import ImageStorageError, is_configured
 from app.services.osm_import_service import GEOFABRIK_LEBANON_URL, ImportResult
@@ -16,6 +16,7 @@ from app.services.osm_import_service import GEOFABRIK_LEBANON_URL, ImportResult
 logger = logging.getLogger("app.maintenance")
 
 UNVERIFIED_MAX_AGE_HOURS = 24
+LOGIN_ATTEMPTS_MAX_AGE = timedelta(hours=24)  # a lock only lasts 15 minutes
 PHOTOS_PER_RUN = 50
 RETRY_MINUTES, RETRY_MAX_MINUTES = 5, 24 * 60
 
@@ -33,6 +34,14 @@ def cleanup_unverified(
     if dry_run:
         return user_repository.count_never_verified(db, created_before=cutoff)
     deleted = user_repository.delete_never_verified(db, created_before=cutoff)
+    db.commit()
+    return deleted
+
+
+def cleanup_login_attempts(db: Session, now: datetime | None = None) -> int:
+    """Forget the admin login attempts that no longer matter; returns how many."""
+    before = (now or datetime.now(UTC)) - LOGIN_ATTEMPTS_MAX_AGE
+    deleted = login_attempt_repository.delete_older_than(db, before)
     db.commit()
     return deleted
 

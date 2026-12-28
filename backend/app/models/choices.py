@@ -34,6 +34,8 @@ CLINIC_SOURCES = ("osm_import", "admin_added")
 # as "clinics" and the last as "pharmacies"
 PLACE_CATEGORIES = ("clinic", "doctor", "hospital", "pharmacy")
 ADMIN_ROLES = ("super_admin", "moderator", "clinic_manager")
+# clinic_manager stays in the schema as future work (no partner clinics): it cannot log in
+DASHBOARD_ROLES = ("super_admin", "moderator")
 # "scheduled" (migration 0007): a real appointment the user booked by phone and recorded in the
 # app (no in-app booking). pending/accepted/rejected are kept for possible future partner clinics.
 APPOINTMENT_STATUSES = ("scheduled", "pending", "accepted", "rejected", "completed", "cancelled")

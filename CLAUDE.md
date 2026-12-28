@@ -81,7 +81,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
 - Check email settings: `python -m app.scripts.send_test_email --to <address>`. The user's `.env`
   uses `EMAIL_BACKEND=smtp` (real Gmail): never sign up made-up addresses against the dev server.
 - Create admins (the user runs it; password typed hidden):
-  `python -m app.scripts.create_admin --name "..." --email ... [--role ... --clinic-id N]`.
+  `python -m app.scripts.create_admin --name "..." --email ... [--role moderator]` (default super_admin; clinic managers cannot use the website).
 - Profile endpoints (Step 7): `GET/PATCH /me/profile` (PATCH changes only sent fields; null
   clears optional ones; extra fields rejected; IANA time zone; age 13+; `has_password`),
   `GET /skin-quiz` + `POST /me/skin-quiz`, `GET /ingredients` (public) + `GET/PUT /me/allergies`
@@ -164,6 +164,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   `0023` = appointments.clinic_id nullable (the place is optional; downgrade DELETES appointments without one).
   `0024` = calendar_events.clinic_id (optional place, SET NULL) + remind_before + notification type `event_reminder`
   (downgrade deletes those notifications).
+  `0025` = admin_login_attempts (login lock).
+  `0026` = admins.must_change_password.
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1295,5 +1297,44 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     OPTIONS preflight on to our server (200, our header allowed), another website gets 400 "Disallowed CORS origin", a
     GET without `ngrok-skip-browser-warning` gets ngrok's page (ERR_NGROK_6024); the site says "The server is on" / "The
     server is off" correctly (seen by the student). CORS is only a browser rule: the login protects the data (Step 2).
+    PR #46 squash-merged 2026-12-27, tag `phase7-step1`; Vercel's production branch is `main` again (the student).
+  - Step 2 (login, roles, audit log, admin accounts; branch `mostafa/feature/phase7-step2-login`). Parts: 2.1 roles + login
+    lock · 2.2 audit log + admin accounts (backend) · 2.3 website pages · 2.4 real test. 2.1 done 2026-12-27:
+    `core/admin_access.py` (`check_dashboard_access` at login, refresh and every request: 403 `account_disabled` /
+    `role_not_allowed` for clinic managers); `CurrentAdmin` = super_admin or moderator, `CurrentSuperAdmin` = 403
+    `super_admin_required` (role read from the DB each request, so a demotion works at once). Lock:
+    `services/login_lock_service.py`, table admin_login_attempts (key = SHA-256 of the lower-case email, unknown emails
+    too): the 5th wrong password answers 429 `login_locked` (details.retry_after); refused for 15 min even with the right
+    password, which is not checked; an attempt is counted in ONE SQL statement and committed BEFORE the password check (20
+    guesses at once = 5 checked); reset by a right password or 15 min without a try; tries while locked do not extend it.
+    `python -m app.scripts.unlock_admin --email ...` lifts it (production: deploy/README.md). Accepted weakness: whoever
+    knows an admin's email can lock that admin out (open sessions go on). 10 deliberate breaks caught.
+    2.2 done 2026-12-27 (backend): `routes/admin_routes.py` (super admins only, `no-store`): `GET/POST /admin/admins`,
+    `PATCH /admin/admins/{id}` (name, role, is_active; never the email), `PUT /admin/admins/{id}/password`; 409
+    `own_account` (nobody changes their own role or status, so one active super admin always remains; both rows are locked
+    and re-read, so two cannot disable each other at once), 409 `email_taken`, 404 `admin_not_found`; admins are never
+    deleted. A password set by someone else is TEMPORARY (`must_change_password`): only `SignedInAdmin` routes work
+    (/admin/auth/me, change-password), everything else 403 `password_change_required`. `POST /admin/auth/change-password`
+    ends the other sessions and returns new tokens (403 `reauthentication_failed`, counted by the login lock; 422
+    `same_password`). Audit log: `audit_service.record(db, admin, "admin.updated", area=, target_id=, label=, before=,
+    after=)` BEFORE the commit of the change (saved together or not at all; refuses any "password" key; users by number
+    only); `GET /admin/audit-log?q=&admin_id=&area=&days=&before_id=&limit=`; no way to edit it from the website, but
+    someone with the database could (limitation); logins and IP addresses are not recorded. Every later admin change
+    must call `record`. Tests in `tests/admin/`; 13 deliberate breaks caught.
+    2.3 done 2026-12-27 (website): `src/auth/session.ts` (Session class outside React: access token in memory, refresh token
+    in sessionStorage, ONE shared refresh, one retry on `unauthorized`, signs out only on `invalid_refresh_token` /
+    `account_disabled` / `role_not_allowed`, a late refresh after a logout is thrown away and revoked), `RequireAdmin`,
+    `Shell` (menu per role; a page enters the menu in the step that builds it), pages 1-3, "Choose your password" (not in the
+    deck, approved 2026-12-27), 18, 19 and a temporary Start page (dashboard = Step 8). Audit texts for the website =
+    `src/pages/auditText.ts` (each step adds its actions, areas and fields). Mantine's error colour is amber here (red =
+    safety only); use `PasswordField`, never Mantine's PasswordInput (it does not mark the field invalid for screen
+    readers). Duplicating a tab copies the refresh token: both tabs are logged out at the second use (safe, limitation).
+    Tests: `src/test/backend.tsx` (FakeBackend with single-use refresh tokens); 59 tests, 12 deliberate breaks caught.
+    Vitest fails with "failed to find the current suite" when the folder is opened as `c:\...` instead of `C:\...`.
+    Checked in Chrome with vercel.json's headers and a real local backend on a throwaway database.
     The backend suite may run in parallel parts: each part needs its own `TEST_DB_NAME` ending in `_test`
     (3 parts = about 1 min).
+    2.4 real test by the student (2026-12-28, Vercel + ngrok + production, now at migration 0026, 0 server errors): first
+    super admin created with create_admin, login, moderator added, temporary password replaced, disabled account refused at
+    login (403) and enabled again, 5th wrong password = 429. Not repeated online, covered by automated tests only: the right
+    password during a lock, and an open session ending when its account is disabled. To test a branch on Vercel: admin/README.md.

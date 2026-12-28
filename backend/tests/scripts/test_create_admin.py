@@ -28,10 +28,8 @@ def test_duplicate_email_is_refused(db: Session):
         create_admin(db, NewAdmin(**VALID | {"email": "BOSS@example.com"}))
 
 
-def test_clinic_manager_needs_an_existing_clinic(db: Session):
-    data = NewAdmin(**VALID | {"role": "clinic_manager", "clinic_id": 999_999})
-    with pytest.raises(AdminCreationError, match="clinic"):
-        create_admin(db, data)
+def test_creates_a_moderator(db: Session):
+    assert create_admin(db, NewAdmin(**VALID | {"role": "moderator"})).role == "moderator"
 
 
 # ---------- Input rules ----------
@@ -45,8 +43,7 @@ def test_clinic_manager_needs_an_existing_clinic(db: Session):
         {"email": "not-an-email"},
         {"full_name": "  "},
         {"role": "owner"},  # unknown role
-        {"role": "clinic_manager"},  # manager without a clinic
-        {"role": "super_admin", "clinic_id": 1},  # clinic for a non-manager
+        {"role": "clinic_manager"},  # cannot use the website: future work
     ],
 )
 def test_invalid_admin_data_is_rejected(changes):

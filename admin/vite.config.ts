@@ -8,5 +8,6 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     restoreMocks: true,
     unstubGlobals: true,
+    testTimeout: 20_000, // whole pages in a pretend browser, on a laptop
   },
 })

@@ -31,4 +31,9 @@ export const theme = createTheme({
   fontFamily: 'Figtree, system-ui, sans-serif',
   headings: { fontFamily: 'Lora, Georgia, serif', fontWeight: '400' },
   defaultRadius: 'md',
+  components: {
+    InputWrapper: {
+      styles: { description: { fontSize: 13, marginBottom: 4 }, error: { fontSize: 13 } },
+    },
+  },
 })

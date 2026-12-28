@@ -2,7 +2,7 @@ r"""Create an admin account (e.g. the first super admin) from the command line.
 
     cd backend; .venv\Scripts\activate
     python -m app.scripts.create_admin --name "Full Name" --email you@example.com
-    python -m app.scripts.create_admin --name "..." --email ... --role clinic_manager --clinic-id 3
+    python -m app.scripts.create_admin --name "..." --email ... --role moderator
 
 The password is typed twice without being shown, so it never appears on screen, in the shell
 history or in any file.
@@ -11,44 +11,33 @@ history or in any file.
 import argparse
 import getpass
 import sys
-from typing import Annotated
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ValidationError, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import Admin
-from app.models.choices import ADMIN_ROLES
+from app.models.choices import DASHBOARD_ROLES
 from app.repositories import admin_repository
-from app.schemas.auth import FullName, NewEmail, NewPassword
-
-# stricter than the 8 required for app users: an admin account can change rules and see all
-# appointments
-ADMIN_PASSWORD_MIN_LENGTH = 12
+from app.schemas.admin import ADMIN_PASSWORD_MIN_LENGTH, NewAdminPassword
+from app.schemas.auth import FullName, NewEmail
+from app.services import audit_service
 
 
 class NewAdmin(BaseModel):
     full_name: FullName
     email: NewEmail
-    password: Annotated[NewPassword, Field(min_length=ADMIN_PASSWORD_MIN_LENGTH)]
+    password: NewAdminPassword
     role: str = "super_admin"
-    clinic_id: int | None = None
 
     @field_validator("role")
     @classmethod
     def known_role(cls, value: str) -> str:
-        if value not in ADMIN_ROLES:
-            raise ValueError(f"Role must be one of: {', '.join(ADMIN_ROLES)}")
+        if value not in DASHBOARD_ROLES:
+            raise ValueError(f"Role must be one of: {', '.join(DASHBOARD_ROLES)}")
         return value
-
-    @model_validator(mode="after")
-    def clinic_only_for_managers(self) -> "NewAdmin":
-        # same rule as the admins table CHECK constraint, with a readable message
-        if (self.role == "clinic_manager") != (self.clinic_id is not None):
-            raise ValueError("A clinic id is required for clinic managers and only for them")
-        return self
 
 
 class AdminCreationError(Exception):
@@ -65,12 +54,16 @@ def create_admin(db: Session, data: NewAdmin) -> Admin:
             email=data.email,
             password_hash=hash_password(data.password),
             role=data.role,
-            clinic_id=data.clinic_id,
         )
+        audit_service.record(
+            db, None, "admin.created",
+            area="admins", target_id=admin.id, label=admin.full_name,
+            after={"full_name": admin.full_name, "email": admin.email, "role": admin.role},
+        )  # fmt: skip
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise AdminCreationError("Could not create the admin (does the clinic exist?)") from None
+        raise AdminCreationError("Could not create the admin") from None
     return admin
 
 
@@ -78,8 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Create an admin account.")
     parser.add_argument("--name", required=True, help="full name")
     parser.add_argument("--email", required=True)
-    parser.add_argument("--role", default="super_admin", choices=ADMIN_ROLES)
-    parser.add_argument("--clinic-id", type=int, help="required for clinic_manager")
+    parser.add_argument("--role", default="super_admin", choices=DASHBOARD_ROLES)
     args = parser.parse_args(argv)
 
     password = getpass.getpass(f"Password (at least {ADMIN_PASSWORD_MIN_LENGTH} characters): ")
@@ -93,7 +85,6 @@ def main(argv: list[str] | None = None) -> int:
             email=args.email,
             password=password,
             role=args.role,
-            clinic_id=args.clinic_id,
         )
     except ValidationError as exc:
         for error in exc.errors():
