@@ -1407,3 +1407,6 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     so, the product is never sent twice). The preview is a `data:` address: vercel.json's rules refuse `blob:`. FileButton must be
     reset after each choice, or the same file cannot be chosen again. Tests wait up to 5 s for something to appear (a busy
     laptop needs more than 1 s). 107 website tests, 9 more deliberate breaks caught.
+    A real picture upload from the website to Cloudinary was NOT tried online (the student's decision).
+    PR #49 squash-merged 2026-12-28, tag `phase7-step4`. Daily summary Day 28 (28 December 2026) written. Branch of Step 5
+    (rules; plan it first): `mostafa/feature/phase7-step5-rules`.
