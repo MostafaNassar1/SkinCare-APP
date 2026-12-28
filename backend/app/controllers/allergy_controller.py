@@ -20,6 +20,8 @@ def get_allergies(db: Session, user: User) -> AllergiesOut:
 
 def replace_allergies(db: Session, user: User, data: AllergiesUpdate) -> AllergiesOut:
     """The routine generator never recommends an ingredient on this list."""
+    # first: from here on, an admin cannot delete or change an ingredient until this is saved
+    before = routine_safety_service.snapshot(db, user)
     wanted = set(data.ingredient_ids)  # duplicates are merged
     found = {i.id for i in ingredient_repository.get_by_ids(db, wanted)}
     unknown = sorted(wanted - found)
@@ -31,7 +33,6 @@ def replace_allergies(db: Session, user: User, data: AllergiesUpdate) -> Allergi
             [{"field": "ingredient_ids", "message": f"Unknown ingredient ids: {unknown}"}],
         )
 
-    before = routine_safety_service.snapshot(db, user)
     ingredient_repository.replace_allergies(db, user.id, wanted)
     user_repository.get_or_create_profile(db, user).other_allergies_notes = (
         data.other_allergies_notes

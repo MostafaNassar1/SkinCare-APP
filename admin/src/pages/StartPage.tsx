@@ -11,9 +11,7 @@ export function StartPage() {
       <PageHead title={`Hello, ${admin.full_name}`} subtitle={`You are logged in as ${roleNames[admin.role].toLowerCase()}.`} />
       <Paper withBorder p="lg" radius="lg">
         <Text>
-          {admin.role === 'super_admin'
-            ? 'Choose a page in the menu. More pages are added step by step.'
-            : 'Your pages (ingredients, products, rules...) will appear in the menu as they are built.'}
+          Choose a page in the menu. More pages are added step by step.
         </Text>
       </Paper>
     </>

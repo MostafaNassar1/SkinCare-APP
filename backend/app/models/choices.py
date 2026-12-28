@@ -42,12 +42,14 @@ APPOINTMENT_STATUSES = ("scheduled", "pending", "accepted", "rejected", "complet
 CALENDAR_EVENT_TYPES = ("routine_reminder", "appointment", "custom")
 
 # event_reminder: a personal calendar event, 2 hours before (migration 0024)
+# routine_paused: an admin's change made a product of the saved routine unsafe (migration 0027)
 NOTIFICATION_TYPES = (
     "reminder",
     "weather_alert",
     "achievement",
     "appointment_update",
     "event_reminder",
+    "routine_paused",
 )
 DEVICE_PLATFORMS = ("android", "ios")
 

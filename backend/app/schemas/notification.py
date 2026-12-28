@@ -10,7 +10,8 @@ class NotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    # reminder / weather_alert / achievement / appointment_update / event_reminder
+    # reminder / weather_alert / achievement / appointment_update / event_reminder /
+    # routine_paused (an admin's change made a product unsafe: GET /me/routine/paused says why)
     type: Literal[NOTIFICATION_TYPES]
     title: str | None
     message: str

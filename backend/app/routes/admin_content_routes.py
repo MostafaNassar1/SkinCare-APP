@@ -1,0 +1,86 @@
+"""The admin website's content pages: what the app recommends and says. Super admins and
+moderators; a rule that is stricter is named on its endpoint."""
+
+from fastapi import APIRouter, BackgroundTasks, Depends, status
+
+from app.controllers import admin_conflicts_controller, admin_ingredients_controller
+from app.core.dependencies import CurrentAdmin
+from app.routes.admin_routes import DB, private_answer
+from app.schemas.admin_content import (
+    AdminIngredientOut,
+    ConflictCreate,
+    ConflictOut,
+    ConflictUpdate,
+    IngredientCreate,
+    IngredientSaved,
+    IngredientUpdate,
+)
+
+ingredients_router = APIRouter(
+    prefix="/admin/ingredients",
+    tags=["Admin ingredients"],
+    dependencies=[Depends(private_answer)],
+)
+conflicts_router = APIRouter(
+    prefix="/admin/conflicts", tags=["Admin conflicts"], dependencies=[Depends(private_answer)]
+)
+
+
+@ingredients_router.get("", response_model=list[AdminIngredientOut])
+def list_ingredients(admin: CurrentAdmin, db: DB):
+    """Every ingredient by name, with the number of active products that contain it."""
+    return admin_ingredients_controller.list_all(db)
+
+
+@ingredients_router.post(
+    "", response_model=AdminIngredientOut, status_code=status.HTTP_201_CREATED
+)
+def add_ingredient(data: IngredientCreate, admin: CurrentAdmin, db: DB):
+    """409 `ingredient_exists` (upper and lower case count as the same name)."""
+    return admin_ingredients_controller.create(db, admin, data)
+
+
+@ingredients_router.patch("/{ingredient_id}", response_model=IngredientSaved)
+def change_ingredient(
+    ingredient_id: int,
+    data: IngredientUpdate,
+    admin: CurrentAdmin,
+    db: DB,
+    background: BackgroundTasks,
+):
+    """Changing the pregnancy flag pauses or resumes steps in saved routines: without `confirm`
+    nothing is saved and 409 `confirmation_needed` says how many (details = SafetyImpact). Only a
+    super admin may remove a flag (403 `super_admin_required`). 409 `ingredient_exists`,
+    `ingredient_protected`; 404 `ingredient_not_found`."""
+    return admin_ingredients_controller.update(db, admin, ingredient_id, data, background)
+
+
+@ingredients_router.delete("/{ingredient_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ingredient(ingredient_id: int, admin: CurrentAdmin, db: DB) -> None:
+    """Only one that nothing uses: 409 `ingredient_in_use` (details.used_by)."""
+    admin_ingredients_controller.delete(db, admin, ingredient_id)
+
+
+@conflicts_router.get("", response_model=list[ConflictOut])
+def list_conflicts(admin: CurrentAdmin, db: DB):
+    """Every pair, by name."""
+    return admin_conflicts_controller.list_all(db)
+
+
+@conflicts_router.post("", response_model=ConflictOut, status_code=status.HTTP_201_CREATED)
+def add_conflict(data: ConflictCreate, admin: CurrentAdmin, db: DB):
+    """Applies the next time a routine is saved. 409 `conflict_exists` (in any order), 404
+    `ingredient_not_found`."""
+    return admin_conflicts_controller.create(db, admin, data)
+
+
+@conflicts_router.patch("/{conflict_id}", response_model=ConflictOut)
+def change_conflict(conflict_id: int, data: ConflictUpdate, admin: CurrentAdmin, db: DB):
+    """The reason, which users read. 404 `conflict_not_found`."""
+    return admin_conflicts_controller.update(db, admin, conflict_id, data)
+
+
+@conflicts_router.delete("/{conflict_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conflict(conflict_id: int, admin: CurrentAdmin, db: DB) -> None:
+    """The two may share an evening again, from the next time a routine is saved."""
+    admin_conflicts_controller.delete(db, admin, conflict_id)

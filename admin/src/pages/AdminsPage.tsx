@@ -2,9 +2,10 @@ import {
   Button, Center, Group, Loader, Modal, Paper, Select, Stack, Table, Text, TextInput,
   UnstyledButton,
 } from '@mantine/core'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { roleNames, type Admin, type Role } from '../api/types'
+import { useChange } from '../api/useChange'
 import { newPasswordProblem, PASSWORD_MIN_LENGTH } from '../auth/passwordRules'
 import { useAdmin, useSession } from '../auth/useSession'
 import { PageHead } from '../components/PageHead'
@@ -17,6 +18,7 @@ const roles = Object.entries(roleNames).map(([value, label]) => ({ value, label 
 
 const abilities: [string, boolean, boolean][] = [
   ['Ingredients, products, rules, tips, badges', true, true],
+  ['Remove a pregnancy warning', true, false],
   ['Dashboard and reports', true, true],
   ['Look up a user account', true, true],
   ['Disable a user account', true, false],
@@ -124,28 +126,11 @@ export function AdminsPage() {
   )
 }
 
-/** Sends a change, then reads the lists again. */
-function useAdminChange(onDone: () => void) {
-  const session = useSession()
-  const client = useQueryClient()
-  return useMutation({
-    networkMode: 'always',
-    mutationFn: ({ method, path, body }: {
-      method: 'POST' | 'PATCH' | 'PUT'; path: string; body: unknown
-    }) => session.request(method, path, body),
-    onSuccess: onDone,
-    onSettled: () => Promise.all([
-      client.invalidateQueries({ queryKey: ['admins'] }),
-      client.invalidateQueries({ queryKey: ['audit'] }),
-    ]),
-  })
-}
-
 const temporaryHelp =
   `At least ${PASSWORD_MIN_LENGTH} characters. Give it to them in person or by phone. They choose their own at the first login.`
 
 function AddAdmin({ onDone }: { onDone: () => void }) {
-  const change = useAdminChange(onDone)
+  const change = useChange(['admins'], onDone)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('moderator')
@@ -194,7 +179,7 @@ function AddAdmin({ onDone }: { onDone: () => void }) {
 }
 
 function EditAdmin({ admin, onDone }: { admin: Admin; onDone: () => void }) {
-  const change = useAdminChange(onDone)
+  const change = useChange(['admins'], onDone)
   const path = `/admin/admins/${admin.id}`
   const [view, setView] = useState<'details' | 'password' | 'disable'>('details')
   const [name, setName] = useState(admin.full_name)

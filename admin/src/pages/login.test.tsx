@@ -93,7 +93,7 @@ test('a reload while the server is off keeps the session', async () => {
 test('a super admin sees every page, a moderator only their own', async () => {
   openLoggedIn(backend)
   const names = (await menu()).getAllByRole('link').map((link) => link.textContent)
-  expect(names).toEqual(['Start', 'Admin accounts', 'Audit log'])
+  expect(names).toEqual(['Start', 'Ingredients', 'Conflicts', 'Admin accounts', 'Audit log'])
 })
 
 test('a moderator does not see the super admin pages, not even by their address', async () => {
@@ -101,7 +101,8 @@ test('a moderator does not see the super admin pages, not even by their address'
   openLoggedIn(backend, '/admins')
 
   expect(await screen.findByRole('heading', { name: 'For super admins only' })).toBeVisible()
-  expect((await menu()).getAllByRole('link').map((l) => l.textContent)).toEqual(['Start'])
+  expect((await menu()).getAllByRole('link').map((l) => l.textContent))
+    .toEqual(['Start', 'Ingredients', 'Conflicts'])
   expect(backend.calls('GET /admin/admins')).toHaveLength(0)
 })
 

@@ -4,6 +4,8 @@ import { Shell } from './components/Shell'
 import { AdminsPage } from './pages/AdminsPage'
 import { AuditPage } from './pages/AuditPage'
 import { ChoosePasswordPage } from './pages/ChoosePasswordPage'
+import { ConflictsPage } from './pages/ConflictsPage'
+import { IngredientsPage } from './pages/IngredientsPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { StartPage } from './pages/StartPage'
@@ -19,6 +21,8 @@ export const routes: RouteObject[] = [
     element: <RequireAdmin><Shell /></RequireAdmin>,
     children: [
       { path: '/', element: <StartPage /> },
+      { path: '/ingredients', element: <IngredientsPage /> },
+      { path: '/conflicts', element: <ConflictsPage /> },
       { path: '/admins', element: <SuperAdminOnly><AdminsPage /></SuperAdminOnly> },
       { path: '/audit-log', element: <SuperAdminOnly><AuditPage /></SuperAdminOnly> },
     ],

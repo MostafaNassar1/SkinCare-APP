@@ -166,6 +166,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   (downgrade deletes those notifications).
   `0025` = admin_login_attempts (login lock).
   `0026` = admins.must_change_password.
+  `0027` = notification type `routine_paused` (downgrade deletes those notifications).
   Dev DB has the 1,332 imported places.
 - Run: `cd backend; .venv\Scripts\activate; uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs
 - Mobile (`mobile/`, see its README): Flutter **3.47.9** at `C:\flutter\3.47.9\flutter\bin` (user PATH;
@@ -1338,3 +1339,33 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     super admin created with create_admin, login, moderator added, temporary password replaced, disabled account refused at
     login (403) and enabled again, 5th wrong password = 429. Not repeated online, covered by automated tests only: the right
     password during a lock, and an open session ending when its account is disabled. To test a branch on Vercel: admin/README.md.
+    PR #47 squash-merged 2026-12-28, tag `phase7-step2`.
+  - Step 3 (ingredients + conflicts, branch `mostafa/feature/phase7-step3-ingredients`). Parts: 3.1 ingredients + safety
+    refresh (server) · 3.2 conflicts (server) · 3.3 website pages · 3.4 real test. Decisions (2026-12-28): affected users get a
+    push that never says why (lock screens); every admin may ADD a pregnancy flag, only a super admin may REMOVE one (or
+    delete a flagged ingredient). 3.1 done 2026-12-28: `routes/admin_content_routes.py` (`CurrentAdmin`) `GET/POST
+    /admin/ingredients`, `PATCH/DELETE /admin/ingredients/{id}`. Changing the flag without `confirm` = the real change, counted,
+    then rolled back: 409 `confirmation_needed` (details effect pause | resume, users, steps, products; fewer than 5 users =
+    null). `routine_safety_service.change_for_everyone` (reuse it in Step 4 when a product's ingredients change) pauses /
+    resumes for all users in the same transaction as the flag and the audit line. Lock: users' requests take
+    `ingredient_repository.hold_safety_data` (inside `snapshot` and the routine save), admins `lock_safety_data` first: a
+    pregnancy declared or a routine saved at the same moment is never missed. Delete: 409 `ingredient_in_use`
+    (details.used_by; the DB would delete allergies and conflicts silently). "Fragrance (Parfum)" and "Essential Oils" are found
+    BY NAME by the filter: 409 `ingredient_protected` on rename / delete. Notification type `routine_paused` (0027): the
+    installed app shows it in the inbox and opens the inbox on a tap. 1,429 backend tests, 19 deliberate breaks caught.
+    Break scripts run on COPIES of backend/ + database/ in parallel, accept only `FAILED` (never `ERROR`: a copy that cannot
+    start looks like a catch) and first check that an unbroken copy passes.
+    3.2 done 2026-12-28 (no migration; dev DB at 0027): `GET/POST /admin/conflicts` {ingredient_ids: two, reason}, `PATCH`
+    (reason only) / `DELETE /admin/conflicts/{id}`; answers `first` + `second` by name; 409 `conflict_exists` in any order, 404
+    `conflict_not_found`. The reason is one sentence users read (a missing full stop is added). Saved routines are not touched:
+    a change applies at the next save. 1,438 backend tests, 11 deliberate breaks caught.
+    3.3 done 2026-12-28 (website): `pages/IngredientsPage.tsx` (pages 5-6; the edit form is a window over the list, then the
+    number before saving), `pages/ConflictsPage.tsx` (page 7). Shared, reuse them: `api/useChange.ts` (send a change, re-read
+    the lists + audit log), `components/Pager.tsx` + `paging.ts` (10 rows), `Notice` / `Tag` tone "alert" (red, safety only).
+    Forms use `noValidate` (else the browser's own pop-up hides our message). 78 website tests, 16 deliberate breaks caught
+    (copies in `admin/.tmp-breaks/`, which find node_modules above them; removed at the end). Real Chrome run on a throwaway
+    database: 7 pregnant users paused + told, the not pregnant one untouched. Pictures: `Documentation\Phase 7 Step 3 -
+    Ingredients and Conflicts Pages.png`.
+    3.4 real test by the student (2026-12-28, Vercel + ngrok + production, now at migration 0027, 0 server errors): an ingredient
+    of their own routine flagged on the website → push + red card on the real phone → flag removed → step back; a test ingredient
+    and conflict added, the delete refused while the conflict used it, then both deleted; all six changes in the audit log.
