@@ -3,17 +3,25 @@ moderators; a rule that is stricter is named on its endpoint."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 
-from app.controllers import admin_conflicts_controller, admin_ingredients_controller
+from app.controllers import (
+    admin_conflicts_controller,
+    admin_ingredients_controller,
+    admin_products_controller,
+)
 from app.core.dependencies import CurrentAdmin
 from app.routes.admin_routes import DB, private_answer
 from app.schemas.admin_content import (
     AdminIngredientOut,
+    AdminProductOut,
     ConflictCreate,
     ConflictOut,
     ConflictUpdate,
     IngredientCreate,
     IngredientSaved,
     IngredientUpdate,
+    ProductCreate,
+    ProductSaved,
+    ProductUpdate,
 )
 
 ingredients_router = APIRouter(
@@ -23,6 +31,9 @@ ingredients_router = APIRouter(
 )
 conflicts_router = APIRouter(
     prefix="/admin/conflicts", tags=["Admin conflicts"], dependencies=[Depends(private_answer)]
+)
+products_router = APIRouter(
+    prefix="/admin/products", tags=["Admin products"], dependencies=[Depends(private_answer)]
 )
 
 
@@ -84,3 +95,32 @@ def change_conflict(conflict_id: int, data: ConflictUpdate, admin: CurrentAdmin,
 def delete_conflict(conflict_id: int, admin: CurrentAdmin, db: DB) -> None:
     """The two may share an evening again, from the next time a routine is saved."""
     admin_conflicts_controller.delete(db, admin, conflict_id)
+
+
+@products_router.get("", response_model=list[AdminProductOut])
+def list_products(admin: CurrentAdmin, db: DB):
+    """Every product by brand and name, retired ones too."""
+    return admin_products_controller.list_all(db)
+
+
+@products_router.post("", response_model=AdminProductOut, status_code=status.HTTP_201_CREATED)
+def add_product(data: ProductCreate, admin: CurrentAdmin, db: DB):
+    """Offered to nobody until a rule uses it. 409 `product_exists`, 422 `unknown_ingredient`."""
+    return admin_products_controller.create(db, admin, data)
+
+
+@products_router.patch("/{product_id}", response_model=ProductSaved)
+def change_product(
+    product_id: int,
+    data: ProductUpdate,
+    admin: CurrentAdmin,
+    db: DB,
+    background: BackgroundTasks,
+):
+    """Changing the ingredients pauses or resumes steps in saved routines: without `confirm`
+    nothing is saved and 409 `confirmation_needed` says how many (details = SafetyImpact). Only a
+    super admin may remove an ingredient or offer the product to sensitive skin (403
+    `super_admin_required`). `is_active` false = retired: 409 `last_product_of_rule`
+    (details.rules). 409 `product_exists`, `product_in_rule`; 404 `product_not_found`; 422
+    `unknown_ingredient`."""
+    return admin_products_controller.update(db, admin, product_id, data, background)

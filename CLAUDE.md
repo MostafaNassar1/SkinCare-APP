@@ -1369,3 +1369,17 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     3.4 real test by the student (2026-12-28, Vercel + ngrok + production, now at migration 0027, 0 server errors): an ingredient
     of their own routine flagged on the website → push + red card on the real phone → flag removed → step back; a test ingredient
     and conflict added, the delete refused while the conflict used it, then both deleted; all six changes in the audit log.
+    PR #48 squash-merged 2026-12-28, tag `phase7-step3`.
+  - Step 4 (products + review list, branch `mostafa/feature/phase7-step4-products`). Parts: 4.1 products (server) · 4.2
+    pictures + review list (server) · 4.3 website pages 8-10 · 4.4 real test. Decision (2026-12-28): every admin may make a
+    product stricter; only a super admin may remove an ingredient from one or turn on "Offer to sensitive skin".
+    4.1 done 2026-12-28 (no migration): `GET/POST /admin/products`, `PATCH /admin/products/{id}` (`ingredients` = the whole
+    list [{id, concentration}]; `is_active` false = retired, never deleted; saved routines keep a retired product, but editing
+    that step asks for another one). A changed list of ingredients asks first (409 `confirmation_needed`, effect also "both"),
+    then pauses / resumes. `change_for_everyone(db, users, change)` now takes the USERS: `users_with_ingredients` for an
+    ingredient, `users_with_product` for a product (an ingredient just added is in nobody's routine yet). Shared by both pages:
+    `services/safety_change_service.py` (`confirm`, `tell`). 409 `product_exists`, `product_in_rule` (step cannot change while
+    any rule uses it), `last_product_of_rule` (details.rules); 422 `unknown_ingredient`. A new product is offered to nobody until a
+    rule uses it (Step 5). "Offer to sensitive skin" applies to new recommendations only (saved routines: known limit of 5.6).
+    1,474 backend tests, 25 deliberate breaks caught. Possible extra after the scope: warn when the pasted INCI list names an
+    ingredient that is not ticked. For 4.2: `add_suggestion` checks only pending names, so a rejected one comes back.

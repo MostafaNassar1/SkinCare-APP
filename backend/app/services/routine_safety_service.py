@@ -13,12 +13,12 @@ How to use: `before = snapshot(...)`, change the profile or the allergies, `refr
 The caller commits.
 
 When an ADMIN changes what is unsafe (Phase 7 Step 3), `change_for_everyone` does the same for
-every user whose saved routine holds that ingredient. The two directions wait for each other
+every user whose saved routine may be concerned. The two directions wait for each other
 (`ingredient_repository.hold_safety_data` / `lock_safety_data`): without it, a user saving a routine
 or declaring a pregnancy at the same moment as the admin's change would be missed by both.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -110,15 +110,18 @@ def refresh(db: Session, user: User, before: Unsafe) -> Changed:
 
 
 def change_for_everyone(
-    db: Session, ingredient_ids: Iterable[int], change: Callable[[], None]
+    db: Session, users: list[User], change: Callable[[], None]
 ) -> list[Changed]:
-    """Make an admin's change to these ingredients (`change`) and pause / resume the steps it makes
-    unsafe / safe again, for every user. Returns only the users whose routine changed.
+    """Make an admin's change (`change`) and pause / resume the steps it makes unsafe / safe again.
+    Returns only the users whose routine changed.
+
+    `users` = everyone it may concern, read BEFORE the change: `users_with_ingredients` when an
+    ingredient changes, `users_with_product` when a product's contents change (an ingredient just
+    added to a product is in nobody's routine yet, so searching by ingredient would miss them).
 
     The caller holds `lock_safety_data` and commits everything together, or rolls back (that is
     how the website asks "this affects N routines" first: the real change, undone).
     """
-    users = routine_repository.users_with_ingredients(db, ingredient_ids)
     before = {user.id: _unsafe(db, user) for user in users}
     change()
     results = [refresh(db, user, before[user.id]) for user in users]

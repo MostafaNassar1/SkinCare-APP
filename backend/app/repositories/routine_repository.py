@@ -57,6 +57,16 @@ def users_with_ingredients(db: Session, ingredient_ids: Iterable[int]) -> list[U
     return list(db.scalars(select(User).where(User.id.in_(holding)).order_by(User.id)))
 
 
+def users_with_product(db: Session, product_id: int) -> list[User]:
+    """Users whose active routine holds this catalogue product, in the same fixed order."""
+    holding = (
+        select(Routine.user_id)
+        .join(RoutineStep, RoutineStep.routine_id == Routine.id)
+        .where(Routine.is_active, RoutineStep.product_id == product_id)
+    )
+    return list(db.scalars(select(User).where(User.id.in_(holding)).order_by(User.id)))
+
+
 def deactivate_all(db: Session, user_id: int) -> None:
     """Before a new routine becomes active (at most one active routine per user)."""
     db.execute(
