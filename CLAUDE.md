@@ -1399,5 +1399,5 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     "No rule yet" = offered to nobody. Each ingredient has a concentration field (not in the deck). Shared: `components/
     SafetyQuestion.tsx` (the number before saving), `format.ts`; `apiSend` sends a File as it is. Found by the real Chrome run: after
     "Add to products" the form disappeared, because the list already said "added" (now read once, when the page opens). 103 website
-    tests, 25 deliberate breaks caught. In Vitest, paste long texts instead of typing them (typing is slow and times out).
+    tests, 24 deliberate breaks caught. In Vitest, paste long texts instead of typing them (typing is slow and times out).
     Pictures: `Documentation\Phase 7 Step 4 - Products and Review List Pages.png`.
