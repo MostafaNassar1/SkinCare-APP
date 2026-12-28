@@ -31,6 +31,38 @@ export interface AuditEntry {
   after: Record<string, unknown>
 }
 
+export type IngredientKind = 'active' | 'allergen'
+
+export interface Ingredient {
+  id: number
+  name: string
+  description: string | null
+  kind: IngredientKind
+  /** false = not flagged: it never means "safe in pregnancy" */
+  avoid_during_pregnancy: boolean
+  /** active products that contain it */
+  products: number
+  /** the fragrance filter finds it by name: no rename, no delete */
+  protected: boolean
+}
+
+/** Details of the refusal `confirmation_needed`; null = fewer than 5 users. */
+export interface SafetyImpact {
+  effect: 'pause' | 'resume'
+  users: number | null
+  steps: number | null
+  products: number
+}
+
+export interface Conflict {
+  id: number
+  first: { id: number; name: string }
+  second: { id: number; name: string }
+  reason: string
+}
+
+export const kindNames: Record<IngredientKind, string> = { active: 'Active', allergen: 'Allergen' }
+
 export const roleNames: Record<Role, string> = {
   super_admin: 'Super admin',
   moderator: 'Moderator',

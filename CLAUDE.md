@@ -1359,3 +1359,10 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     (reason only) / `DELETE /admin/conflicts/{id}`; answers `first` + `second` by name; 409 `conflict_exists` in any order, 404
     `conflict_not_found`. The reason is one sentence users read (a missing full stop is added). Saved routines are not touched:
     a change applies at the next save. 1,438 backend tests, 11 deliberate breaks caught.
+    3.3 done 2026-12-28 (website): `pages/IngredientsPage.tsx` (pages 5-6; the edit form is a window over the list, then the
+    number before saving), `pages/ConflictsPage.tsx` (page 7). Shared, reuse them: `api/useChange.ts` (send a change, re-read
+    the lists + audit log), `components/Pager.tsx` + `paging.ts` (10 rows), `Notice` / `Tag` tone "alert" (red, safety only).
+    Forms use `noValidate` (else the browser's own pop-up hides our message). 78 website tests, 16 deliberate breaks caught
+    (copies in `admin/.tmp-breaks/`, which find node_modules above them; removed at the end). Real Chrome run on a throwaway
+    database: 7 pregnant users paused + told, the not pregnant one untouched. Pictures: `Documentation\Phase 7 Step 3 -
+    Ingredients and Conflicts Pages.png`.

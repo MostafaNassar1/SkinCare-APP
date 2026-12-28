@@ -91,3 +91,16 @@ test('texts', () => {
   expect(whenText('2026-12-27T10:42:00', new Date('2026-12-28'))).toBe('27 Dec, 10:42')
   expect(whenText('2026-12-27T10:42:00', new Date('2027-01-28'))).toBe('27 Dec 2026, 10:42')
 })
+
+test('ingredients and conflicts are written in words', () => {
+  expect(actionText('ingredient.updated')).toBe('Changed the ingredient')
+  expect(actionText('conflict.deleted')).toBe('Removed the conflict')
+  const flagged = {
+    ...entry, before: { avoid_during_pregnancy: false, kind: 'allergen' },
+    after: { avoid_during_pregnancy: true, kind: 'active' },
+  }
+  expect(changesOf(flagged)).toEqual([
+    { field: 'Kind', before: 'Allergen', after: 'Active' },
+    { field: 'In pregnancy', before: 'Not flagged', after: 'Avoid' },
+  ])
+})

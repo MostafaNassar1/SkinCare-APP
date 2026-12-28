@@ -11,6 +11,13 @@ import { Logo } from './Logo'
 const groups = [
   { title: null, superAdmin: false, pages: [{ path: '/', name: 'Start' }] },
   {
+    title: 'Content', superAdmin: false,
+    pages: [
+      { path: '/ingredients', name: 'Ingredients' },
+      { path: '/conflicts', name: 'Conflicts' },
+    ],
+  },
+  {
     title: 'Super admin only', superAdmin: true,
     pages: [
       { path: '/admins', name: 'Admin accounts' },
