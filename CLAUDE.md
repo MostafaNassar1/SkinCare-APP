@@ -1369,3 +1369,41 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     3.4 real test by the student (2026-12-28, Vercel + ngrok + production, now at migration 0027, 0 server errors): an ingredient
     of their own routine flagged on the website → push + red card on the real phone → flag removed → step back; a test ingredient
     and conflict added, the delete refused while the conflict used it, then both deleted; all six changes in the audit log.
+    PR #48 squash-merged 2026-12-28, tag `phase7-step3`.
+  - Step 4 (products + review list, branch `mostafa/feature/phase7-step4-products`). Parts: 4.1 products (server) · 4.2
+    pictures + review list (server) · 4.3 website pages 8-10 · 4.4 real test. Decision (2026-12-28): every admin may make a
+    product stricter; only a super admin may remove an ingredient from one or turn on "Offer to sensitive skin".
+    4.1 done 2026-12-28 (no migration): `GET/POST /admin/products`, `PATCH /admin/products/{id}` (`ingredients` = the whole
+    list [{id, concentration}]; `is_active` false = retired, never deleted; saved routines keep a retired product, but editing
+    that step asks for another one). A changed list of ingredients asks first (409 `confirmation_needed`, effect also "both"),
+    then pauses / resumes. `change_for_everyone(db, users, change)` now takes the USERS: `users_with_ingredients` for an
+    ingredient, `users_with_product` for a product (an ingredient just added is in nobody's routine yet). Shared by both pages:
+    `services/safety_change_service.py` (`confirm`, `tell`). 409 `product_exists`, `product_in_rule` (step cannot change while
+    any rule uses it), `last_product_of_rule` (details.rules); 422 `unknown_ingredient`. A new product is offered to nobody until a
+    rule uses it (Step 5). "Offer to sensitive skin" applies to new recommendations only (saved routines: known limit of 5.6).
+    1,474 backend tests, 25 deliberate breaks caught. Possible extra after the scope: warn when the pasted INCI list names an
+    ingredient that is not ticked.
+    4.2 done 2026-12-28 (no migration): `PUT /admin/products/{id}/picture` (body = the JPEG / PNG file, max 10 MB, 422
+    `picture_refused`, 503 `picture_unavailable`): a file, never a link (a server that opens any link can be sent to private
+    addresses); decoded and written again at max 800 px (hidden data gone, transparency kept). Always a NEW random name
+    (`skincare/products/admin-...`) and the old picture is never deleted, because development and production share one
+    Cloudinary account. `GET /admin/suggestions` + `PATCH /admin/suggestions/{id}` {status: rejected | pending}: one row per name
+    (capitals and extra spaces do not count), number of users, never who; `POST /admin/products` + `suggestion_id` marks it
+    added in the same transaction (409 `suggestion_added`). `suggestion_repository.add`: a name already decided about keeps its
+    decision (a rejected one no longer comes back at each save). `core/upload.read_body` is shared with the scans. For Step 7: the
+    privacy notice must say that admins see the product names users type. 1,500 backend tests, 23 deliberate breaks caught; the
+    real Cloudinary upload is checked in 4.4.
+    4.3 done 2026-12-28 (website): `pages/ProductsPage.tsx` (page 8), `ProductPage.tsx` (page 9 as a full page: /products/new,
+    /products/new?suggestion=4, /products/7), `ReviewListPage.tsx` (page 10; the menu shows the number waiting). The picture is saved
+    as soon as it is chosen; leaving with unsaved changes asks first; a server that stops while saving never wipes the form.
+    "No rule yet" = offered to nobody. Each ingredient has a concentration field (not in the deck). Shared: `components/
+    SafetyQuestion.tsx` (the number before saving), `format.ts`; `apiSend` sends a File as it is. Found by the real Chrome run: after
+    "Add to products" the form disappeared, because the list already said "added" (now read once, when the page opens). 103 website
+    tests, 24 deliberate breaks caught. In Vitest, paste long texts instead of typing them (typing is slow and times out).
+    Pictures: `Documentation\Phase 7 Step 4 - Products and Review List Pages.png`.
+    4.4 online test (2026-12-28, Vercel + ngrok + production, no migration, 0 server errors): the safety pause and its return, and
+    the review list, work; every product as before. The student's request after it: the picture is chosen ON the "Add a
+    product" form (optional; previewed; sent right after the product is created; a refused picture keeps the product and says
+    so, the product is never sent twice). The preview is a `data:` address: vercel.json's rules refuse `blob:`. FileButton must be
+    reset after each choice, or the same file cannot be chosen again. Tests wait up to 5 s for something to appear (a busy
+    laptop needs more than 1 s). 107 website tests, 9 more deliberate breaks caught.

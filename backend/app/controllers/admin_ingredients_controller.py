@@ -11,26 +11,24 @@ from sqlalchemy.orm import Session
 
 from app.core.admin_access import check_super_admin
 from app.core.exceptions import AppError
-from app.models import Admin, Ingredient, Notification
-from app.repositories import ingredient_repository
+from app.models import Admin, Ingredient
+from app.repositories import ingredient_repository, routine_repository
 from app.schemas.admin_content import (
     AdminIngredientOut,
     IngredientCreate,
     IngredientSaved,
     IngredientUpdate,
-    SafetyImpact,
 )
-from app.services import audit_service, notification_service, routine_safety_service
+from app.services import (
+    audit_service,
+    notification_service,
+    routine_safety_service,
+    safety_change_service,
+)
 from app.services.recommendation_service import PROTECTED_INGREDIENTS
-from app.services.routine_safety_service import Changed
 
 AREA = "ingredients"
 FLAG = "avoid_during_pregnancy"
-SMALL_GROUP = 5  # fewer users than this are never given as a number
-
-# Shown on a locked phone, where others can read it: it never says why (pregnancy, allergy)
-PAUSED_ONE = "A step in your routine was paused. Open the app to see why."
-PAUSED_MANY = "Some steps in your routine were paused. Open the app to see why."
 
 USED_BY = {
     "products": "a product",
@@ -73,32 +71,6 @@ def _check_not_protected(ingredient: Ingredient) -> None:
             f"The fragrance allergy filter needs “{ingredient.name}”: "
             "it cannot be renamed or deleted",
         )
-
-
-def _impact(changes: list[Changed], effect: str, products: int) -> SafetyImpact | None:
-    if not changes:
-        return None
-    small = len(changes) < SMALL_GROUP
-    return SafetyImpact(
-        effect=effect,
-        users=None if small else len(changes),
-        steps=None if small else sum(c.paused + c.resumed for c in changes),
-        products=products,
-    )
-
-
-def _tell(db: Session, changes: list[Changed]) -> list[Notification]:
-    """In each user's inbox, and (after the commit) on their phones."""
-    return [
-        notification_service.notify(
-            db,
-            user_id=c.user_id,
-            type="routine_paused",
-            message=PAUSED_ONE if c.paused == 1 else PAUSED_MANY,
-        )
-        for c in changes
-        if c.paused
-    ]
 
 
 def list_all(db: Session) -> list[AdminIngredientOut]:
@@ -149,21 +121,15 @@ def update(
         db.flush()
 
     if FLAG in after:
-        changes = routine_safety_service.change_for_everyone(db, [ingredient.id], change)
+        users = routine_repository.users_with_ingredients(db, [ingredient.id])
+        changes = routine_safety_service.change_for_everyone(db, users, change)
     else:  # a new name, kind or description makes nothing unsafe
         change()
         changes = []
-    impact = _impact(changes, "pause" if after.get(FLAG) else "resume", products)
-    if impact is not None and not data.confirm:
-        db.rollback()  # nothing is saved: the admin sees the number first
-        raise AppError(
-            409,
-            "confirmation_needed",
-            "This change affects saved routines",
-            impact.model_dump(),
-        )
-
-    notifications = _tell(db, changes)
+    impact = safety_change_service.confirm(
+        db, changes, products=products, confirmed=data.confirm
+    )
+    notifications = safety_change_service.tell(db, changes)
     audit_service.record(
         db, admin, "ingredient.updated",
         area=AREA, target_id=ingredient.id, label=ingredient.name, before=before, after=after,

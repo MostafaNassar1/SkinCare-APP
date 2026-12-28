@@ -28,6 +28,7 @@ export class ServerOfflineError extends Error {
 }
 
 const TIMEOUT_MS = 20_000
+const UPLOAD_TIMEOUT_MS = 90_000
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -37,7 +38,8 @@ export async function apiSend<T>(
   // Without this header ngrok answers a browser's GET with its warning page instead of our data
   const headers: Record<string, string> = { 'ngrok-skip-browser-warning': '1' }
   if (options.token) headers.Authorization = `Bearer ${options.token}`
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  const file = options.body instanceof Blob ? options.body : null // sent as it is
+  if (options.body !== undefined) headers['Content-Type'] = file?.type || 'application/json'
 
   let response: Response
   let body: unknown
@@ -45,8 +47,8 @@ export async function apiSend<T>(
     response = await fetch(API_BASE_URL + path, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      body: file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+      signal: AbortSignal.timeout(file ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
     })
     if (response.status === 204) return undefined as T
     // Our backend always sends JSON; ngrok's own pages are HTML, so they fail here

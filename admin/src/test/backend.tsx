@@ -13,7 +13,7 @@ export const moderator: Admin = {
   ...boss, id: 2, full_name: 'Mod Admin', email: 'mod@example.com', role: 'moderator',
 }
 
-export interface Sent { method: string; path: string; body: any; token: string | null }
+export interface Sent { method: string; path: string; body: any; token: string | null; type: string | null }
 type Answer = Response | Promise<Response>
 type Handler = (sent: Sent) => Answer
 
@@ -43,8 +43,9 @@ export class FakeBackend {
       const sent: Sent = {
         method: init.method ?? 'GET',
         path: pathname + search,
-        body: init.body ? JSON.parse(init.body as string) : undefined,
+        body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body ?? undefined,
         token: new Headers(init.headers).get('Authorization')?.replace('Bearer ', '') ?? null,
+        type: new Headers(init.headers).get('Content-Type'),
       }
       this.sent.push(sent)
       const own = this.#handlers.get(`${sent.method} ${pathname}`)
@@ -73,6 +74,8 @@ export class FakeBackend {
     switch (`${sent.method} ${path}`) {
       case 'GET /health':
         return Response.json({ status: 'ok', database: 'connected' })
+      case 'GET /admin/suggestions': // read by the menu of every page
+        return Response.json([])
       case 'POST /admin/auth/login':
         return sent.body.password === 'right-password'
           ? Response.json({ ...this.issue(), admin: this.admin })

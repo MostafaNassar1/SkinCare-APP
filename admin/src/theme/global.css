@@ -17,7 +17,7 @@ body { background: #f6f8f7; }
     url('/leaf_shadow_white.webp') center / cover;
 }
 
-.link { color: #2f6f6a; font-weight: 600; font-size: 14px; }
+.link { text-decoration: none; color: #2f6f6a; font-weight: 600; font-size: 14px; }
 .link:hover { text-decoration: underline; }
 .tag { display: inline-block; border-radius: 7px; padding: 2px 9px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .nav { border-radius: 8px; font-weight: 500; }
@@ -25,3 +25,7 @@ body { background: #f6f8f7; }
 .table { background: #fff; border: 1px solid #dde5e3; border-radius: 14px; overflow: hidden; }
 .table th { font-size: 13px; color: #5e6e6b; font-weight: 600; background: #f6f8f7; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.long { overflow-wrap: anywhere; white-space: pre-line; }
+.count { min-width: 22px; padding: 1px 6px; border-radius: 11px; background: #2f6f6a; color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
+.product-form { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+@media (max-width: 1000px) { .product-form { grid-template-columns: minmax(0, 1fr); } }

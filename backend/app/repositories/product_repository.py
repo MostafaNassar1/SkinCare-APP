@@ -1,7 +1,7 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, aliased
 
 from app.models import (
     ConcernRecommendationMapping,
@@ -9,7 +9,6 @@ from app.models import (
     IngredientConflict,
     Product,
     ProductIngredient,
-    ProductSuggestion,
     RoutineStepIngredient,
     RuleProduct,
     SkinConcern,
@@ -91,19 +90,6 @@ def conflict_pairs(db: Session) -> dict[frozenset[int], str]:
     }
 
 
-def add_suggestion(db: Session, *, user_id: int, name: str, step_category: str) -> None:
-    """Put a user's own product on the admin review list (once per user and name)."""
-    already = db.scalar(
-        select(ProductSuggestion.id).where(
-            ProductSuggestion.user_id == user_id,
-            func.lower(ProductSuggestion.name) == name.lower(),
-            ProductSuggestion.status == "pending",
-        )
-    )
-    if already is None:
-        db.add(ProductSuggestion(user_id=user_id, name=name, step_category=step_category))
-
-
 def get_by_ids(db: Session, product_ids: Iterable[int]) -> dict[int, Product]:
     return {
         product.id: product
@@ -124,3 +110,106 @@ def key_ingredients(db: Session, product_ids: Iterable[int]) -> dict[int, list[s
         label = f"{name} {concentration}" if concentration else name
         by_product.setdefault(product_id, []).append(label)
     return by_product
+
+
+# ---------- The admin website (Phase 7 Step 4) ----------
+
+
+def list_all(db: Session) -> list[Product]:
+    return list(db.scalars(select(Product).order_by(Product.brand, Product.name)))
+
+
+def get(db: Session, product_id: int) -> Product | None:
+    """Read again from the database (another admin may just have changed it)."""
+    return db.scalar(
+        select(Product).where(Product.id == product_id).execution_options(populate_existing=True)
+    )
+
+
+def name_exists(db: Session, brand: str, name: str, *, except_id: int | None = None) -> bool:
+    """Upper and lower case count as the same name."""
+    query = select(Product.id).where(
+        func.lower(Product.brand) == brand.lower(), func.lower(Product.name) == name.lower()
+    )
+    if except_id is not None:
+        query = query.where(Product.id != except_id)
+    return db.scalar(query.limit(1)) is not None
+
+
+def add(db: Session, product: Product) -> Product:
+    db.add(product)
+    db.flush()
+    return product
+
+
+def contents(
+    db: Session, product_ids: Iterable[int]
+) -> dict[int, list[tuple[Ingredient, str | None]]]:
+    """product id -> its ingredients by name, with the concentration the brand states."""
+    by_product: dict[int, list[tuple[Ingredient, str | None]]] = {i: [] for i in product_ids}
+    for product_id, ingredient, concentration in db.execute(
+        select(ProductIngredient.product_id, Ingredient, ProductIngredient.concentration)
+        .join(Ingredient, Ingredient.id == ProductIngredient.ingredient_id)
+        .where(ProductIngredient.product_id.in_(list(by_product)))
+        .order_by(Ingredient.name)
+    ):
+        by_product[product_id].append((ingredient, concentration))
+    return by_product
+
+
+def set_contents(db: Session, product_id: int, wanted: Mapping[int, str | None]) -> None:
+    """The product contains exactly these (ingredient id -> concentration)."""
+    db.execute(delete(ProductIngredient).where(ProductIngredient.product_id == product_id))
+    db.add_all(
+        ProductIngredient(product_id=product_id, ingredient_id=i, concentration=c)
+        for i, c in wanted.items()
+    )
+    db.flush()
+
+
+def active_rule_counts(db: Session, product_ids: Iterable[int]) -> dict[int, int]:
+    """product id -> number of active rules that offer it."""
+    return dict(
+        db.execute(
+            select(RuleProduct.product_id, func.count())
+            .join(ConcernRecommendationMapping)
+            .where(
+                RuleProduct.product_id.in_(list(product_ids)),
+                ConcernRecommendationMapping.is_active,
+            )
+            .group_by(RuleProduct.product_id)
+        ).all()
+    )
+
+
+def in_a_rule(db: Session, product_id: int) -> bool:
+    """Active or not: an inactive rule may be switched on again."""
+    return db.scalar(select(select(1).where(RuleProduct.product_id == product_id).exists()))
+
+
+def rules_left_empty(db: Session, product_id: int) -> list[str]:
+    """Titles of the active rules whose only active product is this one."""
+    other = aliased(RuleProduct)
+    another = (
+        select(1)
+        .select_from(other)
+        .join(Product, Product.id == other.product_id)
+        .where(
+            other.mapping_id == ConcernRecommendationMapping.id,
+            other.product_id != product_id,
+            Product.is_active,
+        )
+        .exists()
+    )
+    return list(
+        db.scalars(
+            select(ConcernRecommendationMapping.step_title)
+            .join(RuleProduct, RuleProduct.mapping_id == ConcernRecommendationMapping.id)
+            .where(
+                RuleProduct.product_id == product_id,
+                ConcernRecommendationMapping.is_active,
+                ~another,
+            )
+            .order_by(ConcernRecommendationMapping.id)
+        )
+    )

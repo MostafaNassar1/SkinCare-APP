@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers import scan_controller
 from app.core.dependencies import CurrentUser, get_db
+from app.core.upload import read_body
 from app.schemas.scan import NewScanOut, ScanListOut, ScanOut, ScanProgressOut
 from app.services import scan_consent_service
 from app.services.skin_ai.photo_checks import MAX_BYTES, PhotoRefused
@@ -27,18 +28,13 @@ def consenting_user(user: CurrentUser, db: DB) -> None:
 async def photo_body(
     request: Request, _consent: Annotated[None, Depends(consenting_user)]
 ) -> bytes:
-    """The request body (the photo itself), read piece by piece and refused as soon as it is too
-    large, so nobody can fill the server's memory. Depends on the user AND the scan agreement:
-    the body of a request without a valid token or without the agreement is never read."""
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_BYTES:
+    """The request body (the photo itself), refused as soon as it is too large. Depends on the
+    user AND the scan agreement: the body of a request without a valid token or without the
+    agreement is never read."""
+    photo = await read_body(request, MAX_BYTES)
+    if photo is None:
         raise scan_controller.photo_refused(PhotoRefused("photo_too_large"))
-    data = bytearray()
-    async for piece in request.stream():
-        data += piece
-        if len(data) > MAX_BYTES:
-            raise scan_controller.photo_refused(PhotoRefused("photo_too_large"))
-    return bytes(data)
+    return photo
 
 
 PHOTO_IN_DOCS = {

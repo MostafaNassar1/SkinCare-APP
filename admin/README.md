@@ -36,6 +36,8 @@ test on the main address, then set the branch back to `main`.
   `src/pages/auditText.ts`.
 - Lists and forms: reuse `api/useChange.ts` (sends a change, then re-reads the lists and the audit log) and
   `components/Pager.tsx`. Give every form `noValidate`, or the browser's own pop-up hides our messages.
+- A change that can pause users' routines: the server answers 409 `confirmation_needed` first; show it with
+  `components/SafetyQuestion.tsx`, then send the same change again with `confirm`.
 - Every request sends `ngrok-skip-browser-warning`, or ngrok answers with its own warning page.
 - `vercel.json` holds the security headers. Its `connect-src` must name the backend's address.
 - `react-router` 7 and `jsdom` 29 on purpose: the next versions need Node 22.22, the laptop has 22.19.

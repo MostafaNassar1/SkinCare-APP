@@ -8,6 +8,9 @@ import { ConflictsPage } from './pages/ConflictsPage'
 import { IngredientsPage } from './pages/IngredientsPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ProductPage } from './pages/ProductPage'
+import { ProductsPage } from './pages/ProductsPage'
+import { ReviewListPage } from './pages/ReviewListPage'
 import { StartPage } from './pages/StartPage'
 import { SuperAdminOnly } from './pages/SuperAdminOnly'
 
@@ -23,6 +26,10 @@ export const routes: RouteObject[] = [
       { path: '/', element: <StartPage /> },
       { path: '/ingredients', element: <IngredientsPage /> },
       { path: '/conflicts', element: <ConflictsPage /> },
+      { path: '/products', element: <ProductsPage /> },
+      { path: '/products/new', element: <ProductPage /> },
+      { path: '/products/:id', element: <ProductPage /> },
+      { path: '/review-list', element: <ReviewListPage /> },
       { path: '/admins', element: <SuperAdminOnly><AdminsPage /></SuperAdminOnly> },
       { path: '/audit-log', element: <SuperAdminOnly><AuditPage /></SuperAdminOnly> },
     ],
