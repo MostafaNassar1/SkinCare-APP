@@ -1460,3 +1460,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `PictureButton.tsx`. The app never shows a badge's description today, so the form calls it "Goal in words" and says so. 145
     website tests, 53 deliberate breaks caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 6 -
     Weather Tips and Badges Pages.png`.
+    PR #51 squash-merged 2026-12-30, tag `phase7-step6`. **6.4 not done yet: the online test of Steps 5 AND 6 is done together
+    with Step 7's (the student's decision, no internet that day)**: a rule changed and put back, a weather tip changed and put
+    back, the badge preview, a real picture upload to Cloudinary and "Use the app's icon". Vercel's production branch must be
+    set to the step's branch for it, then back to `main`. Branch of Step 7: `mostafa/feature/phase7-step7-users`.
