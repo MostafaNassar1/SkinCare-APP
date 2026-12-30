@@ -126,3 +126,27 @@ test('a changed product in words', () => {
     { field: 'Status', before: 'Waiting', after: 'Rejected' },
   ])
 })
+
+test('a changed rule in words', () => {
+  expect(actionText('rule.updated')).toBe('Changed the rule')
+  const change = {
+    ...entry, area: 'concern_recommendation_mapping',
+    before: {
+      is_active: true, time_of_day: 'both', min_severity: 'mild', skin_type: null, priority: 5,
+      days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], products: ['A Gel', 'B Cream'],
+    },
+    after: {
+      is_active: false, time_of_day: 'evening', min_severity: 'moderate', skin_type: 'dry',
+      priority: 6, days: ['mon', 'fri'], products: ['B Cream', 'A Gel'],
+    },
+  }
+  expect(changesOf(change)).toEqual([
+    { field: 'Status', before: 'Active', after: 'Off' },
+    { field: 'When', before: 'Morning + evening', after: 'Evening' },
+    { field: 'From level', before: 'Mild', after: 'Moderate' },
+    { field: 'Skin type', before: 'Any', after: 'Dry' },
+    { field: 'Days', before: 'Every day', after: 'Mon, Fri' },
+    { field: 'Priority', before: '5', after: '6' },
+    { field: 'Products, best first', before: 'A Gel, B Cream', after: 'B Cream, A Gel' },
+  ])
+})

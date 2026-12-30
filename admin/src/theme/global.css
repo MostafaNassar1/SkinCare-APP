@@ -28,4 +28,15 @@ body { background: #f6f8f7; }
 .long { overflow-wrap: anywhere; white-space: pre-line; }
 .count { min-width: 22px; padding: 1px 6px; border-radius: 11px; background: #2f6f6a; color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
 .product-form { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.rule-form { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.day { min-width: 44px; padding: 7px 0; border-radius: 8px; border: 1px solid #b9c6c3; background: #fff; text-align: center; font-size: 13px; font-weight: 600; }
+.day[aria-pressed=true] { background: #2f6f6a; border-color: #2f6f6a; color: #fff; }
+.day:disabled { cursor: default; border-color: #dde5e3; color: #5e6e6b; }
+.day[aria-pressed=true]:disabled { background: #e1efec; border-color: #e1efec; color: #1f4f4b; }
+.ranked { list-style: none; margin: 0; padding: 0; }
+.ranked li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #dde5e3; }
+.move { width: 28px; height: 28px; border-radius: 6px; text-align: center; color: #2f6f6a; font-weight: 700; }
+.move:hover:not(:disabled) { background: #e1efec; }
+.move:disabled { color: #b9c6c3; cursor: default; }
+@media (max-width: 1000px) { .rule-form { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1000px) { .product-form { grid-template-columns: minmax(0, 1fr); } }

@@ -18,6 +18,7 @@ const groups = [
       { path: '/conflicts', name: 'Conflicts' },
       { path: '/products', name: 'Products' },
       { path: '/review-list', name: 'Review list' },
+      { path: '/rules', name: 'Rules' },
     ],
   },
   {

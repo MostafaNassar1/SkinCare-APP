@@ -200,7 +200,7 @@ function IngredientForm({ item, onDone }: { item: Ingredient | null; onDone: () 
           autoComplete="off" value={name} readOnly={item?.protected}
           variant={item?.protected ? 'filled' : undefined}
           description={item?.protected
-            && 'The fragrance allergy filter needs this name, so it cannot be renamed or deleted.'}
+            && 'The safety checks find it by this name, so it cannot be renamed or deleted.'}
           onChange={(event) => setName(event.currentTarget.value)}
           error={checked && !name.trim() && 'Write a name'}
         />

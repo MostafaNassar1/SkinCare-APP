@@ -2,10 +2,8 @@ import {
   Button, Center, FileButton, Group, Loader, Modal, Paper, Select, Stack, Switch, Text, Textarea,
   TextInput, UnstyledButton,
 } from '@mantine/core'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import {
-  Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams,
-} from 'react-router'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import {
   stepNames, type Ingredient, type Product, type ProductContent, type SafetyImpact,
@@ -15,6 +13,7 @@ import { useChange } from '../api/useChange'
 import { useIngredients } from '../api/useIngredients'
 import { useProducts, useSuggestions } from '../api/useProducts'
 import { useAdmin } from '../auth/useSession'
+import { LeaveQuestion } from '../components/LeaveQuestion'
 import { Notice } from '../components/Notice'
 import { PageHead } from '../components/PageHead'
 import { ErrorNotice, Problem } from '../components/Problem'
@@ -159,15 +158,6 @@ function ProductForm({ product, suggestion, ingredients }: {
       || (checkedOn > today() && 'This day is in the future'),
   }
   const shown = tried ? errors : ({} as Partial<typeof errors>)
-
-  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    touched && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
-  useEffect(() => {
-    if (!touched) return
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [touched])
 
   const send = (confirm: boolean) => change.mutate({
     method: product ? 'PATCH' : 'POST',
@@ -342,16 +332,7 @@ function ProductForm({ product, suggestion, ingredients }: {
           </SafetyQuestion>
         )}
       </Modal>
-      <Modal
-        opened={blocker.state === 'blocked'} onClose={() => blocker.reset?.()} centered
-        title="Leave without saving?" closeButtonProps={{ 'aria-label': 'Close' }}
-      >
-        <Text>Your changes to this product are not saved.</Text>
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => blocker.proceed?.()}>Leave</Button>
-          <Button onClick={() => blocker.reset?.()} autoFocus>Stay</Button>
-        </Group>
-      </Modal>
+      <LeaveQuestion touched={touched} leaving={leaving} what="product" />
     </>
   )
 }
@@ -388,6 +369,7 @@ function Contents({ rows, onRows, ingredients, nameOf, locked }: {
   rows: Row[]; onRows: (rows: Row[]) => void; ingredients: Ingredient[]
   nameOf: (id: number) => string; locked: number[]
 }) {
+  const [search, setSearch] = useState('')
   const names = ingredients
     .filter((item) => !rows.some((row) => row.id === item.id))
     .map((item) => ({ value: String(item.id), label: item.name }))
@@ -423,7 +405,11 @@ function Contents({ rows, onRows, ingredients, nameOf, locked }: {
       <Select
         aria-label="Add an ingredient" placeholder="Add an ingredient" searchable data={names}
         value={null} nothingFoundMessage="Not in our list: add it under Ingredients first"
-        onChange={(value) => value && onRows([...rows, { id: Number(value), concentration: '' }])}
+        searchValue={search} onSearchChange={setSearch}
+        onChange={(value) => {
+          if (value) onRows([...rows, { id: Number(value), concentration: '' }])
+          setSearch('') // or the typed text would hide the other ingredients
+        }}
       />
       <Text fz={13} c={colors.muted}>
         {locked.length > 0 && 'Only a super admin can remove a saved ingredient. '}

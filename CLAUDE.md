@@ -1423,3 +1423,10 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     medicines are found BY NAME, so they are protected ingredients too. Saved routines change only when the user edits them.
     Limitation: the fixed text per concern may still name an ingredient whose rule is off. 1,554 backend tests, 45 deliberate
     breaks caught.
+    5.2 done 2026-12-30 (website): `pages/RulesPage.tsx` (page 11), `RulePage.tsx` (page 12: /rules/new, /rules/7; "Move up / down"
+    keeps the keyboard focus; moderators read only). Differs from the deck: "For" and "Step" are fixed after creation, a base
+    step's locked fields are greyed out instead of refused, and Title, Kind of product and Short explanation were added (users
+    read them). "Needs attention" + the reasons when a product breaks a limit. Shared: `components/LeaveQuestion.tsx` (unsaved
+    changes; products too). A searchable Select that only ADDS must empty its `searchValue` itself (fixed on products too). A
+    Mantine Select is always "readonly" in the DOM: test a locked one by opening it. 125 website tests, 47 deliberate breaks
+    caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 5 - Rules Pages.png`.
