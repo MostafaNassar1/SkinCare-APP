@@ -1281,6 +1281,12 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
   - Vercel Hobby is free for personal, non-commercial use; whether sign-up asks for a card is not confirmed: if it does,
     stop (the backend can serve the site itself).
   - Possible extra after the scope: a "try the rules" page (the routine for an invented user).
+  - **Phase 8 = future features and app updates (the student's decision, 2026-12-30):** after Phase 7 everything that would
+    be added or changed in the app is discussed there first, then planned. No app change and no new APK in Phase 7.
+    Waiting for it: the app draws the badge's picture (`icon_url`, already read by the app: tiles of
+    `today_more_screens.dart` grey and pale when not earned, `new_badge_dialog.dart`, icon as fallback), then remove "until
+    its next update" from `BadgePage.tsx`; proposed, not decided: the goal in words under badges not earned yet. The other
+    "possible extra" notes in this file belong to the same discussion.
   - Step 1 (branch `mostafa/feature/phase7-step1-setup`). 1.1 design: `Final Year Project\Documentation\Phase 7 Step 1 -
     Admin Website Design.pptx` (23 slides, 19 numbered pages) APPROVED 2026-12-27; it is the reference for every admin
     page. Rules: red = safety only (disabled / locked / not saved = amber); ingredients say "Not flagged", never
@@ -1433,8 +1439,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     5.3 online (2026-12-30, Vercel + ngrok + production, no migration, 0 server errors): the list and a rule open.
     PR #50 squash-merged 2026-12-30, tag `phase7-step5`. Branch of Step 6:
     `mostafa/feature/phase7-step6-tips-badges`.
-  - Step 6 (weather tips + badges). Parts: 6.1 server · 6.2 website pages 13-14 · 6.3 app draws the badge's picture + new
-    APK · 6.4 real test. Decisions (the student, 2026-12-30): a badge's kind and goal are locked once anyone has earned it
+  - Step 6 (weather tips + badges). Parts: 6.1 server · 6.2 website pages 13-14 · 6.3 app draws the badge's picture
+    (MOVED to Phase 8 by the student, 2026-12-30) · 6.4 real test. Decisions (the student, 2026-12-30): a badge's kind and goal are locked once anyone has earned it
     (its words can still be corrected); a badge can have a picture (none = the app's own icon); the form shows the badge as
     the app draws it. Moderators may change both pages.
     6.1 done 2026-12-30 (no migration): `GET/POST /admin/weather-tips`, `PATCH /admin/weather-tips/{id}`; `GET/POST
@@ -1450,7 +1456,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `BadgePage.tsx` (/badges/new, /badges/7: form, picture, live preview). `components/BadgePreview.tsx` draws the app's two
     tiles (not earned, earned) and the "New badge" window: a change of `today_more_screens.dart` or `new_badge_dialog.dart` must
     be made there too; its sentences (`badgeText.ts`) are compared with `achievement_service.earned_text` by a test. A picture
-    not earned yet is shown grey and pale (the app must do the same in 6.3). Shared with products: `chosenPicture.ts`,
+    not earned yet is shown grey and pale (the app must do the same in Phase 8). Shared with products: `chosenPicture.ts`,
     `PictureButton.tsx`. The app never shows a badge's description today, so the form calls it "Goal in words" and says so. 145
     website tests, 53 deliberate breaks caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 6 -
     Weather Tips and Badges Pages.png`.

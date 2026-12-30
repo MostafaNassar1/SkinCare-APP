@@ -198,7 +198,9 @@ function BadgeForm({ badge }: { badge: Badge | null }) {
   )
 }
 
-const ADVICE = 'JPEG or PNG. A square picture is best: the app cuts it into a circle.'
+// the mobile app draws badge pictures from Phase 8 on: until then this says so
+const ADVICE = 'JPEG or PNG. A square picture is best: it is cut into a circle. '
+  + 'The app shows its own icon until its next update.'
 
 function NewPictureCard({ chosen, saving }: { chosen: ChosenPicture; saving: boolean }) {
   return (
@@ -219,7 +221,7 @@ function NewPictureCard({ chosen, saving }: { chosen: ChosenPicture; saving: boo
           </Group>
         )}
         <Text fz={13} c={colors.muted}>
-          {ADVICE} Without one, the app shows its own icon. Saved together with the badge.
+          {ADVICE} Saved together with the badge.
         </Text>
       </Stack>
     </Paper>
