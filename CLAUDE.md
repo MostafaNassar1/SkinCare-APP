@@ -1431,3 +1431,5 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Mantine Select is always "readonly" in the DOM: test a locked one by opening it. 125 website tests, 47 deliberate breaks
     caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 5 - Rules Pages.png`.
     5.3 online (2026-12-30, Vercel + ngrok + production, no migration, 0 server errors): the list and a rule open.
+    PR #50 squash-merged 2026-12-30, tag `phase7-step5`. Branch of Step 6 (weather tips + badges; plan it first):
+    `mostafa/feature/phase7-step6-tips-badges`.
