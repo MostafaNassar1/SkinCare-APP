@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.controllers import admin_products_controller
 from app.models import AuditLog, Product
 from app.routes import admin_content_routes
-from app.services import image_storage_service, product_picture_service
+from app.services import admin_picture_service, image_storage_service
 from app.services.image_storage_service import ImageStorageError
 from tests.admin.conftest import headers
 
@@ -110,7 +110,7 @@ def test_what_is_not_a_picture_is_refused(db, send, cloud, file):
 
 
 def test_a_small_file_that_unpacks_into_a_huge_picture(send, cloud, monkeypatch):
-    monkeypatch.setattr(product_picture_service, "MAX_PIXELS", 1_000_000)
+    monkeypatch.setattr(admin_picture_service, "MAX_PIXELS", 1_000_000)
     assert "pixels" in send(picture()).json()["error"]["message"]
     assert cloud == []
 

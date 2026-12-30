@@ -1431,5 +1431,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Mantine Select is always "readonly" in the DOM: test a locked one by opening it. 125 website tests, 47 deliberate breaks
     caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 5 - Rules Pages.png`.
     5.3 online (2026-12-30, Vercel + ngrok + production, no migration, 0 server errors): the list and a rule open.
-    PR #50 squash-merged 2026-12-30, tag `phase7-step5`. Branch of Step 6 (weather tips + badges; plan it first):
+    PR #50 squash-merged 2026-12-30, tag `phase7-step5`. Branch of Step 6:
     `mostafa/feature/phase7-step6-tips-badges`.
+  - Step 6 (weather tips + badges). Parts: 6.1 server · 6.2 website pages 13-14 · 6.3 app draws the badge's picture + new
+    APK · 6.4 real test. Decisions (the student, 2026-12-30): a badge's kind and goal are locked once anyone has earned it
+    (its words can still be corrected); a badge can have a picture (none = the app's own icon); the form shows the badge as
+    the app draws it. Moderators may change both pages.
+    6.1 done 2026-12-30 (no migration): `GET/POST /admin/weather-tips`, `PATCH /admin/weather-tips/{id}`; `GET/POST
+    /admin/badges`, `PATCH /admin/badges/{id}`, `PUT/DELETE /admin/badges/{id}/picture`. Both are switched off, never deleted.
+    Tips: 409 `last_general_tip` (every weather keeps an active tip for any skin type, else a hot day would say "A mild day"),
+    `tip_exists`. Badges: 409 `badge_goal_locked`, `badge_exists` (title), `badge_goal_exists` (two active badges, same goal);
+    `users` null = fewer than 5. A switched-off badge now stays in `GET /me/achievements` for those who earned it (before, it
+    disappeared). 422 `wording_not_allowed` (`services/wording_service.py`: disease, cure, medicine names...; a short list, it
+    does not replace reading). `admin_picture_service.save` (was product_picture_service) serves products and badges (own
+    folder, 400 px). A new badge goes to everybody who already reached its goal, at their next tick or scan. 1,618 backend
+    tests, 53 deliberate breaks caught.

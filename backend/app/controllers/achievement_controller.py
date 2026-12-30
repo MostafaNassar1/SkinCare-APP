@@ -12,7 +12,8 @@ def list_achievements(db: Session) -> list[AchievementOut]:
 
 
 def list_my_achievements(db: Session, user: User) -> list[MyAchievementOut]:
-    """Every active badge, locked or unlocked for this user, with progress towards its goal."""
+    """Every active badge, and the ones this user earned before they were switched off, with
+    progress towards the goal."""
     earned = achievement_repository.earned_dates(db, user.id)
     stats = achievement_service.user_stats(db, user, user_today(user))
     return [
@@ -26,5 +27,5 @@ def list_my_achievements(db: Session, user: User) -> list[MyAchievementOut]:
                 else achievement_service.progress(achievement, stats)
             ),
         )
-        for achievement in achievement_repository.list_active(db)
+        for achievement in achievement_repository.list_active_or_earned(db, user.id)
     ]
