@@ -9,9 +9,10 @@ from app.controllers import (
     admin_conflicts_controller,
     admin_ingredients_controller,
     admin_products_controller,
+    admin_rules_controller,
     admin_suggestions_controller,
 )
-from app.core.dependencies import CurrentAdmin
+from app.core.dependencies import CurrentAdmin, CurrentSuperAdmin
 from app.core.upload import read_body
 from app.routes.admin_routes import DB, private_answer
 from app.schemas.admin_content import (
@@ -29,6 +30,7 @@ from app.schemas.admin_content import (
     SuggestionOut,
     SuggestionUpdate,
 )
+from app.schemas.admin_rules import RuleCreate, RuleOut, RuleUpdate
 from app.services.product_picture_service import MAX_BYTES
 
 ingredients_router = APIRouter(
@@ -41,6 +43,9 @@ conflicts_router = APIRouter(
 )
 products_router = APIRouter(
     prefix="/admin/products", tags=["Admin products"], dependencies=[Depends(private_answer)]
+)
+rules_router = APIRouter(
+    prefix="/admin/rules", tags=["Admin rules"], dependencies=[Depends(private_answer)]
 )
 suggestions_router = APIRouter(
     prefix="/admin/suggestions", tags=["Admin review list"], dependencies=[Depends(private_answer)]
@@ -166,6 +171,28 @@ def change_product_picture(
     """The request body is the JPEG or PNG file itself (at most 10 MB). 422 `picture_refused`,
     503 `picture_unavailable`, 404 `product_not_found`."""
     return admin_products_controller.change_picture(db, admin, product_id, file)
+
+
+@rules_router.get("", response_model=list[RuleOut])
+def list_rules(admin: CurrentAdmin, db: DB):
+    """Every rule, the base steps first, switched off ones too."""
+    return admin_rules_controller.list_all(db)
+
+
+@rules_router.post("", response_model=RuleOut, status_code=status.HTTP_201_CREATED)
+def add_rule(data: RuleCreate, admin: CurrentSuperAdmin, db: DB):
+    """Users see it the next time they open their recommendations. 409 `rule_exists` and the limits
+    of an active rule (details.problems = every reason): `rule_without_product`,
+    `product_wrong_step`, `product_is_medicine`, `retinoid_too_often`, `step_not_every_day`,
+    `sunscreen_in_the_evening`; 422 `unknown_concern`, `unknown_product`."""
+    return admin_rules_controller.create(db, admin, data)
+
+
+@rules_router.patch("/{rule_id}", response_model=RuleOut)
+def change_rule(rule_id: int, data: RuleUpdate, admin: CurrentSuperAdmin, db: DB):
+    """Refused like a new rule, and 409 `base_step_locked`, `base_step_without_safe_product`; 404
+    `rule_not_found`. Rules are switched off, never deleted."""
+    return admin_rules_controller.update(db, admin, rule_id, data)
 
 
 @suggestions_router.get("", response_model=list[SuggestionOut])

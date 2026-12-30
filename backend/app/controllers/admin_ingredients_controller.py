@@ -68,7 +68,7 @@ def _check_not_protected(ingredient: Ingredient) -> None:
         raise AppError(
             409,
             "ingredient_protected",
-            f"The fragrance allergy filter needs “{ingredient.name}”: "
+            f"The safety checks find “{ingredient.name}” by its name: "
             "it cannot be renamed or deleted",
         )
 

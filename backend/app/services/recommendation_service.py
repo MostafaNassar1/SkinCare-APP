@@ -33,14 +33,19 @@ from sqlalchemy.orm import Session
 from app.models import ConcernRecommendationMapping, Product, User
 from app.models.choices import SEVERITIES, STEP_CATEGORIES, STEP_TIMES_OF_DAY
 from app.repositories import ingredient_repository, product_repository
-from app.services import skin_quiz_service
+from app.services import rule_limits_service, skin_quiz_service
 
 SEVERITY_LEVEL = {severity: level for level, severity in enumerate(SEVERITIES)}
 FRAGRANCE = "Fragrance (Parfum)"
 SEVERE_ACNE_HOLDS = ("whiteheads", "pustules")
 ESSENTIAL_OILS = "Essential Oils"  # scent too: avoided with a fragrance allergy
-# found by name by the filter below, so an admin can neither rename nor delete them
-PROTECTED_INGREDIENTS = frozenset({FRAGRANCE, ESSENTIAL_OILS})
+# found by name (the filter below and the limits of the rules), so an admin can neither rename nor
+# delete them
+PROTECTED_INGREDIENTS = (
+    frozenset({FRAGRANCE, ESSENTIAL_OILS})
+    | rule_limits_service.RETINOIDS
+    | rule_limits_service.MEDICINES
+)
 
 
 @dataclass(frozen=True)
@@ -111,7 +116,12 @@ def propose(db: Session, user: User, concerns: Mapping[str, str]) -> Proposal:
         for rule, concern in product_repository.list_active_rules(db)
         if _applies(rule, concern, treated, skin_type)
     ]
-    products = product_repository.products_of_rules(db, [rule.id for rule, _ in rules])
+    # a product that breaks a limit of its rule (e.g. a retinoid in the morning) is never offered
+    products = rule_limits_service.offered(
+        db,
+        [rule for rule, _ in rules],
+        product_repository.products_of_rules(db, [rule.id for rule, _ in rules]),
+    )
     steps = _merge(
         [
             _step(rule, concern, time_of_day, products.get(rule.id, []))

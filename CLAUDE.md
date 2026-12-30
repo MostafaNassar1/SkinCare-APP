@@ -1408,5 +1408,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     reset after each choice, or the same file cannot be chosen again. Tests wait up to 5 s for something to appear (a busy
     laptop needs more than 1 s). 107 website tests, 9 more deliberate breaks caught.
     A real picture upload from the website to Cloudinary was NOT tried online (the student's decision).
-    PR #49 squash-merged 2026-12-28, tag `phase7-step4`. Daily summary Day 28 (28 December 2026) written. Branch of Step 5
-    (rules; plan it first): `mostafa/feature/phase7-step5-rules`.
+    PR #49 squash-merged 2026-12-28, tag `phase7-step4`. Daily summary Day 28 (28 December 2026) written.
+  - Step 5 (rules, branch `mostafa/feature/phase7-step5-rules`). Parts: 5.1 server · 5.2 website pages 11-12 · 5.3 real test.
+    Decision (2026-12-30): only super admins change rules, moderators see them.
+    5.1 done 2026-12-30 (no migration): `GET/POST /admin/rules`, `PATCH /admin/rules/{id}` (`products` = the whole list, best
+    first; `days` = names; concern and kind of step fixed after creation; switched off, never deleted; levels mild / moderate
+    only). Limits in `services/rule_limits_service.py`, details.problems = every reason: 409 `rule_without_product`,
+    `product_wrong_step`, `product_is_medicine` (adapalene, benzoyl peroxide), `retinoid_too_often` (retinoids only in an evening
+    treatment, max 3 days a week), `step_not_every_day` (only treatments have days off), `sunscreen_in_the_evening`,
+    `rule_exists`. The 3 base steps (no concern): only products and texts change (`base_step_locked`), and one product must
+    suit sensitive skin AND pregnancy (`base_step_without_safe_product`; retiring the last one = `last_product_of_rule`). An off
+    rule is not checked (except the kind of product). Correcting a product's ingredients is NEVER refused because of a rule: the
+    engine itself (`offered`, in `propose`) stops offering it there and the rule's `problems` say why. Retinoids and the two
+    medicines are found BY NAME, so they are protected ingredients too. Saved routines change only when the user edits them.
+    Limitation: the fixed text per concern may still name an ingredient whose rule is off. 1,554 backend tests, 45 deliberate
+    breaks caught.
