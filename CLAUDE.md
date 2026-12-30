@@ -1464,3 +1464,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     with Step 7's (the student's decision, no internet that day)**: a rule changed and put back, a weather tip changed and put
     back, the badge preview, a real picture upload to Cloudinary and "Use the app's icon". Vercel's production branch must be
     set to the step's branch for it, then back to `main`. Branch of Step 7: `mostafa/feature/phase7-step7-users`.
+    Daily summary Day 29 (30 December 2026) written.
