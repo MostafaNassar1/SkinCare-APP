@@ -38,6 +38,7 @@ test on the main address, then set the branch back to `main`.
   `components/Pager.tsx`. Give every form `noValidate`, or the browser's own pop-up hides our messages.
 - A change that can pause users' routines: the server answers 409 `confirmation_needed` first; show it with
   `components/SafetyQuestion.tsx`, then send the same change again with `confirm`.
+- A page with a form that can be left half-filled: `components/LeaveQuestion.tsx` asks before the changes are lost.
 - Every request sends `ngrok-skip-browser-warning`, or ngrok answers with its own warning page.
 - `vercel.json` holds the security headers. Its `connect-src` must name the backend's address.
 - `react-router` 7 and `jsdom` 29 on purpose: the next versions need Node 22.22, the laptop has 22.19.
