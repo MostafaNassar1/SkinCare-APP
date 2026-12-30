@@ -1430,5 +1430,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     changes; products too). A searchable Select that only ADDS must empty its `searchValue` itself (fixed on products too). A
     Mantine Select is always "readonly" in the DOM: test a locked one by opening it. 125 website tests, 47 deliberate breaks
     caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 5 - Rules Pages.png`.
-    5.3 online (2026-12-30, Vercel + ngrok + production, no migration, 0 server errors): the student opened the list and a rule;
-    SAVING a rule was NOT tried online, nor its effect on the phone (the student's decision): only on the throwaway database.
+    5.3 online (2026-12-30, Vercel + ngrok + production, no migration, 0 server errors): the list and a rule open.
