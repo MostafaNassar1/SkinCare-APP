@@ -1,5 +1,5 @@
 import {
-  Button, Center, FileButton, Group, Loader, Modal, Paper, Select, Stack, Switch, Text, Textarea,
+  Button, Center, Group, Loader, Modal, Paper, Select, Stack, Switch, Text, Textarea,
   TextInput, UnstyledButton,
 } from '@mantine/core'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -13,9 +13,11 @@ import { useChange } from '../api/useChange'
 import { useIngredients } from '../api/useIngredients'
 import { useProducts, useSuggestions } from '../api/useProducts'
 import { useAdmin } from '../auth/useSession'
+import { problemWith, useChosenPicture, type ChosenPicture } from '../components/chosenPicture'
 import { LeaveQuestion } from '../components/LeaveQuestion'
 import { Notice } from '../components/Notice'
 import { PageHead } from '../components/PageHead'
+import { PictureButton } from '../components/PictureButton'
 import { ErrorNotice, Problem } from '../components/Problem'
 import { ProductPicture } from '../components/ProductPicture'
 import { SafetyQuestion } from '../components/SafetyQuestion'
@@ -25,7 +27,6 @@ import { colors } from '../theme/theme'
 
 const steps = Object.entries(stepNames).map(([value, label]) => ({ value, label }))
 const LISTS = ['products', 'ingredients', 'suggestions'] // an ingredient counts its products
-const MAX_PICTURE = 10 * 1024 * 1024
 const FORM = 'product-form'
 
 /** Design page 9: /products/new (also from the review list: ?suggestion=4) and /products/7. */
@@ -109,7 +110,7 @@ function ProductForm({ product, suggestion, ingredients }: {
   const justAdded = (useLocation().state as { added?: Added } | null)?.added
   const change = useChange(LISTS)
   const picture = useChange(['products'])
-  const [file, setFile] = useState<File | null>(null) // a new product's picture, sent after it exists
+  const chosen = useChosenPicture()
   const [brand, setBrand] = useState(product?.brand ?? '')
   const [name, setName] = useState(product?.name ?? suggestion?.name ?? '')
   const [step, setStep] = useState<StepCategory>(
@@ -144,7 +145,7 @@ function ProductForm({ product, suggestion, ingredients }: {
     JSON.stringify(value) !== JSON.stringify(before[field as keyof typeof before])))
   const touched = product
     ? Object.keys(changes).length > 0
-    : Boolean(brand || directions || inci || page || rows.length || file || name !== (suggestion?.name ?? ''))
+    : Boolean(brand || directions || inci || page || rows.length || chosen.file || name !== (suggestion?.name ?? ''))
 
   const removed = (product?.ingredients ?? []).filter((old) => !rows.some((row) => row.id === old.id))
   const opened = product !== null && sensitive && !product.suitable_for_sensitive
@@ -176,12 +177,12 @@ function ProductForm({ product, suggestion, ingredients }: {
       const { id } = answer as Product
       const open = (added: Added) =>
         void navigate(`/products/${id}`, { replace: true, state: { added } })
-      if (!file) {
+      if (!chosen.file) {
         open({ picture: 'none' })
         return
       }
       // the product is saved whatever happens to its picture: never send the product again
-      picture.mutate({ method: 'PUT', path: `/admin/products/${id}/picture`, body: file }, {
+      picture.mutate({ method: 'PUT', path: `/admin/products/${id}/picture`, body: chosen.file }, {
         onSuccess: () => open({ picture: 'saved' }),
         onError: (error) => open({
           picture: 'failed',
@@ -284,7 +285,7 @@ function ProductForm({ product, suggestion, ingredients }: {
         <Stack>
           {product
             ? <PictureCard product={product} />
-            : <NewPictureCard file={file} onFile={setFile} saving={saving} />}
+            : <NewPictureCard chosen={chosen} saving={saving} />}
           <Paper withBorder radius="lg" p="lg">
             <Contents
               rows={rows} onRows={setRows} ingredients={ingredients} nameOf={nameOf}
@@ -419,32 +420,16 @@ function Contents({ rows, onRows, ingredients, nameOf, locked }: {
   )
 }
 
-const problemWith = (file: File) => {
-  if (!['image/jpeg', 'image/png'].includes(file.type)) return 'Choose a JPEG or PNG picture.'
-  return file.size > MAX_PICTURE ? 'The picture is larger than 10 MB.' : ''
-}
-
 function PictureBox({ url, loading, onChoose, note, children }: {
   url: string | null; loading: boolean; onChoose: (file: File) => void; note: string
   children: ReactNode
 }) {
-  const reset = useRef<() => void>(null)
-  const choose = (file: File | null) => {
-    reset.current?.() // or choosing the same file again (to retry) would do nothing
-    if (file) onChoose(file)
-  }
   return (
     <Paper withBorder radius="lg" p="lg">
       <Group wrap="nowrap">
         <ProductPicture url={url} size={112} />
         <div>
-          <FileButton accept="image/jpeg,image/png" onChange={choose} resetRef={reset}>
-            {(props) => (
-              <Button {...props} variant="outline" loading={loading}>
-                {url ? 'Change picture' : 'Add picture'}
-              </Button>
-            )}
-          </FileButton>
+          <PictureButton has={url !== null} loading={loading} onChoose={onChoose} />
           <Text fz={13} c={colors.muted} mt={6}>JPEG or PNG from the official page. {note}</Text>
         </div>
       </Group>
@@ -454,33 +439,19 @@ function PictureBox({ url, loading, onChoose, note, children }: {
 }
 
 /** The product does not exist yet: the picture waits here and is sent with "Add product". */
-function NewPictureCard({ file, onFile, saving }: {
-  file: File | null; onFile: (file: File | null) => void; saving: boolean
-}) {
-  const [refused, setRefused] = useState('')
-  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null)
-  const choose = (next: File) => {
-    const problem = problemWith(next)
-    setRefused(problem)
-    if (problem) return // the one chosen before stays
-    onFile(next)
-    // a data: address, because the site's security rules (vercel.json) refuse blob: pictures
-    const reader = new FileReader()
-    reader.onload = () => setPreview({ file: next, url: reader.result as string })
-    reader.readAsDataURL(next)
-  }
+function NewPictureCard({ chosen, saving }: { chosen: ChosenPicture; saving: boolean }) {
   return (
     <PictureBox
-      url={preview && preview.file === file ? preview.url : null} loading={saving}
-      onChoose={choose} note="Saved together with the product."
+      url={chosen.url} loading={saving} onChoose={chosen.choose}
+      note="Saved together with the product."
     >
-      {refused && <Notice title={refused} />}
-      {file && (
+      {chosen.refused && <Notice title={chosen.refused} />}
+      {chosen.file && (
         <Group gap="xs">
-          <Text fz={14} style={{ overflowWrap: 'anywhere' }}>{file.name}</Text>
+          <Text fz={14} style={{ overflowWrap: 'anywhere' }}>{chosen.file.name}</Text>
           <UnstyledButton
             className="link" aria-label="Remove the picture" disabled={saving}
-            onClick={() => { onFile(null); setRefused('') }}
+            onClick={chosen.clear}
           >
             Remove
           </UnstyledButton>

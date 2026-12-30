@@ -144,6 +144,45 @@ export interface Suggestion {
   product: string | null
 }
 
+export type Weather = 'hot' | 'cold' | 'humid' | 'dry' | 'high_uv' | 'windy' | 'polluted'
+export const weatherNames: Record<Weather, string> = {
+  hot: 'Hot', cold: 'Cold', humid: 'Humid', dry: 'Dry', high_uv: 'High UV', windy: 'Windy',
+  polluted: 'Polluted',
+}
+
+export interface WeatherTip {
+  id: number
+  weather_condition: Weather
+  /** null = any */
+  skin_type: SkinType | null
+  /** chosen first for users with this concern */
+  concern: { id: number; name: string } | null
+  tip_text: string
+  priority: number
+  is_active: boolean
+}
+
+export type GoalKind = 'streak_days' | 'scans_completed' | 'routine_adherence'
+export const goalNames: Record<GoalKind, string> = {
+  streak_days: 'Streak', scans_completed: 'Scans', routine_adherence: 'Steps ticked',
+}
+
+export interface Badge {
+  id: number
+  title: string
+  /** the goal in words */
+  description: string | null
+  /** null = the app's own icon */
+  icon_url: string | null
+  criteria_type: GoalKind
+  criteria_value: number
+  is_active: boolean
+  /** null = fewer than 5 */
+  users: number | null
+  /** somebody has it: the kind and the goal no longer change */
+  goal_locked: boolean
+}
+
 export const kindNames: Record<IngredientKind, string> = { active: 'Active', allergen: 'Allergen' }
 
 export const roleNames: Record<Role, string> = {

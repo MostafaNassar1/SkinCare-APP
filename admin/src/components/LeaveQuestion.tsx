@@ -5,7 +5,7 @@ import { useBlocker } from 'react-router'
 /** Asks before a page with unsaved changes is left. `leaving` is set to true just before the page
  * itself moves on after saving. */
 export function LeaveQuestion({ touched, leaving, what }: {
-  touched: boolean; leaving: RefObject<boolean>; what: 'product' | 'rule'
+  touched: boolean; leaving: RefObject<boolean>; what: 'product' | 'rule' | 'badge'
 }) {
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     touched && !leaving.current && currentLocation.pathname !== nextLocation.pathname)

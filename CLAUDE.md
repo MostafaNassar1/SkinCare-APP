@@ -1446,3 +1446,11 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     does not replace reading). `admin_picture_service.save` (was product_picture_service) serves products and badges (own
     folder, 400 px). A new badge goes to everybody who already reached its goal, at their next tick or scan. 1,618 backend
     tests, 53 deliberate breaks caught.
+    6.2 done 2026-12-30 (website): `pages/WeatherTipsPage.tsx` (page 13, the form is a window), `BadgesPage.tsx` (page 14),
+    `BadgePage.tsx` (/badges/new, /badges/7: form, picture, live preview). `components/BadgePreview.tsx` draws the app's two
+    tiles (not earned, earned) and the "New badge" window: a change of `today_more_screens.dart` or `new_badge_dialog.dart` must
+    be made there too; its sentences (`badgeText.ts`) are compared with `achievement_service.earned_text` by a test. A picture
+    not earned yet is shown grey and pale (the app must do the same in 6.3). Shared with products: `chosenPicture.ts`,
+    `PictureButton.tsx`. The app never shows a badge's description today, so the form calls it "Goal in words" and says so. 145
+    website tests, 53 deliberate breaks caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 6 -
+    Weather Tips and Badges Pages.png`.
