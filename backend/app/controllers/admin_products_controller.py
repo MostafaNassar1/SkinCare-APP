@@ -37,6 +37,7 @@ from app.services import (
     notification_service,
     product_picture_service,
     routine_safety_service,
+    rule_limits_service,
     safety_change_service,
     suggestion_service,
 )
@@ -103,6 +104,14 @@ def _check_can_retire(db: Session, product: Product) -> None:
             "last_product_of_rule",
             f"“{rules[0]}” would have no product left to offer",
             {"rules": rules},
+        )
+    base_steps = rule_limits_service.base_steps_needing(db, product)
+    if base_steps:
+        raise AppError(
+            409,
+            "last_product_of_rule",
+            f"“{base_steps[0]}” would have no product left that suits sensitive skin and pregnancy",
+            {"rules": base_steps},
         )
 
 

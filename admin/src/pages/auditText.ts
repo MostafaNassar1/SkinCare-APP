@@ -1,7 +1,9 @@
 import {
-  kindNames, roleNames, stepNames, type AuditEntry, type IngredientKind, type Role, type StepCategory,
+  kindNames, levelNames, roleNames, skinTypeNames, stepNames, timeNames, type AuditEntry,
+  type IngredientKind, type Level, type Role, type RuleTime, type SkinType, type StepCategory,
+  type Weekday,
 } from '../api/types'
-import { dayText } from '../format'
+import { dayText, daysText } from '../format'
 
 /** The pages that write to the log, by database table. Each step adds its own. */
 export const areaNames: Record<string, string> = {
@@ -10,6 +12,7 @@ export const areaNames: Record<string, string> = {
   ingredient_conflicts: 'Conflicts',
   products: 'Products',
   product_suggestions: 'Review list',
+  concern_recommendation_mapping: 'Rules',
 }
 
 const sentences: Record<string, string> = {
@@ -28,6 +31,8 @@ const sentences: Record<string, string> = {
   'product.created': 'Added the product',
   'product.updated': 'Changed the product',
   'product.picture_changed': 'Changed the picture of',
+  'rule.created': 'Added the rule',
+  'rule.updated': 'Changed the rule',
   'suggestion.updated': 'Reviewed the suggestion',
 }
 
@@ -42,16 +47,27 @@ const fieldNames: Record<string, string> = {
   suitable_for_sensitive: 'Sensitive skin', kind: 'Kind', avoid_during_pregnancy: 'In pregnancy', description: 'Description',
   reason: 'Reason', directions: 'How to use it', inci_list: 'Full ingredient list (INCI)',
   source_url: 'Official page', checked_on: 'Checked on', image_url: 'Picture',
-  suggestion_id: 'Suggestion number',
+  suggestion_id: 'Suggestion number', step_title: 'Title', product_type: 'Kind of product',
+  time_of_day: 'When', min_severity: 'From level', skin_type: 'Skin type', days: 'Days',
+  priority: 'Priority', products: 'Products, best first',
 }
 
 const statusNames: Record<string, string> = {
   pending: 'Waiting', rejected: 'Rejected', added: 'Added',
 }
 
+const offNames: Record<string, string> = {
+  products: 'Retired', concern_recommendation_mapping: 'Off',
+}
+
 function valueText(field: string, value: unknown, area: string | null): string {
+  if (field === 'skin_type' && value === null) return 'Any'
   if (value === undefined || value === null) return '–'
-  if (field === 'is_active') return value ? 'Active' : area === 'products' ? 'Retired' : 'Disabled'
+  if (field === 'is_active') return value ? 'Active' : offNames[area ?? ''] ?? 'Disabled'
+  if (field === 'time_of_day') return timeNames[value as RuleTime] ?? String(value)
+  if (field === 'min_severity') return levelNames[value as Level] ?? String(value)
+  if (field === 'skin_type') return skinTypeNames[value as SkinType] ?? String(value)
+  if (field === 'days') return daysText(value as Weekday[])
   if (field === 'status') return statusNames[String(value)] ?? String(value)
   if (field === 'step_category') return stepNames[value as StepCategory] ?? String(value)
   if (field === 'suitable_for_sensitive') return value ? 'Suitable' : 'Not offered'

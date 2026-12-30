@@ -125,7 +125,9 @@ test('nothing changed: nothing is sent', async () => {
 
 test('ingredients are sent as the whole list', async () => {
   const router = await openGel()
-  await choose('Add an ingredient', 'Retinol')
+  await user.type(screen.getByRole('combobox', { name: 'Add an ingredient' }), 'reti')
+  await user.click(await screen.findByRole('option', { name: 'Retinol' }))
+  expect(screen.getByRole('combobox', { name: 'Add an ingredient' })).toHaveValue('')
   await user.type(screen.getByLabelText('Concentration of Retinol'), '0.3%')
   // one that is in the list already is not offered again
   await user.click(screen.getByRole('combobox', { name: 'Add an ingredient' }))

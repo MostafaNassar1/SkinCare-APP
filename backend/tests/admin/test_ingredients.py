@@ -141,7 +141,8 @@ def test_the_list(db, as_mod, serum, niacinamide):
     assert items["Niacinamide"]["products"] == db.scalar(query) > 1
     assert items["Retinol"]["avoid_during_pregnancy"] is True
     assert {n for n, i in items.items() if i["protected"]} == {
-        "Fragrance (Parfum)", "Essential Oils",
+        "Fragrance (Parfum)", "Essential Oils", "Retinol", "Retinal", "Retinyl Palmitate",
+        "Adapalene", "Benzoyl Peroxide",
     }  # fmt: skip
     assert len(items) == db.scalar(select(func.count(Ingredient.id)))
     assert response.headers["Cache-Control"] == "no-store"

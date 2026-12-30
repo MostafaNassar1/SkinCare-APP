@@ -42,7 +42,7 @@ export interface Ingredient {
   avoid_during_pregnancy: boolean
   /** active products that contain it */
   products: number
-  /** the fragrance filter finds it by name: no rename, no delete */
+  /** a safety check finds it by its name: no rename, no delete */
   protected: boolean
 }
 
@@ -87,6 +87,49 @@ export interface Product {
   is_active: boolean
   /** active rules that offer it; 0 = no user is offered it */
   rules: number
+}
+
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
+export const weekdays: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
+export type RuleTime = 'morning' | 'evening' | 'both'
+export const timeNames: Record<RuleTime, string> = {
+  morning: 'Morning', evening: 'Evening', both: 'Morning + evening',
+}
+
+export type Level = 'mild' | 'moderate' | 'severe'
+export const levelNames: Record<Level, string> = {
+  mild: 'Mild', moderate: 'Moderate', severe: 'Severe',
+}
+
+export type SkinType = 'oily' | 'dry' | 'combination' | 'normal' | 'sensitive'
+export const skinTypeNames: Record<SkinType, string> = {
+  oily: 'Oily', dry: 'Dry', combination: 'Combination', normal: 'Normal', sensitive: 'Sensitive',
+}
+
+export interface SkinConcern { id: number; display_name: string }
+
+export type RuleProduct = Pick<Product, 'id' | 'brand' | 'name' | 'image_url' | 'is_active'>
+
+export interface Rule {
+  id: number
+  /** null = a base step, for everyone */
+  concern: { id: number; name: string } | null
+  step_category: StepCategory
+  step_title: string
+  product_type: string
+  description: string | null
+  time_of_day: RuleTime
+  min_severity: Level
+  /** null = any */
+  skin_type: SkinType | null
+  days: Weekday[]
+  priority: number
+  is_active: boolean
+  /** best first */
+  products: RuleProduct[]
+  /** what is wrong with an active rule since a product changed */
+  problems: string[]
 }
 
 /** A product name typed by one or more users. */

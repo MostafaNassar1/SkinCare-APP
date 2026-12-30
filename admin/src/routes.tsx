@@ -11,6 +11,8 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { ProductPage } from './pages/ProductPage'
 import { ProductsPage } from './pages/ProductsPage'
 import { ReviewListPage } from './pages/ReviewListPage'
+import { RulePage } from './pages/RulePage'
+import { RulesPage } from './pages/RulesPage'
 import { StartPage } from './pages/StartPage'
 import { SuperAdminOnly } from './pages/SuperAdminOnly'
 
@@ -30,6 +32,9 @@ export const routes: RouteObject[] = [
       { path: '/products/new', element: <ProductPage /> },
       { path: '/products/:id', element: <ProductPage /> },
       { path: '/review-list', element: <ReviewListPage /> },
+      { path: '/rules', element: <RulesPage /> },
+      { path: '/rules/new', element: <SuperAdminOnly><RulePage /></SuperAdminOnly> },
+      { path: '/rules/:id', element: <RulePage /> },
       { path: '/admins', element: <SuperAdminOnly><AdminsPage /></SuperAdminOnly> },
       { path: '/audit-log', element: <SuperAdminOnly><AuditPage /></SuperAdminOnly> },
     ],
