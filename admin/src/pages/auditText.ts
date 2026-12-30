@@ -1,7 +1,7 @@
 import {
-  kindNames, levelNames, roleNames, skinTypeNames, stepNames, timeNames, type AuditEntry,
-  type IngredientKind, type Level, type Role, type RuleTime, type SkinType, type StepCategory,
-  type Weekday,
+  goalNames, kindNames, levelNames, roleNames, skinTypeNames, stepNames, timeNames, weatherNames, type AuditEntry,
+  type GoalKind, type IngredientKind, type Level, type Role, type RuleTime, type SkinType, type StepCategory,
+  type Weather, type Weekday,
 } from '../api/types'
 import { dayText, daysText } from '../format'
 
@@ -13,6 +13,8 @@ export const areaNames: Record<string, string> = {
   products: 'Products',
   product_suggestions: 'Review list',
   concern_recommendation_mapping: 'Rules',
+  weather_skin_tips: 'Weather tips',
+  achievements: 'Badges',
 }
 
 const sentences: Record<string, string> = {
@@ -33,6 +35,11 @@ const sentences: Record<string, string> = {
   'product.picture_changed': 'Changed the picture of',
   'rule.created': 'Added the rule',
   'rule.updated': 'Changed the rule',
+  'tip.created': 'Added the tip',
+  'tip.updated': 'Changed the tip',
+  'badge.created': 'Added the badge',
+  'badge.updated': 'Changed the badge',
+  'badge.picture_changed': 'Changed the picture of',
   'suggestion.updated': 'Reviewed the suggestion',
 }
 
@@ -49,6 +56,8 @@ const fieldNames: Record<string, string> = {
   source_url: 'Official page', checked_on: 'Checked on', image_url: 'Picture',
   suggestion_id: 'Suggestion number', step_title: 'Title', product_type: 'Kind of product',
   time_of_day: 'When', min_severity: 'From level', skin_type: 'Skin type', days: 'Days',
+  title: 'Title', criteria_type: 'Earned by', criteria_value: 'Goal', icon_url: 'Picture',
+  weather_condition: 'Weather', tip_text: 'Tip', concern: 'First for users with',
   priority: 'Priority', products: 'Products, best first',
 }
 
@@ -57,13 +66,16 @@ const statusNames: Record<string, string> = {
 }
 
 const offNames: Record<string, string> = {
-  products: 'Retired', concern_recommendation_mapping: 'Off',
+  products: 'Retired', concern_recommendation_mapping: 'Off', weather_skin_tips: 'Off',
+  achievements: 'Off',
 }
 
 function valueText(field: string, value: unknown, area: string | null): string {
   if (field === 'skin_type' && value === null) return 'Any'
   if (value === undefined || value === null) return '–'
   if (field === 'is_active') return value ? 'Active' : offNames[area ?? ''] ?? 'Disabled'
+  if (field === 'weather_condition') return weatherNames[value as Weather] ?? String(value)
+  if (field === 'criteria_type') return goalNames[value as GoalKind] ?? String(value)
   if (field === 'time_of_day') return timeNames[value as RuleTime] ?? String(value)
   if (field === 'min_severity') return levelNames[value as Level] ?? String(value)
   if (field === 'skin_type') return skinTypeNames[value as SkinType] ?? String(value)

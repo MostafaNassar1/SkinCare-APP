@@ -6,11 +6,13 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 
 from app.controllers import (
+    admin_badges_controller,
     admin_conflicts_controller,
     admin_ingredients_controller,
     admin_products_controller,
     admin_rules_controller,
     admin_suggestions_controller,
+    admin_tips_controller,
 )
 from app.core.dependencies import CurrentAdmin, CurrentSuperAdmin
 from app.core.upload import read_body
@@ -30,8 +32,17 @@ from app.schemas.admin_content import (
     SuggestionOut,
     SuggestionUpdate,
 )
+from app.schemas.admin_daily import (
+    BadgeCreate,
+    BadgeOut,
+    BadgeUpdate,
+    TipCreate,
+    TipOut,
+    TipUpdate,
+)
 from app.schemas.admin_rules import RuleCreate, RuleOut, RuleUpdate
-from app.services.product_picture_service import MAX_BYTES
+from app.services import admin_picture_service
+from app.services.admin_picture_service import MAX_BYTES
 
 ingredients_router = APIRouter(
     prefix="/admin/ingredients",
@@ -46,6 +57,14 @@ products_router = APIRouter(
 )
 rules_router = APIRouter(
     prefix="/admin/rules", tags=["Admin rules"], dependencies=[Depends(private_answer)]
+)
+tips_router = APIRouter(
+    prefix="/admin/weather-tips",
+    tags=["Admin weather tips"],
+    dependencies=[Depends(private_answer)],
+)
+badges_router = APIRouter(
+    prefix="/admin/badges", tags=["Admin badges"], dependencies=[Depends(private_answer)]
 )
 suggestions_router = APIRouter(
     prefix="/admin/suggestions", tags=["Admin review list"], dependencies=[Depends(private_answer)]
@@ -147,7 +166,7 @@ async def picture_body(request: Request, _admin: CurrentAdmin) -> bytes:
     """Never read without a valid admin token."""
     file = await read_body(request, MAX_BYTES)
     if file is None:
-        raise admin_products_controller.picture_refused("The picture is larger than 10 MB")
+        raise admin_picture_service.refused("The picture is larger than 10 MB")
     return file
 
 
@@ -205,3 +224,57 @@ def list_suggestions(admin: CurrentAdmin, db: DB):
 def change_suggestion(suggestion_id: int, data: SuggestionUpdate, admin: CurrentAdmin, db: DB):
     """Reject it, or put it back. 404 `suggestion_not_found`, 409 `suggestion_added`."""
     return admin_suggestions_controller.update(db, admin, suggestion_id, data)
+
+
+@tips_router.get("", response_model=list[TipOut])
+def list_tips(admin: CurrentAdmin, db: DB):
+    """Every tip, by weather, switched off ones too."""
+    return admin_tips_controller.list_all(db)
+
+
+@tips_router.post("", response_model=TipOut, status_code=status.HTTP_201_CREATED)
+def add_tip(data: TipCreate, admin: CurrentAdmin, db: DB):
+    """Used from the next forecast on. 409 `tip_exists`; 422 `wording_not_allowed`,
+    `unknown_concern`."""
+    return admin_tips_controller.create(db, admin, data)
+
+
+@tips_router.patch("/{tip_id}", response_model=TipOut)
+def change_tip(tip_id: int, data: TipUpdate, admin: CurrentAdmin, db: DB):
+    """Refused like a new tip, and 409 `last_general_tip`: every weather keeps an active tip for any
+    skin type. 404 `tip_not_found`. Tips are switched off, never deleted."""
+    return admin_tips_controller.update(db, admin, tip_id, data)
+
+
+@badges_router.get("", response_model=list[BadgeOut])
+def list_badges(admin: CurrentAdmin, db: DB):
+    """Every badge and how many users have it (never who; null = fewer than 5)."""
+    return admin_badges_controller.list_all(db)
+
+
+@badges_router.post("", response_model=BadgeOut, status_code=status.HTTP_201_CREATED)
+def add_badge(data: BadgeCreate, admin: CurrentAdmin, db: DB):
+    """409 `badge_exists` (the title), `badge_goal_exists`; 422 `wording_not_allowed`."""
+    return admin_badges_controller.create(db, admin, data)
+
+
+@badges_router.patch("/{badge_id}", response_model=BadgeOut)
+def change_badge(badge_id: int, data: BadgeUpdate, admin: CurrentAdmin, db: DB):
+    """Refused like a new badge, and 409 `badge_goal_locked` once somebody has it; 404
+    `badge_not_found`. Badges are switched off, never deleted: who has one keeps it."""
+    return admin_badges_controller.update(db, admin, badge_id, data)
+
+
+@badges_router.put("/{badge_id}/picture", response_model=BadgeOut, openapi_extra=PICTURE_IN_DOCS)
+def change_badge_picture(
+    badge_id: int, admin: CurrentAdmin, db: DB, file: Annotated[bytes, Depends(picture_body)]
+):
+    """The request body is the JPEG or PNG file itself (at most 10 MB). 422 `picture_refused`,
+    503 `picture_unavailable`, 404 `badge_not_found`."""
+    return admin_badges_controller.change_picture(db, admin, badge_id, file)
+
+
+@badges_router.delete("/{badge_id}/picture", response_model=BadgeOut)
+def remove_badge_picture(badge_id: int, admin: CurrentAdmin, db: DB):
+    """Back to the app's own icon. 404 `badge_not_found`."""
+    return admin_badges_controller.remove_picture(db, admin, badge_id)

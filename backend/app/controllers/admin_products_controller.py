@@ -9,14 +9,12 @@ Products are retired, never deleted: routines that already use one keep it. A ne
 offered to nobody until a rule uses it.
 """
 
-import logging
 from datetime import date
 
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.admin_access import check_super_admin
-from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.models import Admin, Product
 from app.repositories import (
@@ -33,20 +31,18 @@ from app.schemas.admin_content import (
     ProductUpdate,
 )
 from app.services import (
+    admin_picture_service,
     audit_service,
     notification_service,
-    product_picture_service,
     routine_safety_service,
     rule_limits_service,
     safety_change_service,
     suggestion_service,
 )
-from app.services.image_storage_service import ImageStorageError
-from app.services.product_picture_service import PictureRefused
-
-logger = logging.getLogger("app.products")
 
 AREA = "products"
+PICTURE_FOLDER = "skincare/products"
+PICTURE_SIDE = 800  # as the catalogue's own pictures
 Contents = dict[int, str | None]  # ingredient id -> the concentration the brand states
 
 
@@ -203,23 +199,9 @@ def update(
     return ProductSaved(product=_out(db, [product])[0], impact=impact)
 
 
-def picture_refused(message: str) -> AppError:
-    return AppError(422, "picture_refused", message)
-
-
 def change_picture(db: Session, admin: Admin, product_id: int, file: bytes) -> AdminProductOut:
     _get(db, product_id)
-    try:
-        picture = product_picture_service.prepare(file)
-    except PictureRefused as error:
-        raise picture_refused(str(error)) from error
-    db.rollback()  # nothing stays open while the picture travels
-    try:
-        image_url = product_picture_service.store(get_settings(), picture)
-    except ImageStorageError as error:
-        logger.error("Product picture not stored: %s", error)
-        raise AppError(503, "picture_unavailable", "The picture could not be stored") from error
-
+    image_url = admin_picture_service.save(db, file, folder=PICTURE_FOLDER, max_side=PICTURE_SIDE)
     ingredient_repository.lock_safety_data(db)
     product = _get(db, product_id)
     before = product.image_url

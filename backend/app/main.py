@@ -86,6 +86,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_content_routes.products_router)
     app.include_router(admin_content_routes.rules_router)
     app.include_router(admin_content_routes.suggestions_router)
+    app.include_router(admin_content_routes.tips_router)
+    app.include_router(admin_content_routes.badges_router)
     app.include_router(profile_routes.router)
     app.include_router(skin_quiz_routes.router)
     app.include_router(ingredient_routes.router)

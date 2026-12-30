@@ -3,6 +3,8 @@ import { RequireAdmin } from './auth/RequireAdmin'
 import { Shell } from './components/Shell'
 import { AdminsPage } from './pages/AdminsPage'
 import { AuditPage } from './pages/AuditPage'
+import { BadgePage } from './pages/BadgePage'
+import { BadgesPage } from './pages/BadgesPage'
 import { ChoosePasswordPage } from './pages/ChoosePasswordPage'
 import { ConflictsPage } from './pages/ConflictsPage'
 import { IngredientsPage } from './pages/IngredientsPage'
@@ -15,6 +17,7 @@ import { RulePage } from './pages/RulePage'
 import { RulesPage } from './pages/RulesPage'
 import { StartPage } from './pages/StartPage'
 import { SuperAdminOnly } from './pages/SuperAdminOnly'
+import { WeatherTipsPage } from './pages/WeatherTipsPage'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
@@ -35,6 +38,10 @@ export const routes: RouteObject[] = [
       { path: '/rules', element: <RulesPage /> },
       { path: '/rules/new', element: <SuperAdminOnly><RulePage /></SuperAdminOnly> },
       { path: '/rules/:id', element: <RulePage /> },
+      { path: '/weather-tips', element: <WeatherTipsPage /> },
+      { path: '/badges', element: <BadgesPage /> },
+      { path: '/badges/new', element: <BadgePage /> },
+      { path: '/badges/:id', element: <BadgePage /> },
       { path: '/admins', element: <SuperAdminOnly><AdminsPage /></SuperAdminOnly> },
       { path: '/audit-log', element: <SuperAdminOnly><AuditPage /></SuperAdminOnly> },
     ],

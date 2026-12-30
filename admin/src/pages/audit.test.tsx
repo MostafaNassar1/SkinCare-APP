@@ -150,3 +150,23 @@ test('a changed rule in words', () => {
     { field: 'Products, best first', before: 'A Gel, B Cream', after: 'B Cream, A Gel' },
   ])
 })
+
+test('changes of tips and badges are said in words', () => {
+  const texts = (area: string, before: object, after: object) => changesOf({
+    ...entry, area, before: before as typeof entry.before, after: after as typeof entry.after,
+  }).map((change) => [change.field, change.before, change.after])
+  expect(texts('weather_skin_tips',
+    { weather_condition: 'hot', skin_type: 'oily', concern: 'Acne', is_active: true },
+    { weather_condition: 'high_uv', skin_type: null, concern: null, is_active: false },
+  )).toEqual(expect.arrayContaining([
+    ['Weather', 'Hot', 'High UV'], ['Skin type', 'Oily', 'Any'],
+    ['First for users with', 'Acne', '–'], ['Status', 'Active', 'Off'],
+  ]))
+  expect(texts('achievements',
+    { criteria_type: 'streak_days', criteria_value: 3, title: 'Old', icon_url: null, is_active: true },
+    { criteria_type: 'scans_completed', criteria_value: 5, title: 'New', icon_url: 'https://x.y/z.png', is_active: false },
+  )).toEqual(expect.arrayContaining([
+    ['Earned by', 'Streak', 'Scans'], ['Goal', '3', '5'], ['Title', 'Old', 'New'],
+    ['Picture', '–', 'https://x.y/z.png'], ['Status', 'Active', 'Off'],
+  ]))
+})
