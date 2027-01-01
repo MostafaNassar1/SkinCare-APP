@@ -7,7 +7,7 @@ export function PageHead({
 }: { title: string; subtitle: string; action?: ReactNode }) {
   return (
     <Group justify="space-between" align="flex-start" mb="lg">
-      <div>
+      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         <title>{`${title} · SkinCare Admin`}</title>
         <Title order={1} fz={28}>{title}</Title>
         <Text c={colors.muted}>{subtitle}</Text>

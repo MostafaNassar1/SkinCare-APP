@@ -1480,3 +1480,8 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     section "What our admins can see"; "How long we keep it" + typed product names stay without a link to the user (true since
     0011, never said before), older backups, a disabled account. A test compares the fields of `UserAccount` with the notice:
     a new field on the admin website fails until the notice says it. 1,646 backend tests, 7 deliberate breaks caught.
+    7.3 done 2027-01-01 (website): `pages/UsersPage.tsx` (page 15), `UserPage.tsx` (page 16: /users/41), `api/useUsers.ts` (the
+    server searches and cuts the pages, unlike the other lists), menu group "People". The page also shows the user's number as the
+    audit log writes it (not in the deck). Checked in a real Chrome browser on a throwaway database: a disabled user is refused at
+    login and loses the open session, and no private word is in any answer the browser received. 164 website tests, 26 deliberate
+    breaks caught. Pictures: `Documentation\Phase 7 Step 7 - Users Pages.png`.

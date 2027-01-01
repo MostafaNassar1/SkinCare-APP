@@ -23,6 +23,7 @@ const groups = [
       { path: '/badges', name: 'Badges' },
     ],
   },
+  { title: 'People', superAdmin: false, pages: [{ path: '/users', name: 'Users' }] },
   {
     title: 'Super admin only', superAdmin: true,
     pages: [
