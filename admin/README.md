@@ -36,6 +36,8 @@ test on the main address, then set the branch back to `main`.
   `src/pages/auditText.ts`.
 - Lists and forms: reuse `api/useChange.ts` (sends a change, then re-reads the lists and the audit log) and
   `components/Pager.tsx`. Give every form `noValidate`, or the browser's own pop-up hides our messages.
+- Users (`api/useUsers.ts`): the server searches and cuts the pages, and sends account data only. A new field about a user
+  must be in the privacy notice first (a backend test checks it).
 - A change that can pause users' routines: the server answers 409 `confirmation_needed` first; show it with
   `components/SafetyQuestion.tsx`, then send the same change again with `confirm`.
 - A page with a form that can be left half-filled: `components/LeaveQuestion.tsx` asks before the changes are lost.
