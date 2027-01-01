@@ -1476,3 +1476,7 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     the block would vanish with it). No push reaches a disabled account (`device_repository.list_for_user`): the "routine
     paused" push did; the inbox keeps it. Limitations: a disabled user can sign up with another email, and cannot delete
     their own account while it is disabled. 1,642 backend tests, 33 deliberate breaks caught.
+    7.2 done 2027-01-01: privacy notice version 2 (`privacy_notice_service`, shown by the installed app, no new APK): new
+    section "What our admins can see"; "How long we keep it" + typed product names stay without a link to the user (true since
+    0011, never said before), older backups, a disabled account. A test compares the fields of `UserAccount` with the notice:
+    a new field on the admin website fails until the notice says it. 1,646 backend tests, 7 deliberate breaks caught.

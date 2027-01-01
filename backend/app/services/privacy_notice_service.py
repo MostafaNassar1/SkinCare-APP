@@ -1,7 +1,7 @@
 """The privacy notice of the whole app (decided 2026-12-04: written in Phase 6 with the scan consent,
 saying what each piece of data is used for). Served by GET /privacy-notice, so the app hard-codes
 none of it and a correction needs no new app version. Approved by the student 2026-12-14
-(no contact line: the student's decision).
+(no contact line: the student's decision); version 2 (what admins see) approved 2027-01-01.
 
 Keep it TRUE: every sentence must match what the code does (the tests check a few of them).
 """
@@ -9,8 +9,8 @@ Keep it TRUE: every sentence must match what the code does (the tests check a fe
 from dataclasses import dataclass
 from datetime import date
 
-VERSION = 1
-UPDATED_ON = date(2026, 12, 14)
+VERSION = 2
+UPDATED_ON = date(2027, 1, 1)
 
 
 @dataclass(frozen=True)
@@ -48,6 +48,18 @@ SECTIONS: tuple[Section, ...] = (
         ),
     ),
     Section(
+        "admins",  # the admin website must never show more than this says
+        "What our admins can see",
+        (
+            "Your name, email, sign-up date, whether you signed up with email or Google, whether "
+            "your email is confirmed, whether your account is active, and how many scans you made.",
+            "The names of products you type yourself, without your name.",
+            "Totals about all users, never about one person.",
+            "They cannot open your photos, scan results, pregnancy, allergies or notes on the "
+            "admin website.",
+        ),
+    ),
+    Section(
         "others",
         "Services that handle your data",
         (
@@ -74,7 +86,11 @@ SECTIONS: tuple[Section, ...] = (
         (
             "Until you delete it. Deleting a scan deletes its photo, and deleting your account "
             "deletes everything at once.",
+            "The names of products you typed stay on our list without any link to you.",
+            "Older backups may still contain a deleted account until newer ones replace them.",
             "An account whose email was never confirmed is deleted after 24 hours.",
+            "If an admin disables your account, its data is kept, and you cannot delete it "
+            "yourself until the account is enabled again.",
         ),
     ),
     Section(
