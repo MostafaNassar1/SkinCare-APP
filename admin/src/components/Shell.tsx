@@ -62,7 +62,10 @@ export function Shell() {
             <Text fz={12} fw={500} c={colors.muted}>Admin</Text>
           </div>
         </Group>
-        <AppShell.Section grow component="nav" aria-label="Pages">
+        {/* the menu scrolls on a low screen; without this its last pages cannot be reached */}
+        <AppShell.Section
+          grow component="nav" aria-label="Pages" mih={0} style={{ overflowY: 'auto' }}
+        >
           {groups
             .filter((group) => !group.superAdmin || admin.role === 'super_admin')
             .map((group) => (
@@ -86,7 +89,7 @@ export function Shell() {
               </div>
             ))}
         </AppShell.Section>
-        <AppShell.Section px={8} pb={4}>
+        <AppShell.Section px={8} pb={4} pt={8} style={{ borderTop: '1px solid #dde5e3' }}>
           <Text fz={14} fw={600} style={{ overflowWrap: 'anywhere' }}>{admin.full_name}</Text>
           <Text fz={13} c={colors.muted} mb={6}>{roleNames[admin.role]}</Text>
           <Group gap="md">
