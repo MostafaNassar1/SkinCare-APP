@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { levelNames, skinTypeNames, stepNames, timeNames, type Rule } from '../api/types'
 import { useRules } from '../api/useRules'
 import { useAdmin } from '../auth/useSession'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
@@ -54,7 +55,7 @@ export function RulesPage() {
         />
       ) : (
         <>
-          <Group mb="md">
+          <Group mb="md" gap="sm" className="filters">
             <TextInput
               aria-label="Search a step" placeholder="Search a step" w={300} value={text}
               onChange={(event) => filter(setText)(event.currentTarget.value)}
@@ -70,8 +71,7 @@ export function RulesPage() {
               data={[{ value: '', label: 'All steps' }, ...steps]}
             />
           </Group>
-          <Table.ScrollContainer type="native" minWidth={900} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <ListTable minWidth={900}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>For</Table.Th><Table.Th>Step</Table.Th><Table.Th>When</Table.Th>
@@ -91,17 +91,17 @@ export function RulesPage() {
                         <Text fz={13} c={colors.muted}>{skinTypeNames[rule.skin_type]} skin</Text>
                       )}
                     </Table.Td>
-                    <Table.Td>{rule.step_title}</Table.Td>
-                    <Table.Td>{timeNames[rule.time_of_day]}</Table.Td>
-                    <Table.Td>{levelNames[rule.min_severity]}</Table.Td>
-                    <Table.Td>{daysText(rule.days)}</Table.Td>
-                    <Table.Td>{rule.products.length}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Step" className="long">{rule.step_title}</Table.Td>
+                    <Table.Td data-label="When">{timeNames[rule.time_of_day]}</Table.Td>
+                    <Table.Td data-label="From level">{levelNames[rule.min_severity]}</Table.Td>
+                    <Table.Td data-label="Days">{daysText(rule.days)}</Table.Td>
+                    <Table.Td data-label="Products">{rule.products.length}</Table.Td>
+                    <Table.Td data-label="Status">
                       {!rule.is_active ? <Tag tone="plain">Off</Tag>
                         : rule.problems.length > 0 ? <Tag tone="warn">Needs attention</Tag>
                           : <Tag tone="good">Active</Tag>}
                     </Table.Td>
-                    <Table.Td ta="right">
+                    <Table.Td className="actions">
                       <Link
                         className="link" to={`/rules/${rule.id}`}
                         aria-label={`${open} ${rule.concern?.name ?? 'Everyone'}: ${rule.step_title}`}
@@ -112,8 +112,7 @@ export function RulesPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Pager page={shown} onPage={setPage} />
           <Text fz={14} c={colors.muted} mt="sm">
             Saved routines do not change by themselves: users see a changed rule the next time they

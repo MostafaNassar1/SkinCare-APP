@@ -1485,3 +1485,10 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     audit log writes it (not in the deck). Checked in a real Chrome browser on a throwaway database: a disabled user is refused at
     login and loses the open session, and no private word is in any answer the browser received. 164 website tests, 26 deliberate
     breaks caught. Pictures: `Documentation\Phase 7 Step 7 - Users Pages.png`.
+    7.4 online (2027-01-01, Vercel + ngrok + production, 0 server errors): a rule changed and put back, the student's own app
+    account disabled and enabled. Found by the student and fixed: the menu could not scroll, so "Audit log" and "Log out" were
+    out of reach on a 720 px high screen; lists cut their last columns off (Edit, Reject). **Responsive rule:** a list is
+    `components/ListTable.tsx`: below its `minWidth` every row becomes a card (every cell needs a `data-label`, the last one
+    `className="actions"`); fields side by side = `.pair`, filters = `.filters`; free text in a list = `.long`. "The page is not
+    wider than the screen" is NOT a check: what does not fit is simply cut off. Check every control and text against its box, in
+    Chrome, from 320 to 1,920 px, with endless names too (done for 36 views x 17 widths, menu open and closed).

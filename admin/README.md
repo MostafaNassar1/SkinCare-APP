@@ -34,6 +34,8 @@ test on the main address, then set the branch back to `main`.
   Duplicating a tab copies the token, and using it twice ends the session in both tabs (safe, but log in again).
 - A new page: add it to `src/routes.tsx` and to the menu in `src/components/Shell.tsx`; its audit texts go in
   `src/pages/auditText.ts`.
+- Lists: `components/ListTable.tsx`. Below `minWidth` each row becomes a card: give every cell a `data-label`, the last one
+  `className="actions"`. Two fields side by side: `className="pair"`; the filters above a list: `className="filters"`.
 - Lists and forms: reuse `api/useChange.ts` (sends a change, then re-reads the lists and the audit log) and
   `components/Pager.tsx`. Give every form `noValidate`, or the browser's own pop-up hides our messages.
 - Users (`api/useUsers.ts`): the server searches and cuts the pages, and sends account data only. A new field about a user

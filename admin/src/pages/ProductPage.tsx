@@ -243,7 +243,7 @@ function ProductForm({ product, suggestion, ingredients }: {
       <form id={FORM} ref={form} onSubmit={submit} noValidate className="product-form">
         <Paper withBorder radius="lg" p="lg">
           <Stack>
-            <Group grow align="flex-start">
+            <div className="pair">
               <TextInput
                 label="Brand" maxLength={100} autoComplete="off" value={brand} error={shown.brand}
                 onChange={(event) => setBrand(event.currentTarget.value)}
@@ -252,7 +252,7 @@ function ProductForm({ product, suggestion, ingredients }: {
                 label="Step" data={steps} value={step} allowDeselect={false}
                 onChange={(value) => setStep(value as StepCategory)}
               />
-            </Group>
+            </div>
             <TextInput
               label="Name" maxLength={200} autoComplete="off" value={name} error={shown.name}
               onChange={(event) => setName(event.currentTarget.value)}
@@ -268,7 +268,7 @@ function ProductForm({ product, suggestion, ingredients }: {
               value={inci} error={shown.inci}
               onChange={(event) => setInci(event.currentTarget.value)}
             />
-            <Group grow align="flex-start">
+            <div className="pair">
               <TextInput
                 label="Official page" description="Never shown in the app." maxLength={500}
                 autoComplete="off" placeholder="https://" value={page} error={shown.page}
@@ -279,7 +279,7 @@ function ProductForm({ product, suggestion, ingredients }: {
                 max={today()} value={checkedOn} error={shown.checkedOn}
                 onChange={(event) => setCheckedOn(event.currentTarget.value)}
               />
-            </Group>
+            </div>
           </Stack>
         </Paper>
         <Stack>
@@ -426,9 +426,9 @@ function PictureBox({ url, loading, onChoose, note, children }: {
 }) {
   return (
     <Paper withBorder radius="lg" p="lg">
-      <Group wrap="nowrap">
+      <Group>
         <ProductPicture url={url} size={112} />
-        <div>
+        <div style={{ flex: '1 1 150px' }}>
           <PictureButton has={url !== null} loading={loading} onChoose={onChoose} />
           <Text fz={13} c={colors.muted} mt={6}>JPEG or PNG from the official page. {note}</Text>
         </div>

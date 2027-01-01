@@ -8,6 +8,7 @@ import { roleNames, type Admin, type Role } from '../api/types'
 import { useChange } from '../api/useChange'
 import { newPasswordProblem, PASSWORD_MIN_LENGTH } from '../auth/passwordRules'
 import { useAdmin, useSession } from '../auth/useSession'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { PasswordField } from '../components/PasswordField'
 import { ErrorNotice, Problem } from '../components/Problem'
@@ -47,8 +48,7 @@ export function AdminsPage() {
           error={admins.error} onRetry={() => void admins.refetch()} retrying={admins.isFetching}
         />
       ) : (
-        <Table.ScrollContainer type="native" minWidth={640} className="table">
-          <Table verticalSpacing="sm" horizontalSpacing="md">
+        <ListTable minWidth={640}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Name</Table.Th><Table.Th>Email</Table.Th><Table.Th>Role</Table.Th>
@@ -59,9 +59,9 @@ export function AdminsPage() {
               {admins.data.map((admin) => (
                 <Table.Tr key={admin.id}>
                   <Table.Td>{admin.full_name}{admin.id === me.id && ' (you)'}</Table.Td>
-                  <Table.Td>{admin.email}</Table.Td>
-                  <Table.Td>{roleNames[admin.role] ?? admin.role}</Table.Td>
-                  <Table.Td>
+                  <Table.Td data-label="Email" className="long">{admin.email}</Table.Td>
+                  <Table.Td data-label="Role">{roleNames[admin.role] ?? admin.role}</Table.Td>
+                  <Table.Td data-label="Status">
                     <Group gap={6}>
                       {admin.is_active ? <Tag tone="good">Active</Tag> : <Tag tone="warn">Disabled</Tag>}
                       {admin.is_active && admin.must_change_password && (
@@ -69,7 +69,7 @@ export function AdminsPage() {
                       )}
                     </Group>
                   </Table.Td>
-                  <Table.Td ta="right">
+                  <Table.Td className="actions">
                     {admin.id !== me.id && (
                       <UnstyledButton
                         className="link" aria-label={`Edit ${admin.full_name}`}
@@ -82,30 +82,27 @@ export function AdminsPage() {
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+          </ListTable>
       )}
       <Paper withBorder p="lg" radius="lg" mt="lg">
         <Text fw={700} mb="sm">What each role can do</Text>
-        <Table.ScrollContainer type="native" minWidth={480}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th aria-label="What" /><Table.Th>Super admin</Table.Th>
-                <Table.Th>Moderator</Table.Th>
+        <Table horizontalSpacing={6}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th aria-label="What" /><Table.Th>Super admin</Table.Th>
+              <Table.Th>Moderator</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {abilities.map(([what, superAdmin, moderator]) => (
+              <Table.Tr key={what}>
+                <Table.Td>{what}</Table.Td>
+                <Table.Td>{superAdmin ? 'Yes' : 'No'}</Table.Td>
+                <Table.Td>{moderator ? 'Yes' : 'No'}</Table.Td>
               </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {abilities.map(([what, superAdmin, moderator]) => (
-                <Table.Tr key={what}>
-                  <Table.Td>{what}</Table.Td>
-                  <Table.Td>{superAdmin ? 'Yes' : 'No'}</Table.Td>
-                  <Table.Td>{moderator ? 'Yes' : 'No'}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+            ))}
+          </Table.Tbody>
+        </Table>
       </Paper>
       <Modal
         opened={open === 'add'} onClose={() => setOpen(null)} title="Add an admin" centered

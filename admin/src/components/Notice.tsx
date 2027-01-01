@@ -19,7 +19,7 @@ export function Notice({
       styles={{
         root: { background, border: 0 },
         title: { color: text },
-        message: { color: text },
+        message: { color: text, overflowWrap: 'anywhere' },
       }}
     >
       {children}

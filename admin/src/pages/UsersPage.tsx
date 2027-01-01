@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { signUpNames } from '../api/types'
 import { USERS_PER_PAGE, useUsers } from '../api/useUsers'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { Problem } from '../components/Problem'
@@ -35,7 +36,7 @@ export function UsersPage() {
         title="Users"
         subtitle={`${users.data && !search && !status ? `${count(total, 'account')}. ` : ''}Account data only: photos and health data never reach this website.`}
       />
-      <Group mb="md">
+      <Group mb="md" gap="sm" className="filters">
         <TextInput
           aria-label="Search" placeholder="Name, email or #number" maxLength={100} w={300}
           value={text} onChange={(event) => { setText(event.currentTarget.value); setPage(0) }}
@@ -54,8 +55,7 @@ export function UsersPage() {
       ) : (
         <>
           {rows.length > 0 && (
-            <Table.ScrollContainer type="native" minWidth={820} className="table">
-              <Table verticalSpacing="sm" horizontalSpacing="md">
+            <ListTable minWidth={820}>
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>Name</Table.Th><Table.Th>Email</Table.Th><Table.Th>Signed up</Table.Th>
@@ -67,12 +67,12 @@ export function UsersPage() {
                   {rows.map((user) => (
                     <Table.Tr key={user.id}>
                       <Table.Td fw={700} className="long">{user.full_name}</Table.Td>
-                      <Table.Td className="long">{user.email}</Table.Td>
-                      <Table.Td style={{ whiteSpace: 'nowrap' }}>{dayText(user.created_at)}</Table.Td>
-                      <Table.Td>{signUpNames[user.signed_up_with]}</Table.Td>
-                      <Table.Td>{user.scans}</Table.Td>
-                      <Table.Td><UserStatus user={user} /></Table.Td>
-                      <Table.Td ta="right">
+                      <Table.Td data-label="Email" className="long">{user.email}</Table.Td>
+                      <Table.Td data-label="Signed up" style={{ whiteSpace: 'nowrap' }}>{dayText(user.created_at)}</Table.Td>
+                      <Table.Td data-label="With">{signUpNames[user.signed_up_with]}</Table.Td>
+                      <Table.Td data-label="Scans">{user.scans}</Table.Td>
+                      <Table.Td data-label="Status"><UserStatus user={user} /></Table.Td>
+                      <Table.Td className="actions">
                         <Link
                           className="link" to={`/users/${user.id}`}
                           aria-label={`Open ${user.full_name}, ${user.email}`}
@@ -83,8 +83,7 @@ export function UsersPage() {
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+              </ListTable>
           )}
           <Pager
             page={{ current: page, start: page * USERS_PER_PAGE, rows, total }} onPage={setPage}

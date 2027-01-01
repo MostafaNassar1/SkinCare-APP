@@ -173,12 +173,12 @@ function RuleForm({ rule, catalogue, concerns }: {
       <form id={FORM} ref={form} onSubmit={submit} noValidate className="rule-form">
         <Paper withBorder radius="lg" p="lg">
           <Stack>
-            <Group grow align="flex-start">
+            <div className="pair">
               {rule ? (
                 <TextInput label="For" value={rule.concern?.name ?? 'Everyone'} {...fixed(true)} />
               ) : (
                 <Select
-                  label="For" placeholder="Choose a concern" value={concern} allowDeselect={false}
+                  label="For" placeholder="Choose" value={concern} allowDeselect={false}
                   data={concerns.map((item) => ({ value: String(item.id), label: item.display_name }))}
                   onChange={setConcern} error={shown.concern}
                 />
@@ -188,8 +188,8 @@ function RuleForm({ rule, catalogue, concerns }: {
                 data={[{ value: '', label: 'Any' }, ...options(skinTypeNames)]}
                 onChange={(value) => setSkinType((value || null) as SkinType | null)}
               />
-            </Group>
-            <Group grow align="flex-start">
+            </div>
+            <div className="pair">
               <Select
                 label="Step" data={options(stepNames)} value={step} allowDeselect={false}
                 {...fixed(rule !== null)}
@@ -205,7 +205,7 @@ function RuleForm({ rule, catalogue, concerns }: {
                 label="When" data={options(timeNames)} value={time} allowDeselect={false}
                 {...fixed(base)} onChange={(value) => setTime(value as RuleTime)}
               />
-            </Group>
+            </div>
             <TextInput
               label="Title" description="Users read it as the name of the step." maxLength={100}
               autoComplete="off" value={title} error={shown.title} {...fixed(false)}
@@ -221,7 +221,7 @@ function RuleForm({ rule, catalogue, concerns }: {
               minRows={2} maxLength={500} value={description} {...fixed(false)}
               onChange={(event) => setDescription(event.currentTarget.value)}
             />
-            <Group grow align="flex-start">
+            <div className="pair">
               <Select
                 label="From level" value={level} allowDeselect={false} {...fixed(base)}
                 data={options(levelNames).filter((item) => item.value !== 'severe')}
@@ -238,7 +238,7 @@ function RuleForm({ rule, catalogue, concerns }: {
                 inputWrapperOrder={['label', 'input', 'error', 'description']}
                 onChange={setPriority}
               />
-            </Group>
+            </div>
             <Days
               days={days} onDays={setDays} error={shown.days}
               locked={!superAdmin || (step !== 'treat' && days.length === 7)}
@@ -344,13 +344,13 @@ function Products({ products, onProducts, catalogue, locked }: {
             <li key={item.id}>
               <Text fz={14} fw={600} w={18}>{index + 1}</Text>
               <ProductPicture url={item.image_url} size={48} />
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ flex: '1 1 130px', minWidth: 0 }}>
                 <Text fz={14} fw={600}>{item.name}</Text>
                 <Text fz={13} c={colors.muted}>{item.brand}</Text>
                 {!item.is_active && <Tag tone="plain">Retired: not offered</Tag>}
               </div>
               {!locked && (
-                <Group gap={2} wrap="nowrap">
+                <Group gap={2} wrap="nowrap" ml="auto">
                   <UnstyledButton
                     type="button" className="move" data-move={item.id} disabled={index === 0}
                     aria-label={`Move ${name} up`} onClick={() => move(index, -1)}

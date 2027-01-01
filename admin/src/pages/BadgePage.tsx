@@ -158,7 +158,7 @@ function BadgeForm({ badge }: { badge: Badge | null }) {
                 autoComplete="off" value={title} error={shown.title}
                 onChange={(event) => setTitle(event.currentTarget.value)}
               />
-              <Group grow align="flex-start">
+              <div className="pair">
                 <Select
                   label="Earned by" data={kinds} value={kind} allowDeselect={false} disabled={locked}
                   onChange={(value) => setKind(value as GoalKind)}
@@ -168,7 +168,7 @@ function BadgeForm({ badge }: { badge: Badge | null }) {
                   allowNegative={false} clampBehavior="none" description={units[kind]}
                   inputWrapperOrder={['label', 'input', 'error', 'description']} onChange={setGoal}
                 />
-              </Group>
+              </div>
               {locked && (
                 <Notice tone="info" title="The goal no longer changes">
                   Somebody has already earned this badge. For another goal, switch it off and add a new

@@ -54,7 +54,7 @@ export function Shell() {
           <Text ff="heading" fz={20}>SkinCare Admin</Text>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="sm">
+      <AppShell.Navbar p="sm" className={open ? undefined : 'closed-menu'}>
         <Group gap="sm" px={8} pt={8} mb="md" wrap="nowrap" visibleFrom="sm">
           <Logo />
           <div>
