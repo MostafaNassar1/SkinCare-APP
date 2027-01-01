@@ -10,6 +10,11 @@ def get_by_id(db: Session, user_id: int) -> User | None:
     return db.get(User, user_id)
 
 
+def get_for_update(db: Session, user_id: int) -> User | None:
+    # populate_existing: the values of the locked row, not a copy read earlier
+    return db.get(User, user_id, with_for_update=True, populate_existing=True)
+
+
 def get_by_email(db: Session, email: str) -> User | None:
     # LOWER(email) matches the case-insensitive unique index uq_users_email_lower
     return db.scalar(select(User).where(func.lower(User.email) == email.lower()))

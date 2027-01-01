@@ -1465,3 +1465,14 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     back, the badge preview, a real picture upload to Cloudinary and "Use the app's icon". Vercel's production branch must be
     set to the step's branch for it, then back to `main`. Branch of Step 7: `mostafa/feature/phase7-step7-users`.
     Daily summary Day 29 (30 December 2026) written.
+  - Step 7 (users + privacy notice, branch `mostafa/feature/phase7-step7-users`). Parts: 7.1 server · 7.2 privacy notice · 7.3
+    website pages 15-16 · 7.4 online test of Steps 5, 6 and 7. Decision (2027-01-01): a short email when an account is disabled
+    or enabled (the app only logs the person out; a clearer message in the app = Phase 8).
+    7.1 done 2027-01-01 (no migration): `GET /admin/users?q=&status=active|disabled&limit=&offset=` (newest first, `total`;
+    `q` = name, email or "#41" as in the audit log), `GET /admin/users/{id}` (every admin), `PATCH /admin/users/{id}`
+    {is_active} (super admins). Account data only: `user_account_repository` reads 7 columns + the number of scans, nothing
+    else leaves the database; a field added to `schemas/admin_users.py` must be in the privacy notice first. Disabling ends every
+    session, deletes nothing, audit label "User #41"; 409 `email_not_confirmed` (an unconfirmed account is deleted after 24 h:
+    the block would vanish with it). No push reaches a disabled account (`device_repository.list_for_user`): the "routine
+    paused" push did; the inbox keeps it. Limitations: a disabled user can sign up with another email, and cannot delete
+    their own account while it is disabled. 1,642 backend tests, 33 deliberate breaks caught.
