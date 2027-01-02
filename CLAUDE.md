@@ -1509,4 +1509,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     the number shown, never the real one. Sign-ups and the total of accounts stay exact (the Users page shows them). Weeks = Monday,
     Asia/Beirut, this week included. Active = ticked a step or scanned. Only what still exists is counted: a deleted scan or account
     leaves the past weeks too. "Latest changes" = `GET /admin/audit-log?limit=4` (super admins). Limitation: crossing a step (9 -> 10)
-    can still tell something. 1,722 backend tests, 46 deliberate breaks caught.
+    can still tell something. 1,722 backend tests, 47 deliberate breaks caught.
