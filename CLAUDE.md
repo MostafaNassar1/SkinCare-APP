@@ -1494,3 +1494,4 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Chrome, from 320 to 1,920 px, with endless names too (done for 36 views x 17 widths, menu open and closed). 166 website tests.
     Checked again by the student on 2027-01-02 (menu, audit log, resizing); rules, tips and badges in production are exactly as
     before the test. The first real picture upload from the website to Cloudinary is still to come (Step 9 at the latest).
+    PR #52 squash-merged 2027-01-02, tag `phase7-step7`. Branch of Step 8: `mostafa/feature/phase7-step8-reports`.
