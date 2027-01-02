@@ -1491,4 +1491,6 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `components/ListTable.tsx`: below its `minWidth` every row becomes a card (every cell needs a `data-label`, the last one
     `className="actions"`); fields side by side = `.pair`, filters = `.filters`; free text in a list = `.long`. "The page is not
     wider than the screen" is NOT a check: what does not fit is simply cut off. Check every control and text against its box, in
-    Chrome, from 320 to 1,920 px, with endless names too (done for 36 views x 17 widths, menu open and closed).
+    Chrome, from 320 to 1,920 px, with endless names too (done for 36 views x 17 widths, menu open and closed). 166 website tests.
+    Checked again by the student on 2027-01-02 (menu, audit log, resizing); rules, tips and badges in production are exactly as
+    before the test. The first real picture upload from the website to Cloudinary is still to come (Step 9 at the latest).
