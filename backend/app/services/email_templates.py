@@ -52,20 +52,48 @@ def password_reset_code_email(to: str, name: str, code: str, minutes: int) -> Em
     )
 
 
-def account_deleted_email(to: str, name: str) -> Email:
-    """Sent after deletion: if someone else did it, the owner finds out immediately."""
+def _message_email(to: str, name: str, subject: str, message: str, note: str) -> Email:
     app_name = get_settings().email_from_name
-    message = (
-        "Your SkinCare account and all its data (profile, skin quiz, allergies, scans, routines) "
-        "have been permanently deleted."
-    )
-    warning = "If you did not do this, someone else had access to your account."
-    text = f"Hi {name},\n\n{message}\n\n{warning}\n\n{app_name}"
+    text = f"Hi {name},\n\n{message}\n\n{note}\n\n{app_name}"
     html = f"""\
 <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto; color: #222;">
   <h2 style="color: #1F4E79;">{escape(app_name)}</h2>
   <p>Hi {escape(name)},</p>
   <p>{escape(message)}</p>
-  <p style="color: #777; font-size: 13px;">{escape(warning)}</p>
+  <p style="color: #777; font-size: 13px;">{escape(note)}</p>
 </div>"""
-    return Email(to=to, subject="Your SkinCare account was deleted", text=text, html=html)
+    return Email(to=to, subject=subject, text=text, html=html)
+
+
+def account_deleted_email(to: str, name: str) -> Email:
+    """Sent after deletion: if someone else did it, the owner finds out immediately."""
+    return _message_email(
+        to,
+        name,
+        subject="Your SkinCare account was deleted",
+        message="Your SkinCare account and all its data (profile, skin quiz, allergies, scans, "
+        "routines) have been permanently deleted.",
+        note="If you did not do this, someone else had access to your account.",
+    )
+
+
+def account_disabled_email(to: str, name: str) -> Email:
+    """The app only logs the person out: without this they would think it is broken."""
+    return _message_email(
+        to,
+        name,
+        subject="Your SkinCare account was disabled",
+        message="An administrator disabled your SkinCare account. You are logged out of the app "
+        "and you will not get reminders.",
+        note="Nothing was deleted. We will email you if the account is enabled again.",
+    )
+
+
+def account_enabled_email(to: str, name: str) -> Email:
+    return _message_email(
+        to,
+        name,
+        subject="Your SkinCare account is enabled again",
+        message="Your SkinCare account is enabled again. You can log in to the app as before.",
+        note="Your routine, scans and settings were kept.",
+    )

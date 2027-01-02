@@ -183,6 +183,19 @@ export interface Badge {
   goal_locked: boolean
 }
 
+/** An app user, as far as an admin may know: the privacy notice lists every one of these fields. */
+export interface UserAccount {
+  id: number
+  full_name: string
+  email: string
+  email_verified: boolean
+  signed_up_with: 'email' | 'google'
+  created_at: string
+  is_active: boolean
+  scans: number
+}
+export const signUpNames = { email: 'Email', google: 'Google' }
+
 export const kindNames: Record<IngredientKind, string> = { active: 'Active', allergen: 'Allergen' }
 
 export const roleNames: Record<Role, string> = {

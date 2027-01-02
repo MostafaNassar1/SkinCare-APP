@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import type { Admin, AuditEntry } from '../api/types'
 import { useSession } from '../auth/useSession'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Problem } from '../components/Problem'
 import { colors } from '../theme/theme'
@@ -54,7 +55,7 @@ export function AuditPage() {
         title="Audit log"
         subtitle="Every change made here. Nobody can edit or delete it from this website."
       />
-      <Group mb="md">
+      <Group mb="md" gap="sm" className="filters">
         <TextInput
           aria-label="Search" placeholder="Search" maxLength={100} w={300} value={text}
           onChange={(event) => setText(event.currentTarget.value)}
@@ -85,8 +86,7 @@ export function AuditPage() {
         <Paper withBorder p="lg" radius="lg"><Text>No changes found.</Text></Paper>
       ) : (
         <>
-          <Table.ScrollContainer type="native" minWidth={640} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <ListTable minWidth={640}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>When</Table.Th><Table.Th>Who</Table.Th><Table.Th>What</Table.Th>
@@ -101,8 +101,7 @@ export function AuditPage() {
                   />
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           {log.hasNextPage && (
             <Center mt="md">
               <Button
@@ -127,9 +126,9 @@ function Row({ entry, open, onToggle }: {
     <Fragment>
       <Table.Tr>
         <Table.Td style={{ whiteSpace: 'nowrap' }}>{whenText(entry.at)}</Table.Td>
-        <Table.Td>{entry.admin_name ?? 'On the server'}</Table.Td>
-        <Table.Td>{actionText(entry.action)} <b>{entry.label}</b></Table.Td>
-        <Table.Td ta="right">
+        <Table.Td data-label="Who" className="long">{entry.admin_name ?? 'On the server'}</Table.Td>
+        <Table.Td data-label="What" className="long">{actionText(entry.action)} <b>{entry.label}</b></Table.Td>
+        <Table.Td className="actions">
           {changes.length > 0 && (
             <UnstyledButton className="link" onClick={onToggle} aria-expanded={open}>
               {open ? 'Hide' : 'Show'}
@@ -140,7 +139,7 @@ function Row({ entry, open, onToggle }: {
       {open && (
         <Table.Tr>
           <Table.Td colSpan={4} bg={colors.background}>
-            <Table aria-label="Before and after">
+            <ListTable minWidth={480} aria-label="Before and after">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Field</Table.Th><Table.Th>Before</Table.Th><Table.Th>After</Table.Th>
@@ -150,12 +149,12 @@ function Row({ entry, open, onToggle }: {
                 {changes.map((change) => (
                   <Table.Tr key={change.field}>
                     <Table.Td w="20%">{change.field}</Table.Td>
-                    <Table.Td w="40%" className="long">{change.before}</Table.Td>
-                    <Table.Td className="long">{change.after}</Table.Td>
+                    <Table.Td w="40%" data-label="Before" className="long">{change.before}</Table.Td>
+                    <Table.Td data-label="After" className="long">{change.after}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </ListTable>
           </Table.Td>
         </Table.Tr>
       )}

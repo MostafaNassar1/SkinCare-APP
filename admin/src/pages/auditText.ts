@@ -15,6 +15,7 @@ export const areaNames: Record<string, string> = {
   concern_recommendation_mapping: 'Rules',
   weather_skin_tips: 'Weather tips',
   achievements: 'Badges',
+  users: 'Users',
 }
 
 const sentences: Record<string, string> = {
@@ -41,6 +42,8 @@ const sentences: Record<string, string> = {
   'badge.updated': 'Changed the badge',
   'badge.picture_changed': 'Changed the picture of',
   'suggestion.updated': 'Reviewed the suggestion',
+  'user.disabled': 'Disabled the account of',
+  'user.enabled': 'Enabled the account of',
 }
 
 /** The words before the name; an action this page does not know yet is shown as it is. */

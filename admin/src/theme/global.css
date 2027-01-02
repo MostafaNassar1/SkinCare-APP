@@ -22,8 +22,29 @@ body { background: #f6f8f7; }
 .tag { display: inline-block; border-radius: 7px; padding: 2px 9px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .nav { border-radius: 8px; font-weight: 500; }
 .nav[data-active] { background: #e1efec; color: #1f4f4b; font-weight: 700; }
-.table { background: #fff; border: 1px solid #dde5e3; border-radius: 14px; overflow: hidden; }
-.table th { font-size: 13px; color: #5e6e6b; font-weight: 600; background: #f6f8f7; }
+/* a list (components/ListTable.tsx): a table, or one card a row when its columns do not fit */
+.list { overflow-x: auto; background: #fff; border: 1px solid #dde5e3; border-radius: 14px; }
+.list th { font-size: 13px; color: #5e6e6b; font-weight: 600; background: #f6f8f7; }
+/* free text only: one endless word must not push the buttons away */
+.list td:first-child, .list td.long { min-width: 120px; overflow-wrap: anywhere; }
+.mantine-Modal-title { min-width: 0; overflow-wrap: anywhere; }
+.list .actions { text-align: right; }
+.list[data-cards] { background: none; border: 0; border-radius: 0; }
+.list[data-cards] > table, .list[data-cards] > table > tbody > tr > td { display: block; }
+.list[data-cards] > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.list[data-cards] > table > tbody { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.list[data-cards] > table > tbody > tr { display: block; min-width: 0; padding: 12px 16px; background: #fff; border: 1px solid #dde5e3; border-radius: 14px; }
+.list[data-cards] > table > tbody > tr > td { position: relative; width: auto; padding: 4px 0; overflow-wrap: anywhere; }
+.list[data-cards] > table > tbody > tr > td:first-child { font-weight: 600; }
+.list[data-cards] > table > tbody > tr > td:first-child > p:first-child { font-weight: 600 !important; }
+.list[data-cards] > table > tbody > tr > td[data-label] { padding-left: 128px; }
+.list .list[data-cards] > table > tbody > tr > td[data-label] { padding-left: 64px; }
+.list[data-cards] > table > tbody > tr > td[data-label]::before { content: attr(data-label); position: absolute; left: 0; color: #5e6e6b; font-size: 13px; font-weight: 400; white-space: nowrap; }
+.list[data-cards] > table > tbody > tr > td.actions { padding-top: 8px; text-align: left; }
+.list[data-cards] > table > tbody > tr > td.actions > * { justify-content: flex-start; }
+.list[data-cards] > table > tbody > tr > td:empty { display: none; }
+/* two fields side by side, or one under the other when they would be too narrow to read */
+.pair { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .long { overflow-wrap: anywhere; white-space: pre-line; }
 .count { min-width: 22px; padding: 1px 6px; border-radius: 11px; background: #2f6f6a; color: #fff; font-size: 12px; font-weight: 600; text-align: center; }
@@ -34,7 +55,7 @@ body { background: #f6f8f7; }
 .day:disabled { cursor: default; border-color: #dde5e3; color: #5e6e6b; }
 .day[aria-pressed=true]:disabled { background: #e1efec; border-color: #e1efec; color: #1f4f4b; }
 .ranked { list-style: none; margin: 0; padding: 0; }
-.ranked li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #dde5e3; }
+.ranked li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #dde5e3; }
 .move { width: 28px; height: 28px; border-radius: 6px; text-align: center; color: #2f6f6a; font-weight: 700; }
 .move:hover:not(:disabled) { background: #e1efec; }
 .move:disabled { color: #b9c6c3; cursor: default; }
@@ -60,3 +81,15 @@ body { background: #f6f8f7; }
 .badge-window h3 { margin: 0; font-family: Lora, Georgia, serif; font-size: 26px; font-weight: 400; line-height: 34px; }
 .badge-window span { margin-top: 6px; color: #5e6e6b; }
 .badge-window b { align-self: stretch; margin-top: 20px; padding: 10px; border-radius: 14px; background: #2f6f6a; color: #fff; font-weight: 600; }
+/* name and value, one pair a line (one user) */
+.facts { margin: 0 0 16px; font-size: 14px; }
+.facts div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid #dde5e3; }
+.facts dt { color: #5e6e6b; }
+.facts dd { margin: 0; }
+/* phones and narrow windows (Mantine's "sm": the menu is behind its button) */
+@media (max-width: 47.99em) {
+  .closed-menu { visibility: hidden; } /* not reachable with the keyboard while it is out of sight */
+  .filters > * { flex: 1 1 140px; width: auto !important; }
+  .filters > :first-child { flex-basis: 100%; }
+  .link { display: inline-block; padding: 5px 0; } /* easier to tap */
+}

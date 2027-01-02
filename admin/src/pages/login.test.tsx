@@ -93,7 +93,15 @@ test('a reload while the server is off keeps the session', async () => {
 test('a super admin sees every page, a moderator only their own', async () => {
   openLoggedIn(backend)
   const names = (await menu()).getAllByRole('link').map((link) => link.textContent)
-  expect(names).toEqual(['Start', 'Ingredients', 'Conflicts', 'Products', 'Review list', 'Rules', 'Weather tips', 'Badges', 'Admin accounts', 'Audit log'])
+  expect(names).toEqual(['Start', 'Ingredients', 'Conflicts', 'Products', 'Review list', 'Rules', 'Weather tips', 'Badges', 'Users', 'Admin accounts', 'Audit log'])
+})
+
+test('the menu scrolls on a low screen, so its last page can be reached', async () => {
+  openLoggedIn(backend)
+  // jsdom has no layout: this only guards the rule; the real check was made in Chrome at 1280 x 600
+  const pages = await screen.findByRole('navigation', { name: 'Pages' })
+  expect(pages).toHaveStyle({ overflowY: 'auto' })
+  expect(within(pages).queryByText('Log out')).toBeNull()
 })
 
 test('a moderator does not see the super admin pages, not even by their address', async () => {
@@ -102,7 +110,7 @@ test('a moderator does not see the super admin pages, not even by their address'
 
   expect(await screen.findByRole('heading', { name: 'For super admins only' })).toBeVisible()
   expect((await menu()).getAllByRole('link').map((l) => l.textContent))
-    .toEqual(['Start', 'Ingredients', 'Conflicts', 'Products', 'Review list', 'Rules', 'Weather tips', 'Badges'])
+    .toEqual(['Start', 'Ingredients', 'Conflicts', 'Products', 'Review list', 'Rules', 'Weather tips', 'Badges', 'Users'])
   expect(backend.calls('GET /admin/admins')).toHaveLength(0)
 })
 

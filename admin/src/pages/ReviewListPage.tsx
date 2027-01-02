@@ -5,6 +5,7 @@ import { stepNames, type Suggestion } from '../api/types'
 import { useChange } from '../api/useChange'
 import { useSuggestions } from '../api/useProducts'
 import { Notice } from '../components/Notice'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
@@ -43,7 +44,7 @@ export function ReviewListPage() {
       ) : (
         <>
           <ErrorNotice error={change.error} />
-          <Group mb="md">
+          <Group mb="md" gap="sm" className="filters">
             <TextInput
               aria-label="Search a name" placeholder="Search" w={300} value={text}
               onChange={(event) => { setText(event.currentTarget.value); setPage(0) }}
@@ -58,8 +59,7 @@ export function ReviewListPage() {
               ]}
             />
           </Group>
-          <Table.ScrollContainer type="native" minWidth={760} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <ListTable minWidth={760}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name typed by the user</Table.Th><Table.Th>Step</Table.Th>
@@ -71,10 +71,10 @@ export function ReviewListPage() {
                 {shown.rows.map((item) => (
                   <Table.Tr key={item.id}>
                     <Table.Td fw={600} style={{ overflowWrap: 'anywhere' }}>{item.name}</Table.Td>
-                    <Table.Td>{stepNames[item.step_category]}</Table.Td>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{dayText(item.sent_at)}</Table.Td>
-                    <Table.Td>{count(item.users, 'user')}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Step">{stepNames[item.step_category]}</Table.Td>
+                    <Table.Td data-label="Sent" style={{ whiteSpace: 'nowrap' }}>{dayText(item.sent_at)}</Table.Td>
+                    <Table.Td data-label="Asked by">{count(item.users, 'user')}</Table.Td>
+                    <Table.Td className="actions">
                       {item.status === 'added' ? (
                         <Text fz={14}>Added as <b>{item.product ?? 'a product'}</b></Text>
                       ) : (
@@ -98,8 +98,7 @@ export function ReviewListPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Pager page={shown} onPage={setPage} />
           <div style={{ marginTop: 16 }}>
             <Notice tone="info">

@@ -17,6 +17,8 @@ import { RulePage } from './pages/RulePage'
 import { RulesPage } from './pages/RulesPage'
 import { StartPage } from './pages/StartPage'
 import { SuperAdminOnly } from './pages/SuperAdminOnly'
+import { UserPage } from './pages/UserPage'
+import { UsersPage } from './pages/UsersPage'
 import { WeatherTipsPage } from './pages/WeatherTipsPage'
 
 export const routes: RouteObject[] = [
@@ -42,6 +44,8 @@ export const routes: RouteObject[] = [
       { path: '/badges', element: <BadgesPage /> },
       { path: '/badges/new', element: <BadgePage /> },
       { path: '/badges/:id', element: <BadgePage /> },
+      { path: '/users', element: <UsersPage /> },
+      { path: '/users/:id', element: <UserPage /> },
       { path: '/admins', element: <SuperAdminOnly><AdminsPage /></SuperAdminOnly> },
       { path: '/audit-log', element: <SuperAdminOnly><AuditPage /></SuperAdminOnly> },
     ],

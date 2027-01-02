@@ -9,6 +9,7 @@ import { useChange } from '../api/useChange'
 import { useIngredients } from '../api/useIngredients'
 import { useAdmin } from '../auth/useSession'
 import { Notice } from '../components/Notice'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
@@ -55,7 +56,7 @@ export function IngredientsPage() {
         />
       ) : (
         <>
-          <Group mb="md">
+          <Group mb="md" gap="sm" className="filters">
             <TextInput
               aria-label="Search an ingredient" placeholder="Search an ingredient" w={300}
               value={text} onChange={(event) => filter(setText)(event.currentTarget.value)}
@@ -73,8 +74,7 @@ export function IngredientsPage() {
               ]}
             />
           </Group>
-          <Table.ScrollContainer type="native" minWidth={640} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <ListTable minWidth={640}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th><Table.Th>Kind</Table.Th>
@@ -86,13 +86,13 @@ export function IngredientsPage() {
                 {shown.rows.map((item) => (
                   <Table.Tr key={item.id}>
                     <Table.Td>{item.name}</Table.Td>
-                    <Table.Td>{kindNames[item.kind]}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Kind">{kindNames[item.kind]}</Table.Td>
+                    <Table.Td data-label="In pregnancy">
                       {item.avoid_during_pregnancy
                         ? <Tag tone="alert">Avoid</Tag> : <Tag tone="plain">Not flagged</Tag>}
                     </Table.Td>
-                    <Table.Td>{item.products}</Table.Td>
-                    <Table.Td ta="right">
+                    <Table.Td data-label="Products">{item.products}</Table.Td>
+                    <Table.Td className="actions">
                       <UnstyledButton
                         className="link" aria-label={`Edit ${item.name}`}
                         onClick={() => setOpen(item)}
@@ -103,8 +103,7 @@ export function IngredientsPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Pager page={shown} onPage={setPage} />
           <Text fz={14} c={colors.muted} mt="sm">
             “Not flagged” means we have no warning. It does not say an ingredient is safe in pregnancy.

@@ -1460,3 +1460,37 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     `PictureButton.tsx`. The app never shows a badge's description today, so the form calls it "Goal in words" and says so. 145
     website tests, 53 deliberate breaks caught; real Chrome run on a throwaway database. Pictures: `Documentation\Phase 7 Step 6 -
     Weather Tips and Badges Pages.png`.
+    PR #51 squash-merged 2026-12-30, tag `phase7-step6`. **6.4 not done yet: the online test of Steps 5 AND 6 is done together
+    with Step 7's (the student's decision, no internet that day)**: a rule changed and put back, a weather tip changed and put
+    back, the badge preview, a real picture upload to Cloudinary and "Use the app's icon". Vercel's production branch must be
+    set to the step's branch for it, then back to `main`. Branch of Step 7: `mostafa/feature/phase7-step7-users`.
+    Daily summary Day 29 (30 December 2026) written.
+  - Step 7 (users + privacy notice, branch `mostafa/feature/phase7-step7-users`). Parts: 7.1 server · 7.2 privacy notice · 7.3
+    website pages 15-16 · 7.4 online test of Steps 5, 6 and 7. Decision (2027-01-01): a short email when an account is disabled
+    or enabled (the app only logs the person out; a clearer message in the app = Phase 8).
+    7.1 done 2027-01-01 (no migration): `GET /admin/users?q=&status=active|disabled&limit=&offset=` (newest first, `total`;
+    `q` = name, email or "#41" as in the audit log), `GET /admin/users/{id}` (every admin), `PATCH /admin/users/{id}`
+    {is_active} (super admins). Account data only: `user_account_repository` reads 7 columns + the number of scans, nothing
+    else leaves the database; a field added to `schemas/admin_users.py` must be in the privacy notice first. Disabling ends every
+    session, deletes nothing, audit label "User #41"; 409 `email_not_confirmed` (an unconfirmed account is deleted after 24 h:
+    the block would vanish with it). No push reaches a disabled account (`device_repository.list_for_user`): the "routine
+    paused" push did; the inbox keeps it. Limitations: a disabled user can sign up with another email, and cannot delete
+    their own account while it is disabled. 1,642 backend tests, 33 deliberate breaks caught.
+    7.2 done 2027-01-01: privacy notice version 2 (`privacy_notice_service`, shown by the installed app, no new APK): new
+    section "What our admins can see"; "How long we keep it" + typed product names stay without a link to the user (true since
+    0011, never said before), older backups, a disabled account. A test compares the fields of `UserAccount` with the notice:
+    a new field on the admin website fails until the notice says it. 1,646 backend tests, 7 deliberate breaks caught.
+    7.3 done 2027-01-01 (website): `pages/UsersPage.tsx` (page 15), `UserPage.tsx` (page 16: /users/41), `api/useUsers.ts` (the
+    server searches and cuts the pages, unlike the other lists), menu group "People". The page also shows the user's number as the
+    audit log writes it (not in the deck). Checked in a real Chrome browser on a throwaway database: a disabled user is refused at
+    login and loses the open session, and no private word is in any answer the browser received. 164 website tests, 26 deliberate
+    breaks caught. Pictures: `Documentation\Phase 7 Step 7 - Users Pages.png`.
+    7.4 online (2027-01-01, Vercel + ngrok + production, 0 server errors): a rule changed and put back, the student's own app
+    account disabled and enabled. Found by the student and fixed: the menu could not scroll, so "Audit log" and "Log out" were
+    out of reach on a 720 px high screen; lists cut their last columns off (Edit, Reject). **Responsive rule:** a list is
+    `components/ListTable.tsx`: below its `minWidth` every row becomes a card (every cell needs a `data-label`, the last one
+    `className="actions"`); fields side by side = `.pair`, filters = `.filters`; free text in a list = `.long`. "The page is not
+    wider than the screen" is NOT a check: what does not fit is simply cut off. Check every control and text against its box, in
+    Chrome, from 320 to 1,920 px, with endless names too (done for 36 views x 17 widths, menu open and closed). 166 website tests.
+    Checked again by the student on 2027-01-02 (menu, audit log, resizing); rules, tips and badges in production are exactly as
+    before the test. The first real picture upload from the website to Cloudinary is still to come (Step 9 at the latest).

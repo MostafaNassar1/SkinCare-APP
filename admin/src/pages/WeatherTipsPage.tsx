@@ -9,6 +9,7 @@ import {
 import { useChange } from '../api/useChange'
 import { useTips } from '../api/useDaily'
 import { useConcerns } from '../api/useRules'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
@@ -56,7 +57,7 @@ export function WeatherTipsPage() {
         <Problem error={tips.error} onRetry={() => void tips.refetch()} retrying={tips.isFetching} />
       ) : (
         <>
-          <Group mb="md">
+          <Group mb="md" gap="sm" className="filters">
             <TextInput
               aria-label="Search the text" placeholder="Search the text" w={300} value={text}
               onChange={(event) => filter(setText)(event.currentTarget.value)}
@@ -73,8 +74,7 @@ export function WeatherTipsPage() {
                 ...options(skinTypeNames)]}
             />
           </Group>
-          <Table.ScrollContainer type="native" minWidth={860} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <ListTable minWidth={860}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Weather</Table.Th><Table.Th>Skin type</Table.Th><Table.Th>Tip</Table.Th>
@@ -88,7 +88,7 @@ export function WeatherTipsPage() {
                     <Table.Td style={{ whiteSpace: 'nowrap' }}>
                       {weatherNames[tip.weather_condition]}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Skin type">
                       {skinName(tip)}
                       {tip.concern && (
                         <Text fz={13} c={colors.muted} style={{ whiteSpace: 'nowrap' }}>
@@ -96,12 +96,12 @@ export function WeatherTipsPage() {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>{tip.tip_text}</Table.Td>
-                    <Table.Td>{tip.priority}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Tip" className="long">{tip.tip_text}</Table.Td>
+                    <Table.Td data-label="Priority">{tip.priority}</Table.Td>
+                    <Table.Td data-label="Status">
                       {tip.is_active ? <Tag tone="good">Active</Tag> : <Tag tone="plain">Off</Tag>}
                     </Table.Td>
-                    <Table.Td ta="right">
+                    <Table.Td className="actions">
                       <UnstyledButton
                         className="link" onClick={() => setOpen(tip)}
                         aria-label={`Edit ${weatherNames[tip.weather_condition]}, ${skinName(tip)}: ${tip.tip_text}`}
@@ -112,8 +112,7 @@ export function WeatherTipsPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Pager page={shown} onPage={setPage} />
           <Text fz={14} c={colors.muted} mt="sm">
             Each user gets one tip a day, at 11:00: first one for their own skin type, then one for a
@@ -171,7 +170,7 @@ function TipForm({ tip, onDone }: { tip: WeatherTip | null; onDone: () => void }
     <form onSubmit={submit} noValidate>
       <Stack>
         <ErrorNotice error={change.error ?? concerns.error} />
-        <Group grow align="flex-start">
+        <div className="pair">
           <Select
             label="Weather" placeholder="Choose" data={options(weatherNames)} value={weather}
             allowDeselect={false} error={shown.weather}
@@ -182,13 +181,13 @@ function TipForm({ tip, onDone }: { tip: WeatherTip | null; onDone: () => void }
             data={[{ value: ANY, label: 'Any' }, ...options(skinTypeNames)]}
             onChange={(value) => setSkin(value ?? ANY)}
           />
-        </Group>
+        </div>
         <Textarea
           label="Tip" description="One or two short sentences. Users read it in the forecast." autosize
           minRows={3} maxLength={300} value={text} error={shown.text}
           onChange={(event) => setText(event.currentTarget.value)}
         />
-        <Group grow align="flex-start">
+        <div className="pair">
           <Select
             label="First for users with" value={concern} allowDeselect={false}
             description="A skin concern, if the tip is about one."
@@ -203,7 +202,7 @@ function TipForm({ tip, onDone }: { tip: WeatherTip | null; onDone: () => void }
             allowDecimal={false} allowNegative={false} clampBehavior="none" error={shown.priority}
             onChange={setPriority}
           />
-        </Group>
+        </div>
         <Switch
           label="Active" checked={active} styles={{ label: { color: colors.ink } }}
           description="Off: nobody gets it any more. Every weather keeps one active tip for any skin type."

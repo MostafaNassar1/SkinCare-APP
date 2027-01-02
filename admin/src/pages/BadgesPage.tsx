@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { goalNames } from '../api/types'
 import { useBadges } from '../api/useDaily'
 import { BadgeCircle } from '../components/BadgePreview'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Problem } from '../components/Problem'
 import { Tag } from '../components/Tag'
@@ -28,8 +29,7 @@ export function BadgesPage() {
         />
       ) : (
         <>
-          <Table.ScrollContainer type="native" minWidth={860} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <ListTable minWidth={860}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Badge</Table.Th><Table.Th>Goal in words</Table.Th>
@@ -47,17 +47,17 @@ export function BadgesPage() {
                         <Text fz={14} fw={700}>{badge.title}</Text>
                       </Group>
                     </Table.Td>
-                    <Table.Td>{badge.description}</Table.Td>
-                    <Table.Td>{goalNames[badge.criteria_type]}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Goal in words" className="long">{badge.description}</Table.Td>
+                    <Table.Td data-label="Earned by">{goalNames[badge.criteria_type]}</Table.Td>
+                    <Table.Td data-label="Goal">
                       {badge.criteria_type === 'streak_days'
                         ? count(badge.criteria_value, 'day') : badge.criteria_value}
                     </Table.Td>
-                    <Table.Td>{badge.users ?? 'Fewer than 5'}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Users who have it">{badge.users ?? 'Fewer than 5'}</Table.Td>
+                    <Table.Td data-label="Status">
                       {badge.is_active ? <Tag tone="good">Active</Tag> : <Tag tone="plain">Off</Tag>}
                     </Table.Td>
-                    <Table.Td ta="right">
+                    <Table.Td className="actions">
                       <Link
                         className="link" to={`/badges/${badge.id}`} aria-label={`Edit ${badge.title}`}
                       >
@@ -67,8 +67,7 @@ export function BadgesPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Text fz={14} c={colors.muted} mt="sm">
             Once somebody has earned a badge, its goal no longer changes: switch it off and add a new
             one. Its title and words can still be corrected.

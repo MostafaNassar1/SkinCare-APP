@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import UserDevice
+from app.models import User, UserDevice
 
 
 def get_by_token_for_update(db: Session, fcm_token: str) -> UserDevice | None:
@@ -21,7 +21,14 @@ def create(db: Session, *, user_id: int, fcm_token: str, platform: str) -> UserD
 
 
 def list_for_user(db: Session, user_id: int) -> list[UserDevice]:
-    return list(db.scalars(select(UserDevice).where(UserDevice.user_id == user_id)))
+    """The phones to push to: none while the account is disabled (its inbox keeps the message)."""
+    return list(
+        db.scalars(
+            select(UserDevice)
+            .join(User, User.id == UserDevice.user_id)
+            .where(UserDevice.user_id == user_id, User.is_active)
+        )
+    )
 
 
 def delete_for_user(db: Session, *, user_id: int, fcm_token: str) -> None:

@@ -6,7 +6,7 @@ import { Logo } from './Logo'
 export function EntryCard({ children }: { children: ReactNode }) {
   return (
     <main className="entry">
-      <Paper withBorder radius="lg" p={34} w="100%" maw={400}>
+      <Paper withBorder radius="lg" p={{ base: 24, xs: 34 }} w="100%" maw={400}>
         <Group gap="sm" mb="lg">
           <Logo />
           <Text ff="heading" fz={22}>SkinCare Admin</Text>

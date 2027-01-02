@@ -9,6 +9,7 @@ import { useChange } from '../api/useChange'
 import { useIngredients } from '../api/useIngredients'
 import { useSession } from '../auth/useSession'
 import { Notice } from '../components/Notice'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
@@ -51,13 +52,14 @@ export function ConflictsPage() {
         />
       ) : (
         <>
-          <TextInput
-            aria-label="Search an ingredient" placeholder="Search an ingredient" w={300} mb="md"
-            value={text}
-            onChange={(event) => { setText(event.currentTarget.value); setPage(0) }}
-          />
-          <Table.ScrollContainer type="native" minWidth={720} className="table">
-            <Table verticalSpacing="sm" horizontalSpacing="md">
+          <Group mb="md" className="filters">
+            <TextInput
+              aria-label="Search an ingredient" placeholder="Search an ingredient" w={300}
+              value={text}
+              onChange={(event) => { setText(event.currentTarget.value); setPage(0) }}
+            />
+          </Group>
+          <ListTable minWidth={720}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th w="20%">Ingredient</Table.Th><Table.Th w="20%">Never with</Table.Th>
@@ -68,9 +70,9 @@ export function ConflictsPage() {
                 {shown.rows.map((conflict) => (
                   <Table.Tr key={conflict.id}>
                     <Table.Td>{conflict.first.name}</Table.Td>
-                    <Table.Td>{conflict.second.name}</Table.Td>
-                    <Table.Td>{conflict.reason}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Never with" className="long">{conflict.second.name}</Table.Td>
+                    <Table.Td data-label="Reason" className="long">{conflict.reason}</Table.Td>
+                    <Table.Td className="actions">
                       <Group gap="md" justify="flex-end" wrap="nowrap">
                         <UnstyledButton
                           className="link" aria-label={`Edit ${pairName(conflict)}`}
@@ -89,8 +91,7 @@ export function ConflictsPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Pager page={shown} onPage={setPage} />
         </>
       )}

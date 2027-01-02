@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { stepNames } from '../api/types'
 import { useProducts } from '../api/useProducts'
+import { ListTable } from '../components/ListTable'
 import { PageHead } from '../components/PageHead'
 import { Pager } from '../components/Pager'
 import { pageOf } from '../components/paging'
@@ -48,7 +49,7 @@ export function ProductsPage() {
         />
       ) : (
         <>
-          <Group mb="md">
+          <Group mb="md" gap="sm" className="filters">
             <TextInput
               aria-label="Search a brand or product" placeholder="Search a brand or product" w={300}
               value={text} onChange={(event) => filter(setText)(event.currentTarget.value)}
@@ -66,8 +67,7 @@ export function ProductsPage() {
               ]}
             />
           </Group>
-          <Table.ScrollContainer type="native" minWidth={860} className="table">
-            <Table verticalSpacing="xs" horizontalSpacing="md">
+          <ListTable minWidth={860}>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Product</Table.Th><Table.Th>Step</Table.Th>
@@ -88,22 +88,22 @@ export function ProductsPage() {
                         </div>
                       </Group>
                     </Table.Td>
-                    <Table.Td>{stepNames[item.step_category]}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Step">{stepNames[item.step_category]}</Table.Td>
+                    <Table.Td data-label="Sensitive skin">
                       {item.suitable_for_sensitive
                         ? <Tag tone="good">Suitable</Tag> : <Tag tone="warn">Not offered</Tag>}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Used by">
                       {item.rules > 0
                         ? count(item.rules, 'rule')
                         : <Tag tone={item.is_active ? 'warn' : 'plain'}>No rule yet</Tag>}
                     </Table.Td>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{dayText(item.checked_on)}</Table.Td>
-                    <Table.Td>
+                    <Table.Td data-label="Checked" style={{ whiteSpace: 'nowrap' }}>{dayText(item.checked_on)}</Table.Td>
+                    <Table.Td data-label="Status">
                       {item.is_active
                         ? <Tag tone="good">Active</Tag> : <Tag tone="plain">Retired</Tag>}
                     </Table.Td>
-                    <Table.Td ta="right">
+                    <Table.Td className="actions">
                       <Link
                         className="link" to={`/products/${item.id}`}
                         aria-label={`Edit ${item.brand} ${item.name}`}
@@ -114,8 +114,7 @@ export function ProductsPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+            </ListTable>
           <Pager page={shown} onPage={setPage} />
           <Text fz={14} c={colors.muted} mt="sm">
             “Not offered” means hidden from users with sensitive skin. “No rule yet” means the app

@@ -1,13 +1,14 @@
 """The admin website's own pages. Every router here asks for an admin token."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.controllers import admin_accounts_controller, audit_controller
-from app.core.dependencies import CurrentSuperAdmin, get_db
+from app.controllers import admin_accounts_controller, admin_users_controller, audit_controller
+from app.core.dependencies import CurrentAdmin, CurrentSuperAdmin, get_db
 from app.schemas.admin import AdminCreate, AdminOut, AdminPasswordSet, AdminUpdate
+from app.schemas.admin_users import UserAccount, UserAccountPage, UserStatusUpdate
 from app.schemas.audit import AuditPage
 
 DB = Annotated[Session, Depends(get_db)]
@@ -22,6 +23,9 @@ accounts_router = APIRouter(
 )
 audit_router = APIRouter(
     prefix="/admin/audit-log", tags=["Admin audit log"], dependencies=[Depends(private_answer)]
+)
+users_router = APIRouter(
+    prefix="/admin/users", tags=["Admin users"], dependencies=[Depends(private_answer)]
 )
 
 
@@ -68,3 +72,42 @@ def audit_log(
     return audit_controller.search(
         db, limit=limit, before_id=before_id, admin_id=admin_id, area=area, days=days, text=q
     )
+
+
+@users_router.get("", response_model=UserAccountPage)
+def list_users(
+    admin: CurrentAdmin,
+    db: DB,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    status: Literal["active", "disabled"] | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+):
+    """Account data only, newest first. `q`: a name, an email, or a number as in the audit log
+    (#41)."""
+    return admin_users_controller.search(
+        db,
+        text=q,
+        is_active=None if status is None else status == "active",
+        limit=limit,
+        offset=offset,
+    )
+
+
+@users_router.get("/{user_id}", response_model=UserAccount)
+def get_user(user_id: int, admin: CurrentAdmin, db: DB):
+    """404 `user_not_found`."""
+    return admin_users_controller.get(db, user_id)
+
+
+@users_router.patch("/{user_id}", response_model=UserAccount)
+def change_user_status(
+    user_id: int,
+    data: UserStatusUpdate,
+    admin: CurrentSuperAdmin,
+    db: DB,
+    background: BackgroundTasks,
+):
+    """Disable (logged out everywhere, no reminders, nothing deleted) or enable again; the user
+    gets an email. 409 `email_not_confirmed`, 404 `user_not_found`."""
+    return admin_users_controller.set_active(db, admin, user_id, data.is_active, background)
