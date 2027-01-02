@@ -13,6 +13,7 @@ from app.routes import (
     achievement_routes,
     admin_auth_routes,
     admin_content_routes,
+    admin_report_routes,
     admin_routes,
     appointment_routes,
     auth_routes,
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_routes.accounts_router)
     app.include_router(admin_routes.audit_router)
     app.include_router(admin_routes.users_router)
+    app.include_router(admin_report_routes.router)
     app.include_router(admin_content_routes.ingredients_router)
     app.include_router(admin_content_routes.conflicts_router)
     app.include_router(admin_content_routes.products_router)

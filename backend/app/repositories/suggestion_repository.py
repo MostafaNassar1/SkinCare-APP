@@ -46,6 +46,15 @@ def list_groups(db: Session) -> list[list[ProductSuggestion]]:
     return list(groups.values())
 
 
+def count_waiting(db: Session) -> int:
+    """How many names wait for a decision, as the review list shows them."""
+    return db.scalar(
+        select(func.count(_plain(ProductSuggestion.name).distinct())).where(
+            ProductSuggestion.status == "pending"
+        )
+    )
+
+
 def get_group(db: Session, suggestion_id: int) -> Sequence[ProductSuggestion]:
     """Every row with the same name as this one, newest first (empty = unknown id)."""
     name = (

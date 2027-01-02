@@ -1495,3 +1495,18 @@ services/ (shared logic + external APIs) → repositories/ (DB queries) → mode
     Checked again by the student on 2027-01-02 (menu, audit log, resizing); rules, tips and badges in production are exactly as
     before the test. The first real picture upload from the website to Cloudinary is still to come (Step 9 at the latest).
     PR #52 squash-merged 2027-01-02, tag `phase7-step7`. Branch of Step 8: `mostafa/feature/phase7-step8-reports`.
+  - Step 8 (dashboard + reports, that branch). Parts: 8.1 server · 8.2 website dashboard (page 4) · 8.3 website reports + saved
+    reports (page 17) · 8.4 online test. Decisions (the student, 2027-01-02): users per skin concern are shown in steps of 5 ("30+") for
+    EVERY admin, super admins too, with no way to see the exact number (34 -> 35 after one person's scan would tell what that person
+    has); a person counts once, by their LATEST scan in the period (title: "Users by concern in their latest scan").
+    8.1 done 2027-01-02 (no migration): `routes/admin_report_routes.py` (`CurrentAdmin`, `no-store`): `GET /admin/dashboard`,
+    `GET /admin/reports/user-activity|scan-trends|appointments|badges?weeks=4|8|12|26` (default 8), `GET/POST /admin/saved-reports`,
+    `DELETE /admin/saved-reports/{id}` (each admin's own; keeps report + period, never numbers; 409 `report_name_taken`, 404
+    `saved_report_not_found`; audit `report.saved` / `report.deleted`, area `report_templates`). Every number goes through
+    `services/report_service.py`: a count is null when 1-4 people are behind it; `*at_least` = rounded down to 5, null = fewer than 5,
+    MAYBE NOBODY (else 0 -> "fewer than 5" would reveal the first person). Also rounded: people who scanned ("5 scanned, 5+ have acne"
+    = all of them) and planned / done / cancelled appointments (a hidden one could be found by subtraction). Concerns are sorted by
+    the number shown, never the real one. Sign-ups and the total of accounts stay exact (the Users page shows them). Weeks = Monday,
+    Asia/Beirut, this week included. Active = ticked a step or scanned. Only what still exists is counted: a deleted scan or account
+    leaves the past weeks too. "Latest changes" = `GET /admin/audit-log?limit=4` (super admins). Limitation: crossing a step (9 -> 10)
+    can still tell something. 1,722 backend tests, 46 deliberate breaks caught.
